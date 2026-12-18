@@ -1,6 +1,21 @@
 # Proofsheet
 
-A free, open source portfolio website builder that hosts the sites it makes. Run it on one server and anyone you allow can sign up, design a site in a visual editor, publish it, and connect their own domain. There are no paid tiers and no ads.
+A free, open source portfolio website builder. Design a site in a visual editor, publish it, and connect your own domain. There are no paid tiers and no ads.
+
+**[Open the builder](https://ethanrsklar.github.io/proofsheet/)**
+
+There are two ways to use it:
+
+| | On GitHub Pages | On your own server |
+| --- | --- | --- |
+| Where | [ethanrsklar.github.io/proofsheet](https://ethanrsklar.github.io/proofsheet/) | A computer you run |
+| Sites are hosted | Free, in each person's own GitHub account | On your server, for everyone you allow |
+| Accounts | GitHub, needed only to publish | Built in, with invites and storage limits |
+| Custom domains | Yes | Yes |
+| Password-protected pages | No | Yes |
+| Contact forms | Email button, or a form service | Built in, with an inbox |
+| Drafts are kept | In the browser | On the server |
+| Upload limit | 25 MB a file, 1 GB a site | Up to you |
 
 ![The editor](docs/images/editor.png)
 
@@ -18,7 +33,21 @@ Photos are resized to WebP and location data is removed from the copies visitors
 
 ![Starting designs](docs/images/designs.png)
 
-## Try it on your computer
+## Publishing with GitHub Pages
+
+1. Open the builder, pick a design and edit it. Drafts save in your browser.
+2. Choose **Publish** and follow the steps: make an empty public repository, make an access key for that one repository, and paste the key.
+3. Your site appears at `yourname.github.io/portfolio` a minute or two later.
+
+To use your own domain, open **Settings > Address and domains**. To edit on another computer, choose **Open a site** and enter your repository name.
+
+The repository is public, so anyone can see the files of a published site. GitHub does not allow Pages to be used as hosting for an online business or store. Read [GitHub's limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) if your site does more than show your work.
+
+**Your access key.** It is kept in the tab's memory only, sent only to GitHub, and forgotten when you close or reload the page. Proofsheet accepts only fine-grained keys, which can be limited to one repository. [SECURITY.md](SECURITY.md) has the details.
+
+**Running your own copy.** Fork this repository, open **Settings > Pages**, and set the source to **GitHub Actions**. Each push to `main` then builds and publishes the builder. `npm run build:pages` writes the same files to `dist/`.
+
+## Try the server version on your computer
 
 You need [Node.js](https://nodejs.org) 22 or newer.
 
@@ -29,7 +58,7 @@ npm start
 
 Open http://localhost:3000 and create an account. The first account is the administrator. Published sites open at addresses like `http://your-site.localhost:3000`, which Chrome, Edge and Firefox handle without any setup.
 
-## Put it online
+## Put the server version online
 
 You need a server with Docker, a domain for the platform, and ports 80 and 443 open. Point both `proofsheet.example.com` and `*.proofsheet.example.com` at the server, then:
 
@@ -44,7 +73,7 @@ Open the site right away and create the first account, because it becomes the ad
 
 ### What free means here
 
-The software costs nothing and has no paid features. Something still has to run it: a computer you own or a rented server, and a domain name for the platform. People who use your server pay nothing unless you decide otherwise.
+The software costs nothing and has no paid features. The GitHub Pages version needs nothing else. For the server version, something still has to run it: a computer you own or a rented server, and a domain name for the platform. People who use your server pay nothing.
 
 ## Settings
 
@@ -69,7 +98,7 @@ Set these in `.env` with Docker, or as environment variables.
 
 ## How it is built
 
-Node.js, Express, SQLite and sharp on the server. Preact in the browser, with no build step. The same code draws the live preview and the published page.
+Node.js, Express, SQLite and sharp on the server. Preact in the browser, with no build step. The same code draws the live preview and the published page. The GitHub Pages version is the same interface with `web/local.js` and `web/github.js` standing in for the server.
 
 | Folder | Contents |
 | --- | --- |

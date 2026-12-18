@@ -60,23 +60,25 @@ export function cleanDoc(d) {
   };
 }
 
-const demoMedia = (id) => {
+const demoMedia = (id, base) => {
   const n = id.slice(5), m = Object.hasOwn(DEMO, n) ? DEMO[n] : null;
   const pick = (w) => m.widths.find((x) => x >= w) || m.widths.at(-1);
-  return m && { id, kind: 'image', w: m.w, h: m.h, color: m.color, alt: '', widths: m.widths, src: (w = 1600) => `/_ps/demo/${n}-${pick(w)}.webp` };
+  return m && { id, kind: 'image', w: m.w, h: m.h, color: m.color, alt: '', widths: m.widths, src: (w = 1600) => `${base}/_ps/demo/${n}-${pick(w)}.webp` };
 };
 export function mediaFrom(row, siteId) {
   const base = `/media/${siteId}/${row.id}/`;
   const widths = row.widths || [];
-  return { ...row, widths, src: (w = 1600) => (row.kind === 'image' && widths.length ? `${base}${widths.find((x) => x >= w) || widths.at(-1)}.webp` : `${base}file.${row.ext}`) };
+  // `urls` is set by the browser-only version, where files live in IndexedDB rather than on a server.
+  const at = (name) => row.urls?.[name] || base + name;
+  return { ...row, widths, src: (w = 1600) => at(row.kind === 'image' && widths.length ? `${widths.find((x) => x >= w) || widths.at(-1)}.${row.fmt || 'webp'}` : `file.${row.ext}`) };
 }
 
-export function makeCtx({ doc, page, media = {}, siteId = '', edit = false, isStatic = false, allowCode = true, url, appUrl = '' }) {
+export function makeCtx({ doc, page, media = {}, siteId = '', edit = false, isStatic = false, allowCode = true, url, appUrl = '', base = '' }) {
   const cache = {};
   const pageUrl = url || ((p) => (p.id === doc.home ? '/' : '/' + p.slug));
   const c = {
-    doc, page, edit, static: isStatic, allowCode, appUrl, first: false,
-    media(id) { if (!id) return null; return (cache[id] ??= id.startsWith('demo:') ? demoMedia(id) : Object.hasOwn(media, id) ? mediaFrom(media[id], siteId) : null); },
+    doc, page, edit, static: isStatic, allowCode, appUrl, base, first: false,
+    media(id) { if (!id) return null; return (cache[id] ??= id.startsWith('demo:') ? demoMedia(id, base) : Object.hasOwn(media, id) ? mediaFrom(media[id], siteId) : null); },
     img(m, { sizes = '100vw', r = 'auto', alt, eager } = {}) {
       const set = m.widths.length > 1 ? ` srcset="${m.widths.map((w) => `${esc(m.src(w))} ${w}w`).join(', ')}" sizes="${sizes}"` : '';
       const st = [`background-color:${isHex(m.color) ? m.color : 'transparent'}`];
@@ -158,7 +160,7 @@ const safeCss = (s) => String(s || '').replace(/<\/?(style|script)/gi, '').repla
 
 export function renderParts(c) {
   return {
-    css: themeCss(c.doc.theme) + '\n' + safeCss(c.doc.css), bodyClass: bodyClass(c.doc), header: renderHeader(c),
+    css: themeCss(c.doc.theme, `${c.base}/_ps/fonts`) + '\n' + safeCss(c.doc.css), bodyClass: bodyClass(c.doc), header: renderHeader(c),
     sections: c.page.sections.map((s, i) => ({ id: s.id, html: renderSection(s, c, i) })), footer: renderFooter(c)
   };
 }

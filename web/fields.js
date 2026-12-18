@@ -1,14 +1,15 @@
-import { html, useState } from '/vendor/preact.js';
-import { Icon, IconBtn, Sortable, move } from '/web/ui.js';
-import { FONTS, fontStack } from '/shared/fonts.js';
-import { cleanFields } from '/shared/sections.js';
-import { mediaFrom } from '/shared/render.js';
-import { DEMO } from '/shared/demo.js';
-import { uid } from '/shared/util.js';
+import { html, useState } from '../vendor/preact.js';
+import { Icon, IconBtn, Sortable, move } from './ui.js';
+import { BASE } from './env.js';
+import { FONTS, fontStack } from '../shared/fonts.js';
+import { cleanFields } from '../shared/sections.js';
+import { mediaFrom } from '../shared/render.js';
+import { DEMO } from '../shared/demo.js';
+import { uid } from '../shared/util.js';
 
 export function thumbUrl(id, media, siteId) {
   if (!id) return null;
-  if (id.startsWith('demo:')) { const d = DEMO[id.slice(5)]; return d && `/_ps/demo/${id.slice(5)}-${d.widths[0]}.webp`; }
+  if (id.startsWith('demo:')) { const d = DEMO[id.slice(5)]; return d && `${BASE}/_ps/demo/${id.slice(5)}-${d.widths[0]}.webp`; }
   const m = media[id]; return m && m.kind === 'image' ? mediaFrom(m, siteId).src(480) : null;
 }
 

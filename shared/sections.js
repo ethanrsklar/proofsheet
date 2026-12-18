@@ -247,11 +247,12 @@ export const SECTIONS = {
     style: { width: 'content' },
     fields: [HEAD, { key: 'text', type: 'rich', label: 'Text' }, { key: 'email', type: 'text', label: 'Email shown on the page' }, { key: 'phone', type: 'text', label: 'Phone shown on the page' },
       { key: 'fields', type: 'items', label: 'Form fields', max: 14, title: 'label', fields: [{ key: 'label', type: 'text', label: 'Label' }, { key: 'kind', type: 'select', label: 'Type', options: opt(['text', 'Short text'], ['email', 'Email'], ['tel', 'Phone'], ['date', 'Date'], ['textarea', 'Long text'], ['select', 'Choose one'], ['checkbox', 'Checkbox']), def: 'text' }, { key: 'options', type: 'textarea', label: 'Choices, one per line', when: (f) => f.kind === 'select' }, { key: 'required', type: 'toggle', label: 'Required' }, { key: 'half', type: 'toggle', label: 'Half width' }] },
-      { key: 'btn', type: 'text', label: 'Button text', def: 'Send message' }, { key: 'done', type: 'text', label: 'Message after sending', def: 'Thanks. Your message has been sent.' }],
+      { key: 'endpoint', type: 'text', label: 'Form service address', ph: 'https://', hint: 'GitHub Pages cannot receive messages. Paste the address from a form service such as Formspree, or leave this empty to show an email button.', when: () => !!globalThis.PROOFSHEET_LOCAL }, { key: 'btn', type: 'text', label: 'Button text', def: 'Send message' }, { key: 'done', type: 'text', label: 'Message after sending', def: 'Thanks. Your message has been sent.' }],
     preset: { heading: 'Get in touch', text: '<p>Tell me about your project.</p>', fields: [{ label: 'Name', kind: 'text', required: true, half: true }, { label: 'Email', kind: 'email', required: true, half: true }, { label: 'Message', kind: 'textarea', required: true }] },
     render(c, s) {
+      const ext = c.static && /^https:\/\//i.test(s.endpoint) ? s.endpoint : '';
       const f = s.fields.map((x, i) => {
-        const id = `f-${s.id}-${i}`, n = `name="f${i}" id="${id}"${x.required ? ' required' : ''}`;
+        const id = `f-${s.id}-${i}`, n = `name="${ext ? esc(x.kind === 'email' ? 'email' : x.label || 'Field ' + (i + 1)) : 'f' + i}" id="${id}"${x.required ? ' required' : ''}`;
         if (x.kind === 'checkbox') return `<div class="fd chk"><input type="checkbox" value="Yes" ${n}><label for="${id}">${esc(x.label)}</label></div>`;
         const ac = x.kind === 'email' ? ' autocomplete="email"' : x.kind === 'tel' ? ' autocomplete="tel"' : /^(your )?name$/i.test(x.label) ? ' autocomplete="name"' : '';
         const ctl = x.kind === 'textarea' ? `<textarea rows="5" maxlength="5000" ${n}></textarea>`
@@ -260,7 +261,9 @@ export const SECTIONS = {
         return `<div class="fd${x.half ? ' half' : ''}"><label for="${id}">${esc(x.label)}${x.required ? '' : ' <small>(optional)</small>'}</label>${ctl}</div>`;
       }).join('');
       const det = (s.email ? `<p><a href="mailto:${esc(s.email)}">${esc(s.email)}</a></p>` : '') + (s.phone ? `<p><a href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">${esc(s.phone)}</a></p>` : '');
-      const form = !s.fields.length || (c.static && !s.email) ? '' : c.static
+      const form = !s.fields.length || (c.static && !s.email && !ext) ? '' : ext
+        ? `<form class="cf" data-ext method="post" action="${esc(ext)}">${f}<div class="fd"><button class="btn" type="submit">${esc(s.btn)}</button></div></form>`
+        : c.static
         ? `<p><a class="btn" href="mailto:${esc(s.email)}">${esc(s.btn)}</a></p>`
         : `<form class="cf" method="post" action="/_ps/form" data-done="${esc(s.done)}"><input type="hidden" name="page" value="${esc(c.page.id)}"><input type="hidden" name="section" value="${esc(s.id)}"><div class="hp" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>${f}<div class="fd"><button class="btn" type="submit">${esc(s.btn)}</button><p class="fmsg" role="status"></p></div></form>`;
       return `<div class="ct ct-${s.variant}"><div class="ci">${heading(c, s)}${c.rich(s, 'text', 'prose', 'Text')}${det}</div>${form}</div>`;

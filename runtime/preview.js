@@ -37,7 +37,11 @@
     el.querySelectorAll('[data-e]').forEach(function (n) { n.contentEditable = 'true'; n.spellcheck = true; });
     el.querySelectorAll('[data-r]').forEach(function (n) { n.contentEditable = 'true'; });
   }
+  var files = {};
+  var local = function (h) { return h.replace(/blob:https?:[^"'\s),]+/g, function (u) { return files[u] || u; }); };
   function render(m) {
+    for (var k in m.blobs) files[k] = URL.createObjectURL(m.blobs[k]);
+    if (m.blobs) { m.css = local(m.css); m.header = local(m.header); m.footer = local(m.footer); m.sections.forEach(function (s) { s.html = local(s.html); }); }
     opts = m; d.body.className = m.bodyClass + (m.thumb ? ' thumb' : ''); css.textContent = m.css;
     if (cur.header !== m.header) { hdr.innerHTML = m.header; cur.header = m.header; }
     if (cur.footer !== m.footer) { ftr.innerHTML = m.footer; cur.footer = m.footer; }

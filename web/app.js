@@ -1,13 +1,16 @@
-import { html, render, useState, useEffect, useRef, useCallback } from '/vendor/preact.js';
-import { A, Icon, IconBtn, Menu, Modal, Spinner, Toasts, ask, copy, del, fail, get, go, patch, post, put, size, toast, useForm, when } from '/web/ui.js';
-import { Thumb } from '/web/preview.js';
-import { Editor } from '/web/editor.js';
-import { Library, Picker, editAlt } from '/web/library.js';
-import { Fields } from '/web/fields.js';
-import { TEMPLATES } from '/shared/templates.js';
-import { FONTS, fontFaces } from '/shared/fonts.js';
-import { DEMO } from '/shared/demo.js';
-import { uid } from '/shared/util.js';
+import { html, render, useState, useEffect, useRef, useCallback } from '../vendor/preact.js';
+import { BASE, LOCAL } from './env.js';
+import { Connect, GitHubAddress, openSite } from './connect.js';
+import { A, Icon, IconBtn, Menu, Modal, Spinner, Toasts, ask, copy, del, fail, get, go, here, patch, post, put, size, toast, useForm, when } from './ui.js';
+import { Thumb } from './preview.js';
+import { Editor } from './editor.js';
+import { Library, Picker, editAlt } from './library.js';
+import { Fields } from './fields.js';
+import { TEMPLATES } from '../shared/templates.js';
+import { FONTS, fontFaces } from '../shared/fonts.js';
+import { DEMO } from '../shared/demo.js';
+import { usesForm } from '../shared/static.js';
+import { uid } from '../shared/util.js';
 
 let CFG = {}; let refresh = () => {};
 const title = (t) => { document.title = t ? `${t} | Proofsheet` : 'Proofsheet'; };
@@ -19,11 +22,20 @@ function Sheet() {
   const ref = useRef(); const moved = useRef(false);
   const put2 = (x, y) => { ref.current?.style.setProperty('--lx', x + 'px'); ref.current?.style.setProperty('--ly', y + 'px'); };
   useEffect(() => { const b = ref.current.getBoundingClientRect(); put2(b.width * 0.36, b.height * 0.46); const r = () => { if (!moved.current) { const q = ref.current.getBoundingClientRect(); put2(q.width * 0.36, q.height * 0.46); } }; addEventListener('resize', r); return () => removeEventListener('resize', r); }, []);
-  const strip = (k) => html`<div class="strips" key=${k}>${ROWS.map((r, i) => html`<div class="film"><div class="fr">${r.map((n) => html`<img src=${`/_ps/demo/${n}-${DEMO[n].widths[0]}.webp`} alt="" draggable=${false} />`)}</div></div>`)}</div>`;
+  const strip = (k) => html`<div class="strips" key=${k}>${ROWS.map((r, i) => html`<div class="film"><div class="fr">${r.map((n) => html`<img src=${`${BASE}/_ps/demo/${n}-${DEMO[n].widths[0]}.webp`} alt="" draggable=${false} />`)}</div></div>`)}</div>`;
   return html`<div class="sheet" ref=${ref} aria-hidden="true" onPointerMove=${(e) => { moved.current = true; const b = ref.current.getBoundingClientRect(); put2(e.clientX - b.left, e.clientY - b.top); }}><div class="negs">${strip('n')}</div><div class="poss">${strip('p')}</div><div class="loupe"></div></div>`;
+}
+const importSite = async () => { try { const s = await openSite(); if (s) { await refresh(); go('/site/' + s.id); } } catch (e) { fail(e); } };
+function LocalLanding() {
+  return html`<div class="land"><header class="top"><${Logo} /><nav><button type="button" class="b ghost" onClick=${importSite}>Open a site</button><${A} href="/new" cls="b">Start a site<//></nav></header>
+    <main><section class="hero2"><div><h1>Build your portfolio and put it online, free</h1><p>Lay out your photographs, films and design work in a visual editor. Publish to your own GitHub account, at a free address or a domain you own.</p><div class="row"><${A} href="/new" cls="b big">Start a site<//><button type="button" class="b ghost big" onClick=${() => document.getElementById('designs').scrollIntoView({ behavior: 'smooth' })}>See the designs</button></div></div><${Sheet} /></section>
+    <section class="lsec" id="designs"><h2>Pick a starting design, then change all of it</h2><div class="tgrid">${TEMPLATES.filter((t) => t.id !== 'blank').map((t) => html`<figure><${Thumb} doc=${t.doc} /><figcaption><strong>${t.name}</strong><span>${t.blurb}</span></figcaption></figure>`)}</div></section>
+    <section class="lsec facts"><div><h2>Nothing to sign up for here</h2><p>Open the editor and start. Drafts stay in this browser until you publish. You need a free GitHub account only to put the site online.</p></div><div><h2>Your own domain</h2><p>Copy a few DNS records from Settings. GitHub checks them and sets up the security certificate.</p></div><div><h2>Yours to take</h2><p>Your site lives in your account as plain HTML. Download it whenever you like. The software is open source.</p></div></section></main>
+    <footer class="lfoot"><span>Proofsheet is free software under the AGPL.</span><a href="https://github.com/ethanrsklar/proofsheet">Source code</a></footer></div>`;
 }
 function Landing() {
   title('');
+  if (LOCAL) return html`<${LocalLanding} />`;
   const open = CFG.signups !== 'closed' || CFG.firstRun;
   return html`<div class="land"><header class="top"><${Logo} /><nav><${A} href="/login" cls="b ghost">Log in<//>${open && html`<${A} href="/signup" cls="b">Sign up<//>`}</nav></header>
     <main><section class="hero2"><div><h1>Build your portfolio and host it here, free</h1><p>Lay out your photographs, films and design work in a visual editor. Publish to a free address, or connect a domain you own.</p><div class="row">${open && html`<${A} href="/signup" cls="b big">Start a site<//>`}<a class="b ghost big" href="#designs">See the designs</a></div></div><${Sheet} /></section>
@@ -66,18 +78,18 @@ function Report() {
 }
 
 /* ---------- dashboard ---------- */
-const Top = ({ children }) => html`<header class="top app"><${Logo} /><nav>${children}${CFG.user.admin && html`<${A} href="/admin" cls="tl">Server<//>`}<${A} href="/account" cls="tl">Account<//><button type="button" class="tl" onClick=${async () => { await post('/logout').catch(fail); await refresh(); go('/'); }}>Log out</button></nav></header>`;
+const Top = ({ children }) => LOCAL ? html`<header class="top app"><${Logo} /><nav><button type="button" class="tl" onClick=${importSite}>Open a site</button><a class="tl" href="https://github.com/ethanrsklar/proofsheet">About</a></nav></header>` : html`<header class="top app"><${Logo} /><nav>${children}${CFG.user.admin && html`<${A} href="/admin" cls="tl">Server<//>`}<${A} href="/account" cls="tl">Account<//><button type="button" class="tl" onClick=${async () => { await post('/logout').catch(fail); await refresh(); go('/'); }}>Log out</button></nav></header>`;
 function Dashboard() {
   title('Your sites'); const [d, set] = useState(null);
   const load = () => get('/sites').then(set).catch(fail); useEffect(() => { load(); }, []);
   if (!d) return html`<${Top} /><${Spinner} />`;
   if (!d.sites.length) return html`<${Top} /><main class="wrap empty"><h1>Start your first site</h1><p class="lede">Choose a design, swap in your work and publish when it is ready.</p><${A} href="/new" cls="b big">Choose a design<//></main>`;
   const act = (f, msg) => async () => { try { await f(); if (msg) toast(msg); load(); } catch (e) { fail(e); } };
-  const remove = async (s) => { if (await ask({ title: `Delete ${s.name}?`, text: 'The site, its files, messages and domains are deleted for good. Type the site name to confirm.', label: 'Site name', match: s.name, ok: 'Delete site', danger: true })) act(() => del('/sites/' + s.id), 'Site deleted')(); };
+  const remove = async (s) => { if (await ask({ title: `Delete ${s.name}?`, text: LOCAL ? 'This deletes the draft and its files from this browser. A published copy stays on GitHub until you delete the repository there. Type the site name to confirm.' : 'The site, its files, messages and domains are deleted for good. Type the site name to confirm.', label: 'Site name', match: s.name, ok: 'Delete site', danger: true })) act(() => del('/sites/' + s.id), 'Site deleted')(); };
   return html`<${Top} /><main class="wrap"><div class="hrow"><h1>Your sites</h1><${A} href="/new" cls="b"><${Icon} n="plus" s="16" /> New site<//></div>
     <div class="tgrid">${d.sites.map((s) => html`<figure key=${s.id} class="site"><${A} href=${'/site/' + s.id} cls="tlink" aria-label=${'Edit ' + s.name}><${Thumb} doc=${s.doc} media=${s.media} siteId=${s.id} negative=${!s.published} /><//><figcaption><div><strong>${s.name}</strong>${s.suspended ? html`<span class="red">Suspended by the administrator</span>` : s.published ? html`<a href=${s.url} target="_blank" rel="noopener">${s.url.replace(/^https?:\/\//, '')}</a>` : html`<span>Not published</span>`}${s.published && s.dirty && html`<span>Has unpublished changes</span>`}${s.unread > 0 && html`<${A} href=${`/site/${s.id}/inbox`}>${s.unread} new ${s.unread === 1 ? 'message' : 'messages'}<//>`}</div>
       <${Menu} label=${'Options for ' + s.name} items=${[{ label: 'Rename', run: async () => { const v = await ask({ title: 'Rename site', label: 'Name', value: s.name, ok: 'Rename', hint: 'Only you see this name. The name on the site itself is in Style.' }); if (v) act(() => patch('/sites/' + s.id, { name: v }))(); } }, { label: 'Settings', run: () => go(`/site/${s.id}/settings`) }, { label: 'Duplicate', run: act(() => post(`/sites/${s.id}/duplicate`), 'Site duplicated') }, { label: 'Delete', danger: true, run: () => remove(s) }]} /></figcaption></figure>`)}</div>
-    <p class="storage">${size(d.usage)} of ${size(d.quota)} storage used</p></main>`;
+    ${LOCAL ? html`<p class="storage">Drafts are saved in this browser only. Clearing its data deletes them, so publish or export to keep a copy. ${size(d.usage)} used.</p>` : html`<p class="storage">${size(d.usage)} of ${size(d.quota)} storage used</p>`}</main>`;
 }
 function NewSite() {
   title('Choose a design'); const [busy, set] = useState('');
@@ -100,7 +112,7 @@ function Account() {
 /* ---------- one site ---------- */
 function Site({ id, tab, sub }) {
   const [site, setSite] = useState(null); const [doc, setDoc] = useState(null); const [media, setMedia] = useState({}); const [locks, setLocks] = useState([]); const [store, setStore] = useState(null);
-  const [status, setStatus] = useState('saved'); const [pageId, setPageId] = useState(null); const [sel, setSel] = useState(null); const [editPage, setEditPage] = useState(null); const [picker, setPicker] = useState(null); const [, bump] = useState(0); const [gone, setGone] = useState('');
+  const [status, setStatus] = useState('saved'); const [pageId, setPageId] = useState(null); const [sel, setSel] = useState(null); const [editPage, setEditPage] = useState(null); const [picker, setPicker] = useState(null); const [, bump] = useState(0); const [gone, setGone] = useState(''); const [connecting, setConnecting] = useState(false); const [note, setNote] = useState('');
   const R = useRef({ past: [], next: [], key: '', at: 0, rev: 0, saving: null, dirty: false }).current; const scroll = useRef(null), resend = useRef(() => {});
   const load = (s, l) => { setSite(s); setDoc(s.doc); R.doc = s.doc; R.rev = s.rev; R.past = []; R.next = []; R.dirty = false; setMedia(s.media); if (l) setLocks(l); setPageId(s.doc.home); setSel(null); setStatus('saved'); };
   useEffect(() => { get('/sites/' + id).then((r) => { load(r.site, r.locks); setStore({ usage: r.usage, quota: r.quota }); }).catch((e) => setGone(e.message)); }, [id]);
@@ -147,17 +159,27 @@ function Site({ id, tab, sub }) {
   };
   const lib = { siteId: id, media, setMedia, storage: store, setUsage: (usage) => setStore((s) => ({ ...s, usage })) };
   const c = { doc, media, siteId: id, pickMedia: (o) => new Promise((res) => setPicker({ ...o, done: (v) => { setPicker(null); res(v); } })), editAlt: (m) => media[m] && editAlt(id, media[m], (x) => setMedia((y) => ({ ...y, [x.id]: x }))) };
-  const publish = async () => { try { await save(true); const r = await post(`/sites/${id}/publish`); setSite((s) => ({ ...s, ...r.site })); toast('Published', { href: r.site.url, hrefText: 'Open site' }); } catch (e) { if (!e.conflict) fail(e); } };
-  const T = [['', 'Editor'], ['files', 'Files'], ['inbox', 'Inbox'], ['visits', 'Visits'], ['settings', 'Settings']];
+  const published = (x) => { setSite((s) => ({ ...s, ...x })); setConnecting(false); toast('Published. GitHub can take a minute or two to show it.', { href: x.url, hrefText: 'Open site' }); };
+  const publishLocal = async () => {
+    try {
+      await save(true);
+      if (usesForm(R.doc) && !(await ask({ title: 'Your contact form needs an address', text: 'GitHub Pages cannot receive messages, so the form is left out of your published site. To keep it, open the contact section and add your email or a form service address.', ok: 'Publish without the form' }))) return;
+      if (!site.connected) return setConnecting(true);
+      const r = await post(`/sites/${id}/publish`, { onProgress: setNote }); published(r.site);
+    } catch (e) { if (e.connect) { setSite((s) => ({ ...s, connected: false })); setConnecting(true); } if (!e.conflict) fail(e); } finally { setNote(''); }
+  };
+  const publish = LOCAL ? publishLocal : async () => { try { await save(true); const r = await post(`/sites/${id}/publish`); setSite((s) => ({ ...s, ...r.site })); toast('Published', { href: r.site.url, hrefText: 'Open site' }); } catch (e) { if (!e.conflict) fail(e); } };
+  const T = LOCAL ? [['', 'Editor'], ['files', 'Files'], ['settings', 'Settings']] : [['', 'Editor'], ['files', 'Files'], ['inbox', 'Inbox'], ['visits', 'Visits'], ['settings', 'Settings']];
   const dirty = !site.published || site.dirty || status !== 'saved';
   return html`<div class="shell"><header class="sitebar"><${A} href="/" cls="ib" aria-label="Your sites" title="Your sites"><${Icon} n="back" /><//><strong class="sname">${site.name}</strong><nav aria-label="Site">${T.map(([k, l]) => html`<${A} href=${`/site/${id}${k ? '/' + k : ''}`} cls="tl" aria-current=${(tab || '') === k ? 'page' : undefined}>${l}${k === 'inbox' && site.unread > 0 ? html`<b>${site.unread}</b>` : ''}<//>`)}</nav>
-    <span class=${'stat ' + status} role="status">${{ saved: 'Saved', saving: 'Saving', error: 'Not saved' }[status]}</span>${site.published && html`<a class="ib" href=${site.url} target="_blank" rel="noopener" aria-label="Open published site" title="Open published site"><${Icon} n="open" /></a>`}<button type="button" class="b" disabled=${!dirty || site.suspended} onClick=${publish}>${dirty ? 'Publish' : 'Published'}</button></header>
+    <span class=${'stat ' + status} role="status">${note || { saved: 'Saved', saving: 'Saving', error: 'Not saved' }[status]}</span>${site.published && html`<a class="ib" href=${site.url} target="_blank" rel="noopener" aria-label="Open published site" title="Open published site"><${Icon} n="open" /></a>`}<button type="button" class="b" disabled=${!dirty || site.suspended || !!note} onClick=${publish}>${dirty ? 'Publish' : 'Published'}</button></header>
     ${site.suspended && html`<p class="banner">The administrator suspended this site. You can still edit and export it.</p>`}
     ${!tab && html`<${Editor} S=${S} c=${c} allowCode=${CFG.allowCode} />`}
     ${tab === 'files' && html`<main class="wrap"><h1>Files</h1><${Library} ...${lib} /></main>`}
     ${tab === 'inbox' && html`<${Inbox} site=${site} setSite=${setSite} />`}
     ${tab === 'visits' && html`<${Visits} id=${id} />`}
-    ${tab === 'settings' && html`<${Settings} S=${S} c=${c} sub=${sub || 'address'} setSite=${setSite} load=${load} />`}
+    ${tab === 'settings' && html`<${Settings} S=${S} c=${c} sub=${sub || 'address'} setSite=${setSite} load=${load} publish=${publish} />`}
+    ${connecting && html`<${Connect} site=${site} onDone=${(x) => published(x)} onClose=${() => setConnecting(false)} />`}
     ${picker && html`<${Picker} ...${lib} accept=${picker.accept} multi=${picker.multi} onPick=${picker.done} onClose=${() => picker.done(null)} />`}</div>`;
 }
 
@@ -181,12 +203,12 @@ function Visits({ id }) {
 }
 
 /* ---------- settings ---------- */
-function Settings({ S, c, sub, setSite, load }) {
+function Settings({ S, c, sub, setSite, load, publish }) {
   const tabs = [['address', 'Address and domains'], ['search', 'Search and sharing'], ['versions', 'Versions'], ...(CFG.allowCode ? [['code', 'Custom code']] : [['code', 'Custom CSS']]), ['export', 'Export and delete']];
   const set = (k, v, live) => S.update((d) => { d[k] = v; }, live && 'doc' + k);
   const id = S.siteId;
   return html`<main class="wrap sett"><nav aria-label="Settings">${tabs.map(([k, l]) => html`<${A} href=${`/site/${id}/settings/${k}`} aria-current=${sub === k ? 'page' : undefined}>${l}<//>`)}</nav><div>
-    ${sub === 'address' && html`<${Address} S=${S} setSite=${setSite} />`}
+    ${sub === 'address' && (LOCAL ? html`<${GitHubAddress} S=${S} setSite=${setSite} publish=${publish} />` : html`<${Address} S=${S} setSite=${setSite} />`)}
     ${sub === 'search' && html`<h1>Search and sharing</h1><${Fields} c=${c} value=${S.doc} onChange=${set} fields=${[{ key: 'desc', type: 'textarea', label: 'Site description', hint: 'Shown in search results and link previews. Pages can have their own.' }, { key: 'shareImage', type: 'media', accept: 'image', label: 'Image when shared' }, { key: 'favicon', type: 'media', accept: 'image', label: 'Browser tab icon', hint: 'A square image works best' }, { key: 'lang', type: 'text', label: 'Language code', hint: 'en, es, fr, pt-BR' }, { key: 'noindex', type: 'toggle', label: 'Hide the whole site from search engines' }]} />`}
     ${sub === 'versions' && html`<${Versions} S=${S} load=${load} />`}
     ${sub === 'code' && html`<h1>${CFG.allowCode ? 'Custom code' : 'Custom CSS'}</h1><p class="lede">For people who write code. Changes go live when you publish.</p><${Fields} c=${c} value=${S.doc} onChange=${set} fields=${[{ key: 'css', type: 'code', label: 'CSS', hint: 'Applied after the theme, here and on your site. Theme colors are variables: --bg, --fg, --accent, --tint.' }, ...(CFG.allowCode ? [{ key: 'head', type: 'code', label: 'HTML for the head', hint: 'Analytics or verification tags. Runs on your published site only.' }] : [])]} />`}
@@ -215,9 +237,17 @@ function Versions({ S, load }) {
 }
 function Leave({ S, setSite }) {
   const s = S.site;
+  if (LOCAL) return html`<${LocalLeave} S=${S} setSite=${setSite} />`;
   return html`<h1>Export and delete</h1><section class="block"><h2>Export as HTML</h2><p class="lede">A zip of your draft as plain files that work on any web host. Contact forms become email links, and pages with a password are left out.</p><button type="button" class="b" onClick=${async () => { try { await S.save(true); location.href = `/api/sites/${s.id}/export`; } catch (e) { fail(e); } }}>Download zip</button></section>
     <section class="block"><h2>Take offline</h2><p class="lede">Visitors see a notice that the site is not published. Your draft stays here.</p><button type="button" class="b ghost" disabled=${!s.published} onClick=${async () => { try { const r = await post(`/sites/${s.id}/unpublish`); setSite((x) => ({ ...x, ...r.site })); toast('Site is offline'); } catch (e) { fail(e); } }}>Unpublish site</button></section>
     <section class="block"><h2>Delete site</h2><p class="lede">Deletes the site, its files, messages and domains for good.</p><button type="button" class="b ghost red" onClick=${async () => { if (!(await ask({ title: `Delete ${s.name}?`, text: 'This cannot be undone. Type the site name to confirm.', label: 'Site name', match: s.name, ok: 'Delete site', danger: true }))) return; try { await del('/sites/' + s.id); go('/'); toast('Site deleted'); } catch (e) { fail(e); } }}>Delete site</button></section>`;
+}
+
+function LocalLeave({ S, setSite }) {
+  const s = S.site;
+  return html`<h1>Export and delete</h1><section class="block"><h2>Export as HTML</h2><p class="lede">A zip of your draft as plain files that work on any web host. It is also a backup.</p><button type="button" class="b" onClick=${async () => { try { await S.save(true); const r = await get(`/sites/${s.id}/export`); const a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = r.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); } catch (e) { fail(e); } }}>Download zip</button></section>
+    <section class="block"><h2>Take offline</h2><p class="lede">Turns off GitHub Pages for this site. The files stay in your repository, which you can delete on GitHub. Your draft stays here.</p><button type="button" class="b ghost" disabled=${!s.published} onClick=${async () => { try { const r = await post(`/sites/${s.id}/unpublish`); setSite((x) => ({ ...x, ...r.site, doc: x.doc })); toast('Site is offline'); } catch (e) { if (e.connect) toast('Publish once in this tab first, so Proofsheet has your access key. You can also turn off Pages in the repository settings on GitHub.', { bad: true }); else fail(e); } }}>Unpublish site</button></section>
+    <section class="block"><h2>Delete from this browser</h2><p class="lede">Deletes the draft and its files here. A published copy stays on GitHub.</p><button type="button" class="b ghost red" onClick=${async () => { if (!(await ask({ title: `Delete ${s.name}?`, text: 'This cannot be undone. Type the site name to confirm.', label: 'Site name', match: s.name, ok: 'Delete site', danger: true }))) return; try { await del('/sites/' + s.id); await refresh(); go('/'); toast('Site deleted'); } catch (e) { fail(e); } }}>Delete site</button></section>`;
 }
 
 /* ---------- administration ---------- */
@@ -249,8 +279,12 @@ function App() {
   refresh = async () => { CFG = await get('/config'); tick((x) => x + 1); };
   useEffect(() => { refresh().then(() => setReady(true)).catch((e) => { fail(e); }); const f = () => tick((x) => x + 1); addEventListener('route', f); addEventListener('popstate', f); return () => { removeEventListener('route', f); removeEventListener('popstate', f); }; }, []);
   if (!ready) return html`<${Spinner} /><${Toasts} />`;
-  const p = location.pathname.replace(/\/+$/, '') || '/'; const m = p.match(/^\/site\/(\w+)(?:\/(\w+))?(?:\/(\w+))?$/);
+  const p = here(); const m = p.match(/^\/site\/(\w+)(?:\/(\w+))?(?:\/(\w+))?$/);
   let view;
+  if (LOCAL) {
+    view = m ? html`<${Site} key=${m[1]} id=${m[1]} tab=${['files', 'settings'].includes(m[2]) ? m[2] : ''} sub=${m[3]} />` : p === '/new' ? html`<${NewSite} />` : p === '/sites' || (p === '/' && CFG.sites) ? html`<${Dashboard} />` : html`<${Landing} />`;
+    return html`${view}<${Toasts} />`;
+  }
   if (p === '/report') view = html`<${Report} />`;
   else if (p === '/reset') view = html`<${Reset} />`;
   else if (!CFG.user) view = p === '/login' ? html`<${Login} />` : p === '/signup' ? html`<${Signup} />` : p === '/forgot' ? html`<${Forgot} />` : p === '/' ? (CFG.firstRun ? html`<${Signup} />` : html`<${Landing} />`) : html`<${Login} />`;
@@ -263,5 +297,5 @@ function App() {
   return html`${view}<${Toasts} />`;
 }
 // Every site typeface, so the pickers can show themselves. Browsers fetch only the ones on screen.
-const st = document.createElement('style'); st.textContent = fontFaces(FONTS.map((f) => f.id)); document.head.append(st);
+const st = document.createElement('style'); st.textContent = fontFaces(FONTS.map((f) => f.id), `${BASE}/_ps/fonts`); document.head.append(st);
 render(html`<${App} />`, document.getElementById('app'));

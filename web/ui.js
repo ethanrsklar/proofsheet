@@ -1,7 +1,13 @@
-import { html, render, useState, useEffect, useRef } from '/vendor/preact.js';
+import { html, render, useState, useEffect, useRef } from '../vendor/preact.js';
+import { LOCAL } from './env.js';
 export { html };
+const local = LOCAL ? await import('./local.js') : null;
+// Addresses inside the app. The browser-only version keeps them after a #, because static hosts have no routing.
+export const link = (u) => (LOCAL ? '#' + u : u);
+export const here = () => (LOCAL ? (location.hash.startsWith('#/') ? location.hash.slice(1) : '/') : location.pathname).replace(/\/+$/, '') || '/';
 
 export async function call(method, url, body) {
+  if (local) return local.call(method, url, body);
   let r;
   try {
     r = await fetch('/api' + url, { method, headers: { 'x-proofsheet': '1', ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -13,6 +19,7 @@ export async function call(method, url, body) {
 export const get = (u) => call('GET', u), post = (u, b = {}) => call('POST', u, b), patch = (u, b) => call('PATCH', u, b), put = (u, b) => call('PUT', u, b), del = (u, b) => call('DELETE', u, b);
 
 export function upload(siteId, file, onProgress) {
+  if (local) return local.upload(siteId, file, onProgress);
   return new Promise((ok, no) => {
     const x = new XMLHttpRequest(), f = new FormData();
     f.append('file', file);
@@ -25,7 +32,7 @@ export function upload(siteId, file, onProgress) {
 }
 export const size = (b) => (b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : b >= 1048576 ? Math.round(b / 1048576) + ' MB' : Math.max(b ? 1 : 0, Math.round(b / 1024)) + ' KB');
 export const when = (t) => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...(new Date(t).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
-export const go = (u, replace) => { history[replace ? 'replaceState' : 'pushState'](null, '', u); dispatchEvent(new Event('route')); scrollTo(0, 0); };
+export const go = (u, replace) => { history[replace ? 'replaceState' : 'pushState'](null, '', link(u)); dispatchEvent(new Event('route')); scrollTo(0, 0); };
 
 const P = {
   back: 'M14 5l-7 7 7 7', plus: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3', redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3',
@@ -33,7 +40,7 @@ const P = {
 };
 export const Icon = ({ n, s = 18 }) => html`<svg width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=${n === 'grip' || n === 'more' ? 2.6 : 1.7} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${P[n]} /></svg>`;
 export const IconBtn = ({ n, label, onClick, disabled, active, cls = '' }) => html`<button type="button" class=${`ib ${cls}`} title=${label} aria-label=${label} aria-pressed=${active == null ? undefined : active} disabled=${disabled} onClick=${onClick}><${Icon} n=${n} /></button>`;
-export const A = ({ href, children, cls = '', ...p }) => html`<a href=${href} class=${cls} ...${p} onClick=${(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); go(href); }}>${children}</a>`;
+export const A = ({ href, children, cls = '', ...p }) => html`<a href=${link(href)} class=${cls} ...${p} onClick=${(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); go(href); }}>${children}</a>`;
 
 /* ---------- toasts ---------- */
 let setToasts = () => {}; let tid = 0;

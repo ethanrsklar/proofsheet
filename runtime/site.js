@@ -99,7 +99,7 @@
   if (body.classList.contains('prot')) ['contextmenu', 'dragstart'].forEach(function (ev) { d.addEventListener(ev, function (e) { if (e.target.closest('img,.im,.lbx,.hv')) e.preventDefault(); }); });
 
   // contact forms
-  $$('form.cf').forEach(function (f) {
+  $$('form.cf:not([data-ext])').forEach(function (f) {
     var t0 = Date.now();
     f.addEventListener('submit', function (e) {
       e.preventDefault();

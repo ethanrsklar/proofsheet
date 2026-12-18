@@ -1,13 +1,14 @@
-import { html, useState, useEffect, useRef } from '/vendor/preact.js';
-import { Icon, IconBtn, Modal, Sortable, Menu, A, move, ask, fail, toast, put } from '/web/ui.js';
-import { Fields, MediaField, LinkField, Items } from '/web/fields.js';
-import { parts } from '/web/preview.js';
-import { SECTIONS, STYLE_FIELDS, newSection } from '/shared/sections.js';
-import { HEADER_FIELDS, FOOTER_FIELDS, SOCIAL } from '/shared/render.js';
-import { THEME_FIELDS, PALETTES, FONT_PAIRS } from '/shared/theme.js';
-import { fontStack } from '/shared/fonts.js';
-import { cleanRich } from '/shared/sanitize.js';
-import { setPath, slugify, uid } from '/shared/util.js';
+import { html, useState, useEffect, useRef } from '../vendor/preact.js';
+import { Icon, IconBtn, Modal, Sortable, Menu, A, move, ask, fail, toast, put } from './ui.js';
+import { Fields, MediaField, LinkField, Items } from './fields.js';
+import { parts, show, resetFrame, FRAME } from './preview.js';
+import { LOCAL } from './env.js';
+import { SECTIONS, STYLE_FIELDS, newSection } from '../shared/sections.js';
+import { HEADER_FIELDS, FOOTER_FIELDS, SOCIAL } from '../shared/render.js';
+import { THEME_FIELDS, PALETTES, FONT_PAIRS } from '../shared/theme.js';
+import { fontStack } from '../shared/fonts.js';
+import { cleanRich } from '../shared/sanitize.js';
+import { setPath, slugify, uid } from '../shared/util.js';
 
 /* Small layout drawings for the section picker: [x, y, w, h, kind] on a 60 x 40 sheet.
    kind: 1 image, 2 text line, 3 button, 4 outline */
@@ -28,14 +29,14 @@ function AddSection({ onPick, onClose, allowCode }) {
 /* ---------- preview ---------- */
 function Canvas({ S, device, add, setPanel }) {
   const box = useRef(), frame = useRef(); const [dim, setDim] = useState({ w: 0, h: 0 }); const ready = useRef(false); const live = useRef(); live.current = S;
-  const send = () => { if (ready.current) frame.current?.contentWindow.postMessage({ ps: 1, type: 'render', selected: S.sel, scroll: S.scroll.current, ...parts(S.doc, S.pageId, S.media, S.siteId, true) }, '*'); S.scroll.current = null; };
+  const send = () => { if (ready.current && frame.current) show(frame.current, { ps: 1, type: 'render', selected: S.sel, scroll: S.scroll.current, ...parts(S.doc, S.pageId, S.media, S.siteId, true) }); S.scroll.current = null; };
   useEffect(send, [S.doc, S.pageId, S.media, S.sel]);
   useEffect(() => { const ro = new ResizeObserver(([e]) => setDim({ w: e.contentRect.width, h: e.contentRect.height })); ro.observe(box.current); return () => ro.disconnect(); }, []);
   useEffect(() => {
     const on = async (e) => {
       if (e.source !== frame.current?.contentWindow || !e.data?.ps) return;
       const S = live.current, m = e.data;
-      if (m.type === 'ready') { ready.current = true; return live.current.resend.current(); }
+      if (m.type === 'ready') { ready.current = true; resetFrame(frame.current); return live.current.resend.current(); }
       if (m.type === 'select') { S.setSel(m.id); setPanel('section'); }
       if (m.type === 'header' || m.type === 'footer') { S.setSel(null); setPanel(m.type); }
       if (m.type === 'page') S.openPage(m.id);
@@ -55,7 +56,7 @@ function Canvas({ S, device, add, setPanel }) {
   S.resend.current = send;
   const want = { desktop: Math.max(dim.w, 1280), tablet: 820, phone: 390 }[device];
   const k = Math.min(1, dim.w / want || 1), h = device === 'desktop' ? dim.h / k : Math.min(dim.h / k, device === 'phone' ? 844 : 1180);
-  return html`<div class=${'canvas d-' + device} ref=${box}><iframe ref=${frame} src="/preview" sandbox="allow-scripts" title="Page preview" style=${`width:${want}px;height:${h}px;transform:translateX(${device === 'desktop' ? 0 : Math.max(0, (dim.w - want * k) / 2)}px) scale(${k})`}></iframe></div>`;
+  return html`<div class=${'canvas d-' + device} ref=${box}><iframe ref=${frame} src=${FRAME} sandbox="allow-scripts" title="Page preview" style=${`width:${want}px;height:${h}px;transform:translateX(${device === 'desktop' ? 0 : Math.max(0, (dim.w - want * k) / 2)}px) scale(${k})`}></iframe></div>`;
 }
 // The preview shows resolved addresses. Turn links to our own pages back into page references.
 const unlink = (h) => h.replace(/<a\b[^>]*data-page="(\w+)"[^>]*>/g, '<a href="page:$1">');
@@ -88,7 +89,7 @@ function PagePanel({ S, setPanel, c }) {
   return html`<div class="pp"><${Back} on=${() => setPanel('pages')}>Pages<//><h2>${p.kind === 'link' ? 'Menu link' : 'Page settings'}</h2>
     <${Fields} c=${c} value=${p} onChange=${set} fields=${p.kind === 'link' ? [{ key: 'title', type: 'text', label: 'Name' }, { key: 'url', type: 'text', label: 'Address', ph: 'https://' }, { key: 'inNav', type: 'toggle', label: 'Show in the menu' }] : [{ key: 'title', type: 'text', label: 'Name' }, { key: 'inNav', type: 'toggle', label: 'Show in the menu' }]} />
     ${p.kind === 'page' && html`${!home && html`<label class="f"><span>Address</span><div class="pre2"><i>/</i><input value=${p.slug} onChange=${(e) => set('slug', freeSlug(S.doc, e.target.value, p.id))} /></div></label><button type="button" class="b ghost full" onClick=${() => S.update((d) => { d.home = p.id; })}><${Icon} n="home" s="16" /> Make this the home page</button>`}
-      <div class="f"><span>Password</span>${locked ? html`<p class="lede">Visitors need a password to open this page.</p><div class="row"><button type="button" class="b ghost sm" disabled=${busy} onClick=${async () => { const v = await ask({ title: 'Change password', label: 'New password', ok: 'Save' }); if (v) lock(v); }}>Change</button><button type="button" class="b ghost sm" disabled=${busy} onClick=${() => lock('')}>Remove password</button></div>` : html`<button type="button" class="b ghost full" disabled=${busy} onClick=${async () => { const v = await ask({ title: 'Protect this page', label: 'Password', ok: 'Set password', hint: 'Good for client galleries. It takes effect right away. Someone who already has the direct address of an image can still open that image.' }); if (v) lock(v); }}><${Icon} n="lock" s="16" /> Set a password</button>`}</div>
+      ${!LOCAL && html`<div class="f"><span>Password</span>${locked ? html`<p class="lede">Visitors need a password to open this page.</p><div class="row"><button type="button" class="b ghost sm" disabled=${busy} onClick=${async () => { const v = await ask({ title: 'Change password', label: 'New password', ok: 'Save' }); if (v) lock(v); }}>Change</button><button type="button" class="b ghost sm" disabled=${busy} onClick=${() => lock('')}>Remove password</button></div>` : html`<button type="button" class="b ghost full" disabled=${busy} onClick=${async () => { const v = await ask({ title: 'Protect this page', label: 'Password', ok: 'Set password', hint: 'Good for client galleries. It takes effect right away. Someone who already has the direct address of an image can still open that image.' }); if (v) lock(v); }}><${Icon} n="lock" s="16" /> Set a password</button>`}</div>`}
       <h3 class="gh">Search and sharing</h3><${Fields} c=${c} value=${p} onChange=${set} fields=${[{ key: 'seoTitle', type: 'text', label: 'Title in search results', ph: home ? S.doc.title : `${p.title} | ${S.doc.title}` }, { key: 'seoDesc', type: 'textarea', label: 'Description' }, { key: 'seoImage', type: 'media', accept: 'image', label: 'Image when shared' }, { key: 'hideIndex', type: 'toggle', label: 'Hide from search engines' }, { key: 'hideChrome', type: 'toggle', label: 'Hide the header and footer', hint: 'For landing pages' }]} />
       <button type="button" class="b ghost full" onClick=${() => { const id = uid(); S.update((d) => { const i = d.pages.findIndex((x) => x.id === p.id); const n = structuredClone(d.pages[i]); n.id = id; n.title += ' copy'; n.slug = freeSlug(d, n.title); n.sections.forEach((s) => { s.id = uid(); }); d.pages.splice(i + 1, 0, n); }); S.openPage(id); setPanel('pages'); }}><${Icon} n="copy" s="16" /> Duplicate page</button>`}
     ${(p.kind === 'link' || S.doc.pages.filter((x) => x.kind === 'page').length > 1 && !home) && html`<button type="button" class="b ghost full red" onClick=${remove}><${Icon} n="trash" s="16" /> Delete ${p.kind}</button>`}</div>`;

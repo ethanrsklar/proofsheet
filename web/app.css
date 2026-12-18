@@ -147,3 +147,6 @@ select{padding-right:6px}textarea{resize:vertical;display:block}.code{font-famil
 .bars{display:flex;align-items:flex-end;gap:3px;height:190px;border-bottom:1px solid var(--ink)}.bars>div{flex:1;height:100%;display:flex;align-items:flex-end}.bars>div:hover{background:var(--wash)}.bars i{display:block;width:100%;background:var(--blue);min-height:0;border-radius:2px 2px 0 0}.barx{display:flex;justify-content:space-between;color:var(--soft);font-size:14px;padding-top:6px;margin-bottom:28px}
 .rep{display:flex;gap:16px;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}.rep p{white-space:pre-wrap}.find{max-width:420px;margin-top:32px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.spin{animation-duration:3s}}
+
+/* connecting to GitHub */
+.conn ol{margin:0 0 16px;padding-left:22px}.conn li{padding:0 0 18px 4px}.conn li>p{color:var(--soft);margin:2px 0 8px}.conn li>input{margin-top:6px}.conn li>small{display:block;margin-top:6px}.conn .row .lede{margin:0 auto 0 0}.dom .b{margin:4px 0 10px}.stat{white-space:nowrap}

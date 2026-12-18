@@ -1,0 +1,21 @@
+// Builds the browser-only version of Proofsheet into /dist, for GitHub Pages or any static host.
+import fs from 'node:fs';
+import path from 'node:path';
+const root = path.resolve(import.meta.dirname, '..'), out = path.join(root, 'dist');
+fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(path.join(out, '_ps'), { recursive: true }); fs.mkdirSync(path.join(out, 'vendor'));
+const cp = (a, b) => fs.cpSync(path.join(root, a), path.join(out, b), { recursive: true });
+const edit = (a, b, f) => fs.writeFileSync(path.join(out, b), f(fs.readFileSync(path.join(root, a), 'utf8')));
+cp('web', 'web'); cp('shared', 'shared'); cp('fonts', '_ps/fonts'); cp('demo', '_ps/demo'); cp('LICENSE', 'LICENSE.txt');
+for (const f of ['site.css', 'site.js', 'preview.css', 'preview.js']) cp('runtime/' + f, '_ps/' + f);
+fs.rmSync(path.join(out, 'web/index.html'));
+cp('node_modules/htm/preact/standalone.module.js', 'vendor/preact.js');
+const rel = (s) => s.replace(/(href|src)="\//g, '$1="');
+edit('runtime/preview.html', 'preview.html', rel);
+// Scripts may only come from this site and may only talk to GitHub, so a flaw elsewhere could not send an access key away.
+const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; frame-src 'self'; base-uri 'none'; form-action 'none'";
+const page = (s) => rel(s).replace('<html lang="en">', '<html lang="en" data-local>').replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${csp}">\n<meta name="referrer" content="no-referrer">`)
+  .replace(/Build a portfolio website and host it here, free\.[^"]*/, 'Build a portfolio website in your browser and publish it free with GitHub Pages. Open source, with your own domain and no ads.');
+edit('web/index.html', 'index.html', page);
+fs.writeFileSync(path.join(out, '404.html'), '<!doctype html><html lang="en"><meta charset="utf-8"><title>Page not found</title><p>Page not found. <a href="https://ethanrsklar.github.io/proofsheet/">Open Proofsheet</a></p></html>');
+fs.writeFileSync(path.join(out, '.nojekyll'), '');
+console.log('Built dist/');
