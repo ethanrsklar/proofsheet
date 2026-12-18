@@ -1,0 +1,97 @@
+import { html, render, useState, useEffect, useRef } from '/vendor/preact.js';
+export { html };
+
+export async function call(method, url, body) {
+  let r;
+  try {
+    r = await fetch('/api' + url, { method, headers: { 'x-proofsheet': '1', ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  } catch { throw new Error('The server could not be reached. Check your connection and try again.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || 'Something went wrong. Try again.'); Object.assign(e, j, { status: r.status }); if (r.status === 401 && !/^\/(login|me|reset)/.test(url)) location.href = '/login'; throw e; }
+  return j;
+}
+export const get = (u) => call('GET', u), post = (u, b = {}) => call('POST', u, b), patch = (u, b) => call('PATCH', u, b), put = (u, b) => call('PUT', u, b), del = (u, b) => call('DELETE', u, b);
+
+export function upload(siteId, file, onProgress) {
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest(), f = new FormData();
+    f.append('file', file);
+    x.open('POST', `/api/sites/${siteId}/media`); x.setRequestHeader('x-proofsheet', '1');
+    x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch {} x.status < 300 ? ok(j) : no(new Error(j.error || 'The upload did not finish. Try again.')); };
+    x.onerror = () => no(new Error('The upload was interrupted. Try again.'));
+    x.send(f);
+  });
+}
+export const size = (b) => (b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : b >= 1048576 ? Math.round(b / 1048576) + ' MB' : Math.max(b ? 1 : 0, Math.round(b / 1024)) + ' KB');
+export const when = (t) => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...(new Date(t).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
+export const go = (u, replace) => { history[replace ? 'replaceState' : 'pushState'](null, '', u); dispatchEvent(new Event('route')); scrollTo(0, 0); };
+
+const P = {
+  back: 'M14 5l-7 7 7 7', plus: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3', redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3',
+  desktop: 'M3 5h18v11H3zM9 20h6M12 16v4', tablet: 'M6 3h12v18H6zM11 18h2', phone: 'M8 3h8v18H8zM11 18h2', grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01', more: 'M5 12h.01M12 12h.01M19 12h.01', trash: 'M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13', copy: 'M8 8h11v11H8zM5 16V5h11', open: 'M14 5h5v5M19 5l-9 9M17 14v5H5V7h5', home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', lock: 'M7 11V8a5 5 0 0110 0v3M5 11h14v9H5z', hide: 'M4 4l16 16M9.5 6.4A9 9 0 0112 6c5.500 0 9 6 9 6a16 16 0 01-2.700 3.200M6.500 8A16 16 0 003 12s3.500 6 9 6a9 9 0 004-.9', img: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01', link: 'M10 14a4 4 0 006 0l3-3a4 4 0 00-6-6l-1 1M14 10a4 4 0 00-6 0l-3 3a4 4 0 006 6l1-1', check: 'M5 12l5 5 9-10', page: 'M6 3h8l4 4v14H6zM14 3v4h4', gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5'
+};
+export const Icon = ({ n, s = 18 }) => html`<svg width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=${n === 'grip' || n === 'more' ? 2.6 : 1.7} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${P[n]} /></svg>`;
+export const IconBtn = ({ n, label, onClick, disabled, active, cls = '' }) => html`<button type="button" class=${`ib ${cls}`} title=${label} aria-label=${label} aria-pressed=${active == null ? undefined : active} disabled=${disabled} onClick=${onClick}><${Icon} n=${n} /></button>`;
+export const A = ({ href, children, cls = '', ...p }) => html`<a href=${href} class=${cls} ...${p} onClick=${(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); go(href); }}>${children}</a>`;
+
+/* ---------- toasts ---------- */
+let setToasts = () => {}; let tid = 0;
+export function toast(text, { bad, href, hrefText } = {}) {
+  const id = ++tid;
+  setToasts((t) => [...t.slice(-2), { id, text, bad, href, hrefText }]);
+  setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), bad || href ? 8000 : 3500);
+}
+export const fail = (e) => toast(e.message, { bad: true });
+export function Toasts() {
+  const [list, set] = useState([]); setToasts = set;
+  return html`<div class="toasts" role="status" aria-live="polite">${list.map((t) => html`<div key=${t.id} class=${'toast' + (t.bad ? ' bad' : '')}><span>${t.text}</span>${t.href && html`<a href=${t.href} target="_blank" rel="noopener">${t.hrefText}</a>`}<button type="button" aria-label="Dismiss" onClick=${() => set(list.filter((x) => x !== t))}><${Icon} n="x" s="14" /></button></div>`)}</div>`;
+}
+
+/* ---------- dialogs ---------- */
+export function Modal({ title, onClose, children, wide, foot }) {
+  const ref = useRef();
+  useEffect(() => { const d = ref.current; const last = document.activeElement; d.showModal(); return () => { d.close(); last?.focus?.(); }; }, []);
+  return html`<dialog ref=${ref} class=${'modal' + (wide ? ' wide' : '')} aria-label=${title} onCancel=${(e) => { if (e.target !== ref.current) return; e.preventDefault(); onClose(); }} onMouseDown=${(e) => e.target === ref.current && onClose()}>
+    <div class="mi"><header><h2>${title}</h2><${IconBtn} n="x" label="Close" onClick=${onClose} /></header><div class="mb2">${children}</div>${foot && html`<footer>${foot}</footer>`}</div></dialog>`;
+}
+// Promise-based prompt and confirm, so callers can await an answer.
+export function ask({ title, text, label, value = '', ok = 'OK', danger, type = 'text', hint, match }) {
+  return new Promise((res) => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const done = (v) => { render(null, host); host.remove(); res(v); };
+    const Box = () => {
+      const [v, set] = useState(value);
+      return html`<${Modal} title=${title} onClose=${() => done(null)}><form onSubmit=${(e) => { e.preventDefault(); done(label ? v : true); }}>
+        ${text && html`<p class="lede">${text}</p>`}${label && html`<label class="f"><span>${label}</span><input type=${type} value=${v} onInput=${(e) => set(e.target.value)} autofocus autocomplete=${type === 'password' ? 'current-password' : 'off'} />${hint && html`<small>${hint}</small>`}</label>`}
+        <div class="row end"><button type="button" class="b ghost" onClick=${() => done(null)}>Cancel</button><button class=${'b' + (danger ? ' danger' : '')} disabled=${match && v !== match}>${ok}</button></div></form><//>`;
+    };
+    render(html`<${Box} />`, host);
+  });
+}
+export const copy = async (t) => { try { await navigator.clipboard.writeText(t); toast('Copied'); } catch { ask({ title: 'Copy this', label: 'Select and copy', value: t, ok: 'Done' }); } };
+
+export function Menu({ label = 'More', items }) {
+  const [open, set] = useState(false); const ref = useRef();
+  useEffect(() => { if (!open) return; const f = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !ref.current?.contains(e.target)) set(false); }; addEventListener('pointerdown', f); addEventListener('keydown', f); return () => { removeEventListener('pointerdown', f); removeEventListener('keydown', f); }; }, [open]);
+  return html`<div class="menu" ref=${ref}><${IconBtn} n="more" label=${label} onClick=${(e) => { e.stopPropagation(); set(!open); }} />${open && html`<div class="pop">${items.filter(Boolean).map((i) => i.href ? html`<a href=${i.href} target=${i.target} download=${i.download} onClick=${() => set(false)}>${i.label}</a>` : html`<button type="button" class=${i.danger ? 'red' : ''} onClick=${(e) => { e.stopPropagation(); set(false); i.run(); }}>${i.label}</button>`)}</div>`}</div>`;
+}
+
+// Drag to reorder, with a keyboard path: focus the handle and press the arrow keys.
+export function Sortable({ items, onMove, children, cls = '', grid }) {
+  const [from, setFrom] = useState(null); const [over, setOver] = useState(null);
+  const drop = () => { if (from != null && over != null && from !== over) onMove(from, over); setFrom(null); setOver(null); };
+  return html`<div class=${'sort ' + cls}>${items.map((it, i) => {
+    const handle = { draggable: true, title: 'Drag to reorder', tabIndex: 0, role: 'button', 'aria-label': `Reorder item ${i + 1}. Use the arrow keys.`,
+      onDragStart: (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); const row = e.currentTarget.closest('.si'); if (row) e.dataTransfer.setDragImage(row, 10, 10); setTimeout(() => setFrom(i)); }, onDragEnd: () => { setFrom(null); setOver(null); },
+      onKeyDown: (e) => { const k = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key]; if (k && i + k >= 0 && i + k < items.length) { e.preventDefault(); const box = e.currentTarget.closest('.sort'); onMove(i, i + k); setTimeout(() => box?.children[i + k]?.querySelector('[draggable]')?.focus(), 30); } } };
+    const c = 'si' + (from === i ? ' from' : '') + (over === i && from !== null && from !== i ? (from < i ? ' after' : ' before') : '');
+    return html`<div key=${it.id} class=${c} onDragOver=${(e) => { if (from != null) { e.preventDefault(); setOver(i); } }} onDrop=${(e) => { if (from != null) { e.preventDefault(); drop(); } }}>${children(it, i, handle)}</div>`;
+  })}</div>`;
+}
+export const move = (a, i, j) => { const [x] = a.splice(i, 1); a.splice(j, 0, x); return a; };
+export const Spinner = () => html`<div class="spin" role="status" aria-label="Loading"></div>`;
+export function useForm(run) {
+  const [busy, set] = useState(false); const [err, setErr] = useState('');
+  return { busy, err, setErr, submit: async (e) => { e.preventDefault(); set(true); setErr(''); try { await run(Object.fromEntries(new FormData(e.target))); } catch (x) { setErr(x.message); } set(false); } };
+}

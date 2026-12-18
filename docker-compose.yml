@@ -1,0 +1,35 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      BASE_URL: https://${APP_DOMAIN:?Set APP_DOMAIN in .env}
+      SITES_DOMAIN: ${SITES_DOMAIN:-${APP_DOMAIN}}
+      TRUST_PROXY: "true"
+      SERVER_IPV4: ${SERVER_IPV4:-}
+      SERVER_IPV6: ${SERVER_IPV6:-}
+      SIGNUPS: ${SIGNUPS:-invite}
+      QUOTA_MB: ${QUOTA_MB:-2048}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-512}
+      MAX_SITES: ${MAX_SITES:-10}
+      ALLOW_CUSTOM_CODE: ${ALLOW_CUSTOM_CODE:-true}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      OPERATOR_EMAIL: ${OPERATOR_EMAIL:-}
+    volumes:
+      - data:/data
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+volumes:
+  data:
+  caddy:

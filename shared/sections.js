@@ -1,0 +1,354 @@
+// Section types. Each one declares its editable fields (the editor builds its form from
+// these) and a render function that returns HTML. Rendering runs in Node for published
+// sites and in the browser for the live preview, so nothing here may touch the DOM.
+import { esc, uid, clamp, safeUrl, embedInfo, isHex } from './util.js';
+import { cleanRich } from './sanitize.js';
+import { cleanField } from './theme.js';
+
+const opt = (...a) => a.map((x) => (Array.isArray(x) ? x : [x.toLowerCase().replace(/\W+/g, '-'), x]));
+const RATIOS = opt(['auto', 'Original'], ['1/1', 'Square'], ['4/5', '4:5'], ['3/4', '3:4'], ['2/3', '2:3'], ['3/2', '3:2'], ['4/3', '4:3'], ['16/9', '16:9'], ['21/9', '21:9']);
+const ratio = (r) => (r && r !== 'auto' ? ` style="aspect-ratio:${r}"` : '');
+const HEAD = { key: 'heading', type: 'text', label: 'Heading' };
+const BTN = [{ key: 'btn', type: 'text', label: 'Button text' }, { key: 'href', type: 'link', label: 'Button link' }];
+
+/* ---------- shared pieces ---------- */
+const heading = (c, s, tag = 'h2', cls = 'h2') => c.text(s, 'heading', tag, cls, 'Heading');
+const button = (c, s, p = '') => {
+  const t = p ? s : s;
+  return t.btn || (c.edit && t.href) ? `<a class="btn" ${c.href(t.href)}>${esc(t.btn || 'Button')}</a>` : '';
+};
+const buttons = (c, list) => {
+  const h = (list || []).map((b) => button(c, b)).join('');
+  return h ? `<div class="btns">${h}</div>` : '';
+};
+const empty = (c, what) => (c.edit ? `<div class="ph"><span>${esc(what)}</span></div>` : '');
+
+/* ---------- gallery ---------- */
+function galleryItem(c, s, it, i, { sizes, r, style = '', eager } = {}) {
+  const m = c.media(it.media);
+  if (!m) return c.edit ? `<figure class="gi"${style}><div class="ph"${ratio(r === 'auto' ? '3/2' : r)}><span>Missing image</span></div></figure>` : '';
+  const cap = it.caption ? `<figcaption>${esc(it.caption)}</figcaption>` : '';
+  const pic = m.kind === 'video'
+    ? `<video src="${m.src()}" muted loop playsinline autoplay preload="metadata"${ratio(r)}></video>`
+    : c.img(m, { sizes, r, alt: it.caption, eager });
+  const full = m.kind === 'image' ? ` data-full="${esc(m.src(2560))}" data-w="${m.w}" data-h="${m.h}" data-cap="${esc(it.caption || '')}" data-alt="${esc(m.alt || it.caption || '')}"` : '';
+  const inner = it.href && !c.edit ? `<a class="im" ${c.href(it.href)}>${pic}</a>`
+    : s.lightbox && full ? `<button class="im lb" type="button" aria-label="${esc('Open image' + (m.alt || it.caption ? ': ' + (m.alt || it.caption) : ''))}"${full}>${pic}</button>`
+    : `<div class="im">${pic}</div>`;
+  return `<figure class="gi"${style}>${inner}${s.captions !== 'off' ? cap : ''}</figure>`;
+}
+function gallery(c, s) {
+  const items = s.images;
+  const head = heading(c, s) + c.rich(s, 'text', 'intro', '');
+  if (!items.length) return head + empty(c, 'Choose images in the panel on the left');
+  const n = clamp(s.columns, 1, 8);
+  const gap = `--gap:${s.gap}px;--n:${n};`;
+  const cls = `g g-${s.variant} cap-${s.captions}`;
+  const sizes = `(max-width:640px) 100vw, ${Math.ceil(100 / n)}vw`;
+  const ar = (it) => { const m = c.media(it.media); return m && m.w ? m.w / m.h : 1.5; };
+  let body;
+  if (s.variant === 'masonry') {
+    const cols = Array.from({ length: n }, () => ({ h: 0, html: '' }));
+    items.forEach((it, i) => {
+      const k = cols.reduce((a, b) => (b.h < a.h - 0.001 ? b : a));
+      k.h += 1 / ar(it) + 0.05;
+      k.html += galleryItem(c, s, it, i, { sizes, r: 'auto', style: ` style="order:${i}"` });
+    });
+    body = cols.map((k) => `<div class="col">${k.html}</div>`).join('');
+  } else if (s.variant === 'justified') {
+    const row = { 1: 620, 2: 460, 3: 340, 4: 270, 5: 220, 6: 180, 7: 150, 8: 130 }[n];
+    body = items.map((it, i) => { const a = ar(it); return galleryItem(c, s, it, i, { sizes: `(max-width:640px) 100vw, ${Math.round(row * a * 1.4)}px`, r: 'auto', style: ` style="flex:${(a * 100).toFixed(1)} 1 ${Math.round(a * row)}px;max-width:${Math.round(a * row * 1.9)}px"` }); }).join('') + '<i class="fill"></i>';
+  } else if (s.variant === 'slideshow') {
+    body = `<div class="slides" tabindex="0" aria-label="Slideshow"${s.autoplay ? ` data-auto="${s.speed}"` : ''}>${items.map((it, i) => galleryItem(c, s, it, i, { sizes: '100vw', r: s.ratio, eager: i === 0 })).join('')}</div><div class="sctl"><button type="button" data-dir="-1" aria-label="Previous image">${ARROW_L}</button><span class="count" aria-live="polite">1 / ${items.length}</span><button type="button" data-dir="1" aria-label="Next image">${ARROW_R}</button></div>`;
+  } else if (s.variant === 'strip') {
+    body = `<div class="strip" tabindex="0" aria-label="Scrolling gallery">${items.map((it, i) => galleryItem(c, s, it, i, { sizes: '70vw', r: 'auto', style: ` style="--ar:${ar(it).toFixed(4)}"` })).join('')}</div>`;
+  } else if (s.variant === 'stack') {
+    body = items.map((it, i) => galleryItem(c, s, it, i, { sizes: '100vw', r: s.ratio })).join('');
+  } else if (s.variant === 'mosaic') {
+    body = items.map((it, i) => galleryItem(c, s, it, i, { sizes: '(max-width:640px) 100vw, 60vw', r: 'auto' })).join('');
+  } else body = items.map((it, i) => galleryItem(c, s, it, i, { sizes, r: s.ratio })).join('');
+  return `${head}<div class="${cls}" style="${gap}">${body}</div>`;
+}
+const ARROW_L = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+const ARROW_R = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+const PLAY = '<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="rgba(0,0,0,.45)" stroke="#fff" stroke-width="1.5"/><path d="M26 20l20 12-20 12z" fill="#fff"/></svg>';
+
+/* ---------- video ---------- */
+function videoItem(c, it, r) {
+  const m = c.media(it.media);
+  const poster = c.media(it.poster);
+  const cap = (it.title ? `<strong>${esc(it.title)}</strong>` : '') + (it.caption ? `<span>${esc(it.caption)}</span>` : '');
+  const fc = cap ? `<figcaption>${cap}</figcaption>` : '';
+  const st = ` style="aspect-ratio:${r === 'auto' ? '16/9' : r}"`;
+  if (m && m.kind === 'video') {
+    const p = poster ? ` poster="${esc(poster.src(1600))}"` : '';
+    const attrs = it.loop ? 'autoplay muted loop playsinline' : `controls playsinline preload="${poster ? 'none' : 'metadata'}"`;
+    return `<figure class="vi"><div class="im"><video src="${m.src()}" ${attrs}${p}${st}></video></div>${fc}</figure>`;
+  }
+  const e = embedInfo(it.url);
+  if (e && (e.type === 'youtube' || e.type === 'vimeo')) {
+    const bg = poster ? c.img(poster, { sizes: '100vw', r: '' }) : e.poster ? `<img src="${e.poster}" alt="" loading="lazy">` : '';
+    const label = esc(`Play ${it.title || 'video'}`);
+    return `<figure class="vi"><div class="im"><button type="button" class="yt" data-src="${esc(e.src)}" aria-label="${label}"${st}>${bg}${PLAY}</button></div>${fc}</figure>`;
+  }
+  return c.edit ? `<figure class="vi"><div class="ph"${st}><span>Paste a YouTube or Vimeo link, or upload a video</span></div>${fc}</figure>` : '';
+}
+
+/* ---------- definitions ---------- */
+export const SECTIONS = {
+  hero: {
+    label: 'Cover', group: 'Openers', hint: 'A full-width opening image, video or statement',
+    variants: opt(['cover', 'Text over image'], ['split', 'Side by side'], ['statement', 'Type only'], ['below', 'Image, then text']),
+    style: { width: 'full', padTop: 'none', padBottom: 'none' },
+    fields: [
+      { ...HEAD, max: 200 }, { key: 'text', type: 'rich', label: 'Text' },
+      { key: 'media', type: 'media', label: 'Image or video', accept: 'visual', when: (s) => s.variant !== 'statement' },
+      { key: 'buttons', type: 'items', label: 'Buttons', max: 3, title: 'btn', fields: BTN },
+      { key: 'height', type: 'range', label: 'Height', min: 30, max: 100, step: 5, unit: '% of screen', def: 90 },
+      { key: 'pos', type: 'position', label: 'Text position', def: 'bl', when: (s) => s.variant === 'cover' || s.variant === 'statement' },
+      { key: 'overlay', type: 'range', label: 'Darken image', min: 0, max: 90, step: 5, unit: '%', def: 25, when: (s) => s.variant === 'cover' },
+      { key: 'size', type: 'select', label: 'Heading size', options: opt(['m', 'Medium'], ['l', 'Large'], ['xl', 'Huge'], ['fit', 'Fill the width']), def: 'l' },
+      { key: 'flip', type: 'toggle', label: 'Image on the left', when: (s) => s.variant === 'split' }
+    ],
+    preset: { heading: 'Your name here', text: '<p>Say what you make in one line.</p>' },
+    render(c, s) {
+      const m = c.media(s.media);
+      const vis = m ? (m.kind === 'video' ? `<video src="${m.src()}" autoplay muted loop playsinline></video>` : c.img(m, { sizes: s.variant === 'split' ? '(max-width:800px) 100vw, 50vw' : '100vw', r: '', eager: true })) : empty(c, 'Add an image or video');
+      const len = Math.max(4, Math.max(...(s.heading || 'x').split('\n').map((l) => l.length)));
+      const txt = `<div class="ht">${c.text(s, 'heading', c.first ? 'h1' : 'h2', `h1 sz-${s.size}`, 'Heading', s.size === 'fit' ? ` style="--len:${len}"` : '')}${c.rich(s, 'text', 'lead', 'Text')}${buttons(c, s.buttons)}</div>`;
+      const st = `style="--h:${s.height}"`;
+      if (s.variant === 'statement') return `<div class="hero h-statement p-${s.pos}" ${st}>${txt}</div>`;
+      if (s.variant === 'split') return `<div class="hero h-split${s.flip ? ' flip' : ''}" ${st}>${txt}<div class="hv">${vis}</div></div>`;
+      if (s.variant === 'below') return `<div class="hero h-below" ${st}><div class="hv">${vis}</div>${txt}</div>`;
+      return `<div class="hero h-cover p-${s.pos}${m ? ' has-m' : ''}" ${st}><div class="hv">${vis}${m ? `<i style="opacity:${s.overlay / 100}"></i>` : ''}</div>${txt}</div>`;
+    }
+  },
+  gallery: {
+    label: 'Gallery', group: 'Work', hint: 'Photos in a grid, masonry, rows, strip or slideshow',
+    variants: opt('Grid', 'Masonry', ['justified', 'Justified rows'], 'Mosaic', ['strip', 'Horizontal strip'], 'Slideshow', ['stack', 'Single column']),
+    style: { width: 'wide' },
+    fields: [
+      HEAD, { key: 'text', type: 'rich', label: 'Intro' },
+      { key: 'images', type: 'gallery', label: 'Images', max: 400 },
+      { key: 'columns', type: 'range', label: 'Columns', min: 1, max: 8, step: 1, def: 3, when: (s) => ['grid', 'masonry', 'justified'].includes(s.variant) },
+      { key: 'gap', type: 'range', label: 'Gap', min: 0, max: 80, step: 2, unit: 'px', def: 12 },
+      { key: 'ratio', type: 'select', label: 'Crop', options: RATIOS, def: 'auto', when: (s) => ['grid', 'slideshow', 'stack'].includes(s.variant) },
+      { key: 'captions', type: 'select', label: 'Captions', options: opt(['off', 'Hidden'], ['below', 'Below'], ['hover', 'On hover']), def: 'off' },
+      { key: 'lightbox', type: 'toggle', label: 'Open images full screen', def: true },
+      { key: 'autoplay', type: 'toggle', label: 'Advance automatically', when: (s) => s.variant === 'slideshow' },
+      { key: 'speed', type: 'range', label: 'Seconds per image', min: 2, max: 15, step: 1, def: 5, when: (s) => s.variant === 'slideshow' && s.autoplay }
+    ],
+    render: gallery
+  },
+  projects: {
+    label: 'Project index', group: 'Work', hint: 'Cards that link to your project pages',
+    variants: opt('Grid', ['list', 'List with image on hover'], 'Alternating', ['overlay', 'Title over image']),
+    style: { width: 'wide' },
+    fields: [
+      HEAD,
+      { key: 'items', type: 'items', label: 'Projects', max: 80, title: 'title', fields: [
+        { key: 'title', type: 'text', label: 'Title' }, { key: 'meta', type: 'text', label: 'Detail', ph: 'Client, year, role' },
+        { key: 'media', type: 'media', label: 'Cover', accept: 'visual' }, { key: 'href', type: 'link', label: 'Link' }] },
+      { key: 'columns', type: 'range', label: 'Columns', min: 1, max: 5, step: 1, def: 2, when: (s) => s.variant === 'grid' || s.variant === 'overlay' },
+      { key: 'gap', type: 'range', label: 'Gap', min: 0, max: 80, step: 2, unit: 'px', def: 28, when: (s) => s.variant !== 'list' },
+      { key: 'ratio', type: 'select', label: 'Crop', options: RATIOS, def: '4/3', when: (s) => s.variant !== 'list' }
+    ],
+    preset: { items: [{ title: 'First project', meta: 'Client, year' }, { title: 'Second project', meta: 'Client, year' }] },
+    render(c, s) {
+      const it = s.items.map((p, i) => {
+        const m = c.media(p.media);
+        const vis = m ? (m.kind === 'video' ? `<video src="${m.src()}" autoplay muted loop playsinline${ratio(s.ratio)}></video>` : c.img(m, { sizes: '(max-width:640px) 100vw, 60vw', r: s.variant === 'list' ? 'auto' : s.ratio })) : c.edit ? `<div class="ph"${ratio(s.ratio === 'auto' ? '4/3' : s.ratio)}><span>Add a cover</span></div>` : '';
+        const t = `<span class="pt">${c.text(s, `items.${i}.title`, 'span', 'h3', 'Title')}${c.text(s, `items.${i}.meta`, 'span', 'meta', 'Detail')}</span>`;
+        return `<a class="pj" ${c.href(p.href)}>${vis ? `<span class="im">${vis}</span>` : ''}${t}</a>`;
+      }).join('');
+      return `${heading(c, s)}${it ? `<div class="pjs pj-${s.variant}" style="--gap:${s.gap}px;--n:${s.columns}">${it}</div>` : empty(c, 'Add a project in the panel')}`;
+    }
+  },
+  text: {
+    label: 'Text', group: 'Words', hint: 'A heading with paragraphs',
+    variants: opt(['stacked', 'Heading above'], ['aside', 'Heading at the side'], ['columns', 'Text in columns'], ['big', 'Large statement']),
+    style: { width: 'content' },
+    fields: [HEAD, { key: 'body', type: 'rich', label: 'Text' }, { key: 'cols', type: 'range', label: 'Columns', min: 2, max: 4, step: 1, def: 2, when: (s) => s.variant === 'columns' }, { key: 'buttons', type: 'items', label: 'Buttons', max: 3, title: 'btn', fields: BTN }],
+    preset: { heading: 'A heading', body: '<p>Click here and start typing. Select words to make them bold, italic or a link.</p>' },
+    render: (c, s) => `<div class="tx tx-${s.variant}" style="--n:${s.cols}">${heading(c, s)}<div class="tb">${c.rich(s, 'body', s.variant === 'big' ? 'bigt' : 'prose', 'Text')}${buttons(c, s.buttons)}</div></div>`
+  },
+  imageText: {
+    label: 'Image and text', group: 'Words', hint: 'Good for an about page',
+    variants: opt(['right', 'Image on the right'], ['left', 'Image on the left'], ['overlap', 'Text overlaps image']),
+    style: { width: 'content' },
+    fields: [{ key: 'media', type: 'media', label: 'Image or video', accept: 'visual' }, HEAD, { key: 'body', type: 'rich', label: 'Text' }, { key: 'buttons', type: 'items', label: 'Buttons', max: 3, title: 'btn', fields: BTN },
+      { key: 'split', type: 'range', label: 'Image width', min: 25, max: 75, step: 5, unit: '%', def: 50 }, { key: 'ratio', type: 'select', label: 'Crop', options: RATIOS, def: 'auto' },
+      { key: 'valign', type: 'select', label: 'Text position', options: opt(['start', 'Top'], ['center', 'Middle'], ['end', 'Bottom']), def: 'center' }],
+    preset: { heading: 'About', body: '<p>Who you are, where you work and what you like to make.</p>' },
+    render(c, s) {
+      const m = c.media(s.media);
+      const vis = m ? (m.kind === 'video' ? `<video src="${m.src()}" autoplay muted loop playsinline${ratio(s.ratio)}></video>` : c.img(m, { sizes: `(max-width:800px) 100vw, ${s.split}vw`, r: s.ratio })) : empty(c, 'Add an image');
+      return `<div class="it it-${s.variant}" style="--w:${s.split}%;align-items:${s.valign}"><div class="itv im">${vis}</div><div class="itt">${heading(c, s)}${c.rich(s, 'body', 'prose', 'Text')}${buttons(c, s.buttons)}</div></div>`;
+    }
+  },
+  video: {
+    label: 'Video', group: 'Work', hint: 'YouTube, Vimeo or an uploaded file',
+    variants: opt(['grid', 'Grid'], ['feature', 'First one large']),
+    style: { width: 'wide' },
+    fields: [HEAD, { key: 'items', type: 'items', label: 'Videos', max: 60, title: 'title', fields: [
+      { key: 'url', type: 'text', label: 'YouTube or Vimeo link' }, { key: 'media', type: 'media', label: 'Or an uploaded video', accept: 'video' }, { key: 'poster', type: 'media', label: 'Cover image', accept: 'image' },
+      { key: 'title', type: 'text', label: 'Title' }, { key: 'caption', type: 'text', label: 'Caption' }, { key: 'loop', type: 'toggle', label: 'Play silently on a loop', hint: 'Uploaded videos only' }] },
+      { key: 'columns', type: 'range', label: 'Columns', min: 1, max: 4, step: 1, def: 1 }, { key: 'gap', type: 'range', label: 'Gap', min: 0, max: 80, step: 2, unit: 'px', def: 28 }, { key: 'ratio', type: 'select', label: 'Shape', options: RATIOS.slice(1), def: '16/9' }],
+    preset: { items: [{}] },
+    render: (c, s) => `${heading(c, s)}<div class="vids v-${s.variant}" style="--n:${s.columns};--gap:${s.gap}px">${s.items.map((i) => videoItem(c, i, s.ratio)).join('')}</div>`
+  },
+  compare: {
+    label: 'Before and after', group: 'Work', hint: 'Drag to compare a grade or retouch',
+    style: { width: 'content' },
+    fields: [HEAD, { key: 'a', type: 'media', label: 'Before', accept: 'image' }, { key: 'b', type: 'media', label: 'After', accept: 'image' }, { key: 'la', type: 'text', label: 'Left label', def: 'Before' }, { key: 'lb', type: 'text', label: 'Right label', def: 'After' }, { key: 'start', type: 'range', label: 'Starting position', min: 5, max: 95, step: 5, unit: '%', def: 50 }],
+    render(c, s) {
+      const a = c.media(s.a), b = c.media(s.b);
+      if (!a || !b) return heading(c, s) + empty(c, 'Add a before image and an after image');
+      return `${heading(c, s)}<div class="cmp" style="--x:${s.start}%;aspect-ratio:${b.w}/${b.h}">${c.img(b, { sizes: '100vw', r: '' })}<div class="cmpa">${c.img(a, { sizes: '100vw', r: '' })}</div>${s.la ? `<span class="cl">${esc(s.la)}</span>` : ''}${s.lb ? `<span class="cr">${esc(s.lb)}</span>` : ''}<i></i><input type="range" min="0" max="100" step="0.1" value="${s.start}" aria-label="Compare before and after"></div>`;
+    }
+  },
+  quotes: {
+    label: 'Testimonials', group: 'Words', hint: 'What clients say',
+    variants: opt(['large', 'One per row, large'], ['columns', 'Columns']),
+    style: { width: 'content' },
+    fields: [HEAD, { key: 'items', type: 'items', label: 'Quotes', max: 30, title: 'name', fields: [{ key: 'quote', type: 'textarea', label: 'Quote' }, { key: 'name', type: 'text', label: 'Name' }, { key: 'role', type: 'text', label: 'Role or company' }] }, { key: 'columns', type: 'range', label: 'Columns', min: 2, max: 4, step: 1, def: 2, when: (s) => s.variant === 'columns' }],
+    preset: { items: [{ quote: 'Add a real quote from someone you have worked with.', name: 'Name', role: 'Company' }] },
+    render: (c, s) => `${heading(c, s)}<div class="qs q-${s.variant}" style="--n:${s.columns}">${s.items.map((q, i) => `<figure>${c.text(s, `items.${i}.quote`, 'blockquote', '', 'Quote')}<figcaption>${c.text(s, `items.${i}.name`, 'strong', '', 'Name')}${c.text(s, `items.${i}.role`, 'span', 'meta', 'Role')}</figcaption></figure>`).join('')}</div>`
+  },
+  services: {
+    label: 'Services and prices', group: 'Business', hint: 'Packages, rates or what you offer',
+    variants: opt(['columns', 'Columns'], ['list', 'List']),
+    style: { width: 'content' },
+    fields: [HEAD, { key: 'text', type: 'rich', label: 'Intro' }, { key: 'items', type: 'items', label: 'Services', max: 30, title: 'title', fields: [{ key: 'title', type: 'text', label: 'Name' }, { key: 'price', type: 'text', label: 'Price' }, { key: 'body', type: 'textarea', label: 'Description' }, ...BTN] }, { key: 'columns', type: 'range', label: 'Columns', min: 2, max: 4, step: 1, def: 3, when: (s) => s.variant === 'columns' }],
+    preset: { heading: 'Services', items: [{ title: 'Half day', price: '$0', body: 'What is included.' }, { title: 'Full day', price: '$0', body: 'What is included.' }, { title: 'Custom', price: '', body: 'Tell people how to ask for a quote.' }] },
+    render: (c, s) => `${heading(c, s)}${c.rich(s, 'text', 'intro', '')}<div class="svs sv-${s.variant}" style="--n:${s.columns}">${s.items.map((q, i) => `<div class="sv">${c.text(s, `items.${i}.title`, 'h3', 'h3', 'Name')}${c.text(s, `items.${i}.price`, 'p', 'price', 'Price')}${c.text(s, `items.${i}.body`, 'p', 'pre', 'Description')}${button(c, q)}</div>`).join('')}</div>`
+  },
+  credits: {
+    label: 'Credits list', group: 'Words', hint: 'Exhibitions, awards, filmography, CV',
+    style: { width: 'content' },
+    fields: [HEAD, { key: 'items', type: 'items', label: 'Rows', max: 200, title: 'title', fields: [{ key: 'when', type: 'text', label: 'Year or date' }, { key: 'title', type: 'text', label: 'Title' }, { key: 'detail', type: 'text', label: 'Detail' }, { key: 'href', type: 'link', label: 'Link' }] }],
+    preset: { heading: 'Credits', items: [{ when: '2026', title: 'Title', detail: 'Role' }] },
+    render: (c, s) => `${heading(c, s)}<div class="crs">${s.items.map((q, i) => { const x = `${c.text(s, `items.${i}.when`, 'span', 'meta', 'Year')}${c.text(s, `items.${i}.title`, 'span', 'ct', 'Title')}${c.text(s, `items.${i}.detail`, 'span', 'meta cd', 'Detail')}`; return q.href ? `<a class="cr" ${c.href(q.href)}>${x}</a>` : `<div class="cr">${x}</div>`; }).join('')}</div>`
+  },
+  stats: {
+    label: 'Numbers', group: 'Business', hint: 'A few figures worth showing', style: { width: 'content' },
+    fields: [HEAD, { key: 'items', type: 'items', label: 'Numbers', max: 8, title: 'value', fields: [{ key: 'value', type: 'text', label: 'Number' }, { key: 'label', type: 'text', label: 'Label' }] }],
+    preset: { items: [{ value: '12', label: 'Years shooting' }, { value: '80', label: 'Projects' }, { value: '9', label: 'Countries' }] },
+    render: (c, s) => `${heading(c, s)}<dl class="sts">${s.items.map((q, i) => `<div>${c.text(s, `items.${i}.value`, 'dd', 'h1', '0')}${c.text(s, `items.${i}.label`, 'dt', 'meta', 'Label')}</div>`).join('')}</dl>`
+  },
+  logos: {
+    label: 'Logos', group: 'Business', hint: 'Clients and press', style: { width: 'content' },
+    fields: [HEAD, { key: 'images', type: 'gallery', label: 'Logos', max: 60 }, { key: 'size', type: 'range', label: 'Height', min: 20, max: 140, step: 4, unit: 'px', def: 44 }, { key: 'mono', type: 'toggle', label: 'Show in gray', def: true }],
+    render: (c, s) => `${heading(c, s)}${s.images.length ? `<div class="lgs${s.mono ? ' mono' : ''}" style="--lh2:${s.size}px">${s.images.map((l) => { const m = c.media(l.media); if (!m) return ''; const im = `<img src="${esc(m.src(480))}" alt="${esc(m.alt || l.caption || '')}" loading="lazy">`; return l.href ? `<a ${c.href(l.href)}>${im}</a>` : im; }).join('')}</div>` : empty(c, 'Add logos in the panel')}`
+  },
+  contact: {
+    label: 'Contact form', group: 'Business', hint: 'Messages arrive in your inbox here',
+    variants: opt(['stacked', 'Single column'], ['split', 'Details at the side']),
+    style: { width: 'content' },
+    fields: [HEAD, { key: 'text', type: 'rich', label: 'Text' }, { key: 'email', type: 'text', label: 'Email shown on the page' }, { key: 'phone', type: 'text', label: 'Phone shown on the page' },
+      { key: 'fields', type: 'items', label: 'Form fields', max: 14, title: 'label', fields: [{ key: 'label', type: 'text', label: 'Label' }, { key: 'kind', type: 'select', label: 'Type', options: opt(['text', 'Short text'], ['email', 'Email'], ['tel', 'Phone'], ['date', 'Date'], ['textarea', 'Long text'], ['select', 'Choose one'], ['checkbox', 'Checkbox']), def: 'text' }, { key: 'options', type: 'textarea', label: 'Choices, one per line', when: (f) => f.kind === 'select' }, { key: 'required', type: 'toggle', label: 'Required' }, { key: 'half', type: 'toggle', label: 'Half width' }] },
+      { key: 'btn', type: 'text', label: 'Button text', def: 'Send message' }, { key: 'done', type: 'text', label: 'Message after sending', def: 'Thanks. Your message has been sent.' }],
+    preset: { heading: 'Get in touch', text: '<p>Tell me about your project.</p>', fields: [{ label: 'Name', kind: 'text', required: true, half: true }, { label: 'Email', kind: 'email', required: true, half: true }, { label: 'Message', kind: 'textarea', required: true }] },
+    render(c, s) {
+      const f = s.fields.map((x, i) => {
+        const id = `f-${s.id}-${i}`, n = `name="f${i}" id="${id}"${x.required ? ' required' : ''}`;
+        if (x.kind === 'checkbox') return `<div class="fd chk"><input type="checkbox" value="Yes" ${n}><label for="${id}">${esc(x.label)}</label></div>`;
+        const ac = x.kind === 'email' ? ' autocomplete="email"' : x.kind === 'tel' ? ' autocomplete="tel"' : /^(your )?name$/i.test(x.label) ? ' autocomplete="name"' : '';
+        const ctl = x.kind === 'textarea' ? `<textarea rows="5" maxlength="5000" ${n}></textarea>`
+          : x.kind === 'select' ? `<select ${n}><option value="">Choose</option>${(x.options || '').split('\n').filter((o) => o.trim()).map((o) => `<option>${esc(o.trim())}</option>`).join('')}</select>`
+          : `<input type="${x.kind}" maxlength="500"${ac} ${n}>`;
+        return `<div class="fd${x.half ? ' half' : ''}"><label for="${id}">${esc(x.label)}${x.required ? '' : ' <small>(optional)</small>'}</label>${ctl}</div>`;
+      }).join('');
+      const det = (s.email ? `<p><a href="mailto:${esc(s.email)}">${esc(s.email)}</a></p>` : '') + (s.phone ? `<p><a href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">${esc(s.phone)}</a></p>` : '');
+      const form = !s.fields.length || (c.static && !s.email) ? '' : c.static
+        ? `<p><a class="btn" href="mailto:${esc(s.email)}">${esc(s.btn)}</a></p>`
+        : `<form class="cf" method="post" action="/_ps/form" data-done="${esc(s.done)}"><input type="hidden" name="page" value="${esc(c.page.id)}"><input type="hidden" name="section" value="${esc(s.id)}"><div class="hp" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>${f}<div class="fd"><button class="btn" type="submit">${esc(s.btn)}</button><p class="fmsg" role="status"></p></div></form>`;
+      return `<div class="ct ct-${s.variant}"><div class="ci">${heading(c, s)}${c.rich(s, 'text', 'prose', 'Text')}${det}</div>${form}</div>`;
+    }
+  },
+  cta: {
+    label: 'Call to action', group: 'Business', hint: 'One line and a button', style: { width: 'content', align: 'center', scheme: 'tint' },
+    fields: [HEAD, { key: 'text', type: 'rich', label: 'Text' }, { key: 'buttons', type: 'items', label: 'Buttons', max: 3, title: 'btn', fields: BTN }],
+    preset: { heading: 'Have something in mind?', buttons: [{ btn: 'Get in touch', href: '' }] },
+    render: (c, s) => `<div class="cta">${heading(c, s)}${c.rich(s, 'text', 'prose', '')}${buttons(c, s.buttons)}</div>`
+  },
+  audio: {
+    label: 'Audio', group: 'Work', hint: 'Tracks, mixes or voice reels', style: { width: 'content' },
+    fields: [HEAD, { key: 'items', type: 'items', label: 'Tracks', max: 60, title: 'title', fields: [{ key: 'media', type: 'media', label: 'Audio file', accept: 'audio' }, { key: 'title', type: 'text', label: 'Title' }, { key: 'sub', type: 'text', label: 'Detail' }] }],
+    preset: { items: [{ title: 'Track title' }] },
+    render: (c, s) => `${heading(c, s)}<div class="aus">${s.items.map((t, i) => { const m = c.media(t.media); return `<div class="au"><div>${c.text(s, `items.${i}.title`, 'strong', '', 'Title')}${c.text(s, `items.${i}.sub`, 'span', 'meta', 'Detail')}</div>${m ? `<audio controls preload="none" src="${m.src()}"></audio>` : c.edit ? '<span class="meta">Add an audio file</span>' : ''}</div>`; }).join('')}</div>`
+  },
+  faq: {
+    label: 'Questions', group: 'Words', hint: 'Answers that open on click', style: { width: 'narrow' },
+    fields: [HEAD, { key: 'items', type: 'items', label: 'Questions', max: 60, title: 'q', fields: [{ key: 'q', type: 'text', label: 'Question' }, { key: 'a', type: 'textarea', label: 'Answer' }] }],
+    preset: { heading: 'Questions', items: [{ q: 'How far ahead should I book?', a: 'Write your answer here.' }] },
+    render: (c, s) => `${heading(c, s)}<div class="faq">${s.items.map((q) => `<details><summary>${esc(q.q)}</summary><p class="pre">${esc(q.a)}</p></details>`).join('')}</div>`
+  },
+  embed: {
+    label: 'Embed', group: 'More', hint: 'Spotify, SoundCloud, YouTube, Vimeo, Google Maps', style: { width: 'content' },
+    fields: [HEAD, { key: 'url', type: 'text', label: 'Link', ph: 'Paste a share link' }, { key: 'height', type: 'range', label: 'Height', min: 0, max: 900, step: 10, unit: 'px', def: 0, hint: '0 uses the standard height' }],
+    render(c, s) {
+      const e = embedInfo(s.url);
+      if (!e) return heading(c, s) + empty(c, s.url ? 'That link is not supported. Try Spotify, SoundCloud, YouTube, Vimeo or a Google Maps embed link.' : 'Paste a link in the panel');
+      if (c.edit) return `${heading(c, s)}<div class="ph" style="${e.height || s.height ? `height:${s.height || e.height}px` : 'aspect-ratio:16/9'}"><span>${esc(e.type[0].toUpperCase() + e.type.slice(1))} appears here on your site</span></div>`;
+      return `${heading(c, s)}<iframe class="emb" src="${esc(e.src)}" title="${esc(s.heading || e.type)}" loading="lazy" allow="encrypted-media; fullscreen; picture-in-picture" style="${e.height || s.height ? `height:${s.height || e.height}px` : 'aspect-ratio:16/9'}"></iframe>`;
+    }
+  },
+  code: {
+    label: 'Custom HTML', group: 'More', hint: 'Your own markup and scripts', style: { width: 'content' }, custom: true,
+    fields: [{ key: 'html', type: 'code', label: 'HTML' }],
+    render: (c, s) => (c.edit ? `<div class="ph"><span>${s.html ? 'Custom HTML runs on your published site' : 'Add HTML in the panel'}</span></div>` : c.allowCode ? s.html : '')
+  },
+  divider: {
+    label: 'Spacer or line', group: 'More', hint: 'Room to breathe', variants: opt(['space', 'Space'], ['line', 'Line']), style: { width: 'content', padTop: 'none', padBottom: 'none' },
+    fields: [{ key: 'size', type: 'range', label: 'Height', min: 8, max: 300, step: 4, unit: 'px', def: 64 }],
+    render: (c, s) => `<div class="dv dv-${s.variant}" style="height:${s.size}px"></div>`
+  }
+};
+
+const PAD = opt(['none', 'None'], ['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']);
+export const STYLE_FIELDS = [
+  { key: 'scheme', type: 'scheme', label: 'Color', options: opt(['base', 'Base'], ['tint', 'Tint'], ['inverse', 'Inverse'], ['accent', 'Accent']), def: 'base' },
+  { key: 'bg', type: 'color', label: 'Custom background', def: '', clear: true },
+  { key: 'width', type: 'select', label: 'Width', options: opt(['narrow', 'Narrow'], ['content', 'Content'], ['wide', 'Wide'], ['full', 'Edge to edge']), def: 'content' },
+  { key: 'align', type: 'select', label: 'Alignment', options: opt(['left', 'Left'], ['center', 'Center'], ['right', 'Right']), def: 'left' },
+  { key: 'padTop', type: 'select', label: 'Space above', options: PAD, def: 'm' },
+  { key: 'padBottom', type: 'select', label: 'Space below', options: PAD, def: 'm' },
+  { key: 'line', type: 'toggle', label: 'Line above' },
+  { key: 'show', type: 'select', label: 'Show on', options: opt(['all', 'All screens'], ['desktop', 'Desktop only'], ['mobile', 'Phones only']), def: 'all' },
+  { key: 'anchor', type: 'text', label: 'Anchor name', ph: 'contact', hint: 'Lets links jump here with #contact' }
+];
+
+/* ---------- cleaning ---------- */
+const str = (v, n) => String(v ?? '').replace(/\u0000/g, '').slice(0, n);
+const mediaId = (v) => (typeof v === 'string' && /^(demo:)?[\w-]{1,40}$/.test(v) ? v : '');
+const arr = (v, n) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === 'object').slice(0, n);
+export function cleanValue(f, v) {
+  switch (f.type) {
+    case 'text': return str(v ?? f.def, f.max || 500);
+    case 'link': return str(v, 1000);
+    case 'textarea': return str(v ?? f.def, 5000);
+    case 'code': return str(v, 50000);
+    case 'rich': return cleanRich(v);
+    case 'media': return mediaId(v);
+    case 'position': return /^[tcb][lcr]$/.test(v) ? v : f.def;
+    case 'scheme': return cleanField({ ...f, type: 'select' }, v);
+    case 'gallery': return arr(v, f.max).map((x) => ({ id: str(x.id, 20).replace(/\W/g, '') || uid(), media: mediaId(x.media), caption: str(x.caption, 500), href: str(x.href, 1000) })).filter((x) => x.media);
+    case 'items': return arr(v, f.max).map((x) => ({ id: str(x.id, 20).replace(/\W/g, '') || uid(), ...cleanFields(f.fields, x) }));
+    default: return cleanField(f, v);
+  }
+}
+export const cleanFields = (fields, o) => Object.fromEntries(fields.map((f) => [f.key, cleanValue(f, o?.[f.key])]));
+
+export function cleanSection(s) {
+  const d = SECTIONS[s?.type];
+  if (!d) return null;
+  const out = { id: str(s.id, 20).replace(/\W/g, '') || uid(), type: s.type, hidden: !!s.hidden };
+  if (d.variants) out.variant = d.variants.some(([v]) => v === s.variant) ? s.variant : d.variants[0][0];
+  Object.assign(out, cleanFields(d.fields, s));
+  out.style = cleanFields(STYLE_FIELDS, { ...d.style, ...(s.style || {}) });
+  out.style.anchor = out.style.anchor.toLowerCase().replace(/[^\w-]/g, '');
+  if (!isHex(out.style.bg)) out.style.bg = '';
+  return out;
+}
+export const newSection = (type, extra = {}) => cleanSection({ type, ...structuredClone(SECTIONS[type].preset || {}), ...extra });

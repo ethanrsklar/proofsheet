@@ -1,0 +1,18 @@
+{
+	email {$ACME_EMAIL}
+	# Certificates are requested the first time someone visits a name, and only
+	# for names Proofsheet knows: the app, its sites and verified custom domains.
+	on_demand_tls {
+		ask http://app:3000/_internal/tls-check
+	}
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	@internal path /_internal/*
+	respond @internal 404
+	encode zstd gzip
+	reverse_proxy app:3000
+}

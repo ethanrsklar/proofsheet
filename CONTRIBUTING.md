@@ -1,0 +1,15 @@
+# Contributing
+
+```sh
+npm install
+npm run dev    # restarts when server files change
+npm test
+```
+
+There is no build step. Reload the browser to see changes to `web/`, `shared/` and `runtime/`.
+
+**Adding a section type.** Add an entry to `SECTIONS` in `shared/sections.js` with a label, a group, fields and a `render` function that returns HTML, then style it in `runtime/site.css` and draw its icon in `GLYPH` in `web/editor.js`. Always pass text through `c.text`, `c.rich` or `esc`, and links through `c.href`. The tests render every section with hostile input.
+
+**Adding a design.** Add an entry to `shared/templates.js`. Use the built-in placeholder images.
+
+**Interface text.** Plain words, sentence case, and say what happens when a button is pressed.

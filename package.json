@@ -1,0 +1,26 @@
+{
+  "name": "proofsheet",
+  "version": "0.1.0",
+  "description": "Free, open source portfolio website builder with built-in hosting, user accounts and custom domains.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test test/*.test.js",
+    "admin": "node scripts/admin.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "busboy": "^1.6.0",
+    "express": "^5.3.0",
+    "htm": "^3.1.1",
+    "nodemailer": "^10.6.7",
+    "preact": "^11.3.0",
+    "sharp": "^0.35.6"
+  }
+}
