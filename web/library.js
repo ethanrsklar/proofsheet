@@ -4,8 +4,8 @@ import { LOCAL } from './env.js';
 import { thumbUrl } from './fields.js';
 import { DEMO } from '../shared/demo.js';
 
-const FITS = { visual: ['image', 'video'], image: ['image'], video: ['video'], audio: ['audio'], any: ['file', 'image', 'audio', 'video'] };
-const ACCEPT = { visual: 'image/*,video/mp4,video/webm,video/quicktime', image: 'image/*', video: 'video/mp4,video/webm,video/quicktime', audio: 'audio/*', any: '' };
+const FITS = { visual: ['image', 'video'], image: ['image'], video: ['video'], audio: ['audio'], any: ['file', 'image', 'audio', 'video', 'font'], font: ['font'] };
+const ACCEPT = { visual: 'image/*,video/mp4,video/webm,video/quicktime', image: 'image/*', video: 'video/mp4,video/webm,video/quicktime', audio: 'audio/*', any: '', font: '.woff2,.woff,.ttf,.otf' };
 
 export async function editAlt(siteId, m, done) {
   const v = await ask({ title: 'Describe this image', label: 'Description', value: m.alt, ok: 'Save', hint: 'Read aloud to people who cannot see it, and used by search engines.' });
@@ -48,6 +48,6 @@ export function Library({ siteId, media, setMedia, storage, setUsage, accept = '
     ${jobs.length > 0 && html`<ul class="jobs">${jobs.map((j) => html`<li key=${j.id} class=${j.err ? 'bad' : ''}><span>${j.file.name}</span>${j.err ? html`<em>${j.err}</em><${IconBtn} n="x" label="Dismiss" onClick=${() => setJobs(jobs.filter((x) => x !== j))} />` : html`<progress max="1" value=${j.p}></progress><em>${j.p >= 1 ? 'Processing' : Math.round(j.p * 100) + '%'}</em>`}</li>`)}</ul>`}
     ${demo ? html`<div class="mgrid">${Object.keys(DEMO).map((k) => cell({ id: 'demo:' + k, name: k, kind: 'image', demo: true }, thumbUrl('demo:' + k)))}</div>`
       : list.length ? html`<div class="mgrid">${list.map((m) => cell(m, thumbUrl(m.id, media, siteId)))}</div>`
-      : html`<div class="drop"><p>Drop files here, or use the upload button.</p><small>JPG, PNG, WebP, GIF, TIFF, SVG, MP4, WebM, MP3, WAV and PDF. Location data is removed from the photos visitors see.</small></div>`}</div>`;
+      : html`<div class="drop"><p>Drop files here, or use the upload button.</p><small>JPG, PNG, WebP, GIF, TIFF, SVG, MP4, WebM, MP3, WAV, PDF and font files. Location data is removed from the photos visitors see.</small></div>`}</div>`;
 }
 export const Picker = ({ onClose, ...p }) => html`<${Modal} title=${p.multi ? 'Choose files' : 'Choose a file'} wide onClose=${onClose}><${Library} ...${p} /><//>`;

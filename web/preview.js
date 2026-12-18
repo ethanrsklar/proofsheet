@@ -3,7 +3,7 @@ import { BASE, LOCAL, BLOBS } from './env.js';
 import { makeCtx, renderParts } from '../shared/render.js';
 
 export function parts(doc, pageId, media, siteId, edit) {
-  const page = doc.pages.find((p) => p.id === pageId && p.kind === 'page') || doc.pages.find((p) => p.id === doc.home);
+  const page = doc.pages.find((p) => p.id === pageId && (p.kind === 'page' || p.kind === 'item')) || doc.pages.find((p) => p.id === doc.home);
   return { page: page.id, ...renderParts(makeCtx({ doc, page, media, siteId, edit, base: BASE })) };
 }
 export const FRAME = LOCAL ? BASE + '/preview.html' : '/preview';

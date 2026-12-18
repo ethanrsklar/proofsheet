@@ -14,6 +14,7 @@ services:
       MAX_SITES: ${MAX_SITES:-10}
       ALLOW_CUSTOM_CODE: ${ALLOW_CUSTOM_CODE:-true}
       SMTP_URL: ${SMTP_URL:-}
+      MAIL_DAILY: ${MAIL_DAILY:-2000}
       MAIL_FROM: ${MAIL_FROM:-}
       OPERATOR_EMAIL: ${OPERATOR_EMAIL:-}
     volumes:

@@ -49,3 +49,22 @@ export function embedInfo(url) {
   if (/^https:\/\/www\.google\.com\/maps\/embed\?/i.test(u)) return { type: 'maps', src: u, height: 420 };
   return null;
 }
+
+/* ---------- dates and money ---------- */
+export const isTz = (z) => { try { new Intl.DateTimeFormat('en', { timeZone: z }); return typeof z === 'string' && z.length > 0; } catch { return false; } };
+const wall = (ms, tz) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(ms).map((x) => [x.type, +x.value])); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second); };
+// "2026-12-18T09:30" as written on a wall clock in tz, to epoch milliseconds. NaN when it is not a date.
+export function zoned(s, tz = 'UTC') {
+  const t = Date.parse(String(s).slice(0, 16) + (String(s).length > 10 ? ':00Z' : 'T00:00:00Z'));
+  if (!Number.isFinite(t)) return NaN;
+  let u = t - (wall(t, tz) - t);
+  u = t - (wall(u, tz) - u); // Second pass settles times near a clock change.
+  return u;
+}
+export const localStamp = (ms, tz = 'UTC') => new Date(wall(ms, tz)).toISOString().slice(0, 16);
+export const fmtDate = (ms, tz, lang = 'en', o = { year: 'numeric', month: 'long', day: 'numeric' }) => { try { return new Intl.DateTimeFormat(lang, { timeZone: tz, ...o }).format(ms); } catch { return ''; } };
+export const digits = (cur) => { try { return new Intl.NumberFormat('en', { style: 'currency', currency: cur }).resolvedOptions().maximumFractionDigits; } catch { return 2; } };
+export const minor = (n, cur) => Math.round((+n || 0) * 10 ** digits(cur)); // 12.5 USD to 1250
+export const money = (m, cur, lang = 'en') => { const d = digits(cur); try { return new Intl.NumberFormat(lang, { style: 'currency', currency: cur, minimumFractionDigits: m % 10 ** d ? d : 0 }).format(m / 10 ** d); } catch { return `${m / 10 ** d} ${cur}`; } };
+export const words = (s) => String(s || '').split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
+export const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NZD', 'JPY', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'MXN', 'BRL', 'INR', 'SGD', 'HKD', 'ZAR', 'ILS', 'THB', 'PHP', 'MYR'];

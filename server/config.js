@@ -39,7 +39,9 @@ export const config = {
   allowCode: bool(e.ALLOW_CUSTOM_CODE, true),
   smtp: e.SMTP_URL || '',
   mailFrom: e.MAIL_FROM || `Proofsheet <no-reply@${base.hostname}>`,
-  contact: e.OPERATOR_EMAIL || ''
+  contact: e.OPERATOR_EMAIL || '',
+  stripeApi: (e.STRIPE_API || 'https://api.stripe.com').replace(/\/$/, ''),
+  mailDaily: +(e.MAIL_DAILY || 2000) // Newsletter emails each site may send in a day.
 };
 // Browsers only accept __Host- cookies over https.
 export const COOKIE = config.scheme === 'https' ? '__Host-ps' : 'ps';

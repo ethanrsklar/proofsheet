@@ -23,3 +23,9 @@ button.ps-add.top{bottom:auto;top:-19px}button.ps-add:hover{background:#0b55d4}b
 .ps-empty{min-height:60vh;display:grid;place-items:center;text-align:center;font:400 17px/1.5 system-ui,sans-serif}
 .ps-empty button{all:unset;cursor:pointer;background:#1a6dff;color:#fff;padding:12px 22px;border-radius:24px;margin-top:16px;font-weight:500}
 .thumb *{cursor:inherit!important}.thumb .ps-o,.thumb .ps-fmt{display:none!important}
+.mini .ps-bar button:not(.ps-edit){display:none}.noedit .ps-bar{display:none}
+.ps-fx{position:absolute;display:none;z-index:75;pointer-events:none;outline:2px solid #1a6dff}.ps-fx i{position:absolute;width:13px;height:13px;border-radius:50%;background:#fff;border:2px solid #1a6dff;pointer-events:auto;touch-action:none}.ps-fx i[data-h=nw]{left:-7px;top:-7px;cursor:nwse-resize}.ps-fx i[data-h=ne]{right:-7px;top:-7px;cursor:nesw-resize}.ps-fx i[data-h=sw]{left:-7px;bottom:-7px;cursor:nesw-resize}.ps-fx i[data-h=se]{right:-7px;bottom:-7px;cursor:nwse-resize}.ps-fx span:not(:empty){position:absolute;left:0;top:-26px;background:#1a6dff;color:#fff;font:600 11px/20px system-ui,sans-serif;padding:0 7px;border-radius:4px}
+body:not(.browse):not(.thumb) [data-b]{touch-action:none}body:not(.browse):not(.thumb) [data-b]:hover{outline:1px solid rgba(26,109,255,.5)}.dragging *{user-select:none!important;cursor:grabbing!important}
+body:not(.browse):not(.thumb) .s-free:hover .guide,.dragging .guide{background:repeating-linear-gradient(90deg,rgba(26,109,255,.07) 0 calc(100%/24 - 6px),transparent 0 calc(100%/24))}
+@media(max-width:720px){body:not(.browse):not(.thumb) .s-free:hover .guide{background:repeating-linear-gradient(90deg,rgba(26,109,255,.07) 0 calc(100%/8 - 6px),transparent 0 calc(100%/8))}}
+.ps dialog:not([open]){display:none}

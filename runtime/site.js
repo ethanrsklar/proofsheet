@@ -104,13 +104,13 @@
   if (body.classList.contains('prot')) ['contextmenu', 'dragstart'].forEach(function (ev) { d.addEventListener(ev, function (e) { if (e.target.closest('img,.im,.lbx,.hv')) e.preventDefault(); }); });
 
   // contact forms
-  $$('form.cf:not([data-ext])').forEach(function (f) {
+  $$('form.cf[action="/_ps/form"]').forEach(function (f) {
     var t0 = Date.now();
     f.addEventListener('submit', function (e) {
       e.preventDefault();
       var msg = f.querySelector('.fmsg'), btn = f.querySelector('[type=submit]');
       var data = { t: Date.now() - t0 };
-      new FormData(f).forEach(function (v, k) { data[k] = v; });
+      new FormData(f).forEach(function (v, k) { data[k] = k in data ? data[k] + ', ' + v : v; });
       btn.disabled = true; msg.textContent = 'Sending';
       fetch(f.getAttribute('action'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) })
         .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error); }); })

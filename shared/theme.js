@@ -97,7 +97,7 @@ export const ALL_THEME_FIELDS = THEME_FIELDS.flatMap((g) => g.fields);
 export function cleanField(f, v) {
   switch (f.type) {
     case 'color': return isHex(v) ? v.toLowerCase() : f.def ?? '';
-    case 'font': return FONTS.some((x) => x.id === v) ? v : f.def;
+    case 'font': return FONTS.some((x) => x.id === v) || /^c:\w{4,40}$/.test(v || '') ? v : f.def;
     case 'range': return v == null || !Number.isFinite(+v) ? f.def : clamp(v, f.min, f.max);
     case 'toggle': return v == null ? !!f.def : !!v;
     case 'select': return f.options.some(([o]) => o === v) ? v : f.def ?? f.options[0][0];

@@ -47,10 +47,11 @@ const RANGE = {
   'latin-ext': 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF'
 };
 const FALLBACK = { serif: 'Georgia, serif', mono: 'ui-monospace, monospace', sans: 'system-ui, sans-serif', display: 'system-ui, sans-serif' };
-export const fontById = (id) => FONTS.find((f) => f.id === id) || FONTS.find((f) => f.id === 'inter');
-export const fontStack = (id) => { const f = fontById(id); return `"${f.name}", ${FALLBACK[f.cat]}`; };
+export const fontById = (id) => (/^c:/.test(id || '') ? { id, name: 'Your font', cat: 'sans', w: [100, 900], faces: [] } : null) || FONTS.find((f) => f.id === id) || FONTS.find((f) => f.id === 'inter');
+const own = (id) => /^c:\w+$/.test(id || ''); // A typeface the site owner uploaded.
+export const fontStack = (id) => { if (own(id)) return `"c-${id.slice(2)}", system-ui, sans-serif`; const f = fontById(id); return `"${f.name}", ${FALLBACK[f.cat]}`; };
 export function fontFaces(ids, base = '/_ps/fonts') {
-  return [...new Set(ids.map((i) => fontById(i).id))].map(fontById).map((f) => f.faces.map((face) => {
+  return [...new Set(ids.filter((i) => !own(i)).map((i) => fontById(i).id))].map(fontById).map((f) => f.faces.map((face) => {
     const i = face.lastIndexOf('-');
     return `@font-face{font-family:"${f.name}";font-style:${face.slice(i + 1)};font-weight:${f.w[0]} ${f.w[1]};${f.wdth ? `font-stretch:${f.wdth[0]}% ${f.wdth[1]}%;` : ''}font-display:swap;src:url(${base}/${f.id}/${face}.woff2) format("woff2");unicode-range:${RANGE[face.slice(0, i)]}}`;
   }).join('')).join('');

@@ -6,9 +6,11 @@ import { all } from './db.js';
 import { mediaMap, dirFor, usage } from './media.js';
 import { Err } from './lib.js';
 import { Zip } from './zip.js';
+import { cleanDoc } from '../shared/render.js';
 import { buildStatic } from '../shared/static.js';
 
 export async function exportSite(site, doc, res) {
+  doc = cleanDoc(doc);
   if (usage(site.user_id) > 3.8e9) throw new Err(413, 'This site is too large to export as one file. Remove large videos first.');
   const media = mediaMap(site.id);
   const locked = new Set(all('SELECT page_id FROM locks WHERE site_id=?', site.id).map((l) => l.page_id));
@@ -25,13 +27,13 @@ export async function exportSite(site, doc, res) {
     if (data) await zip.add(f.slice(1), data);
   }
   await zip.add('proofsheet-site.json', JSON.stringify(doc, null, 2));
-  await zip.add('README.txt', 'Upload everything in this folder to any web host, or open index.html to look at it offline.\nContact forms are replaced by an email link, because forms need a server. Pages with a password are left out.\nproofsheet-site.json holds your site content and settings.\n');
+  await zip.add('README.txt', 'Upload everything in this folder except proofsheet-site.json to any web host, or open index.html to look at it offline.\nContact forms are replaced by an email link, because forms need a server. Pages with a password are left out.\nproofsheet-site.json holds your site content and settings, including drafts and discount codes. Keep it for yourself and do not upload it.\n');
   await zip.end();
 }
 
 export function assetPath(p) {
   let m;
-  if (/^\/_ps\/(site\.css|site\.js|preview\.css|preview\.js)$/.test(p)) return path.join(ROOT, 'runtime', p.slice(5));
+  if (/^\/_ps\/(site\.css|site\.js|extras\.js|preview\.css|preview\.js)$/.test(p)) return path.join(ROOT, 'runtime', p.slice(5));
   if ((m = p.match(/^\/_ps\/(fonts\/[a-z0-9-]+\/[a-z-]+\.woff2|demo\/[a-z]+-\d+\.webp)$/))) return path.join(ROOT, m[1]);
   return null;
 }

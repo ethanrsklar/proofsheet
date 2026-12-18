@@ -4,6 +4,7 @@
 import { esc, uid, clamp, safeUrl, embedInfo, isHex } from './util.js';
 import { cleanRich } from './sanitize.js';
 import { cleanField } from './theme.js';
+import { more } from './blocks.js';
 
 const opt = (...a) => a.map((x) => (Array.isArray(x) ? x : [x.toLowerCase().replace(/\W+/g, '-'), x]));
 const RATIOS = opt(['auto', 'Original'], ['1/1', 'Square'], ['4/5', '4:5'], ['3/4', '3:4'], ['2/3', '2:3'], ['3/2', '3:2'], ['4/3', '4:3'], ['16/9', '16:9'], ['21/9', '21:9']);
@@ -287,19 +288,24 @@ export const SECTIONS = {
     variants: opt(['stacked', 'Single column'], ['split', 'Details at the side']),
     style: { width: 'content' },
     fields: [HEAD, { key: 'text', type: 'rich', label: 'Text' }, { key: 'email', type: 'text', label: 'Email shown on the page' }, { key: 'phone', type: 'text', label: 'Phone shown on the page' },
-      { key: 'fields', type: 'items', label: 'Form fields', max: 14, title: 'label', fields: [{ key: 'label', type: 'text', label: 'Label' }, { key: 'kind', type: 'select', label: 'Type', options: opt(['text', 'Short text'], ['email', 'Email'], ['tel', 'Phone'], ['date', 'Date'], ['textarea', 'Long text'], ['select', 'Choose one'], ['checkbox', 'Checkbox']), def: 'text' }, { key: 'options', type: 'textarea', label: 'Choices, one per line', when: (f) => f.kind === 'select' }, { key: 'required', type: 'toggle', label: 'Required' }, { key: 'half', type: 'toggle', label: 'Half width' }] },
+      { key: 'fields', type: 'items', label: 'Form fields', max: 40, title: 'label', fields: [{ key: 'label', type: 'text', label: 'Label' }, { key: 'kind', type: 'select', label: 'Type', options: opt(['text', 'Short text'], ['textarea', 'Long text'], ['email', 'Email'], ['tel', 'Phone'], ['url', 'Website'], ['number', 'Number'], ['money', 'Amount of money'], ['date', 'Date'], ['time', 'Time'], ['select', 'Dropdown'], ['radio', 'Choose one'], ['many', 'Choose any'], ['checkbox', 'Single checkbox'], ['scale', 'Rating from 1 to 5'], ['address', 'Address'], ['title', 'Heading'], ['hidden', 'Hidden value']), def: 'text' }, { key: 'options', type: 'textarea', label: 'Choices, one per line', when: (f) => ['select', 'radio', 'many'].includes(f.kind) }, { key: 'value', type: 'text', label: 'Value', when: (f) => f.kind === 'hidden' }, { key: 'help', type: 'text', label: 'Help text', when: (f) => f.kind !== 'hidden' }, { key: 'required', type: 'toggle', label: 'Required' }, { key: 'half', type: 'toggle', label: 'Half width' }] },
       { key: 'endpoint', type: 'text', label: 'Form service address', ph: 'https://', hint: 'GitHub Pages cannot receive messages. Paste the address from a form service such as Formspree, or leave this empty to show an email button.', when: () => !!globalThis.PROOFSHEET_LOCAL }, { key: 'btn', type: 'text', label: 'Button text', def: 'Send message' }, { key: 'done', type: 'text', label: 'Message after sending', def: 'Thanks. Your message has been sent.' }],
     preset: { heading: 'Get in touch', text: '<p>Tell me about your project.</p>', fields: [{ label: 'Name', kind: 'text', required: true, half: true }, { label: 'Email', kind: 'email', required: true, half: true }, { label: 'Message', kind: 'textarea', required: true }] },
     render(c, s) {
       const ext = c.static && /^https:\/\//i.test(s.endpoint) ? s.endpoint : '';
       const f = s.fields.map((x, i) => {
         const id = `f-${s.id}-${i}`, n = `name="${ext ? esc(x.kind === 'email' ? 'email' : x.label || 'Field ' + (i + 1)) : 'f' + i}" id="${id}"${x.required ? ' required' : ''}`;
+        const help = x.help ? `<small>${esc(x.help)}</small>` : '', list = (x.options || '').split('\n').map((o) => o.trim()).filter(Boolean), req = x.required ? '' : ' <small>(optional)</small>';
+        if (x.kind === 'title') return `<div class="fd"><h3 class="h3">${esc(x.label)}</h3>${help}</div>`;
+        if (x.kind === 'hidden') return `<input type="hidden" ${n} value="${esc(x.value)}">`;
+        if (x.kind === 'radio' || x.kind === 'scale' || x.kind === 'many') return `<fieldset class="fd${x.half ? ' half' : ''} set${x.kind === 'scale' ? ' scale' : ''}"${x.kind === 'many' && x.required ? ' data-min="1"' : ''}><legend>${esc(x.label)}${req}</legend>${(x.kind === 'scale' ? ['1', '2', '3', '4', '5'] : list).map((o, j) => `<label><input type="${x.kind === 'many' ? 'checkbox' : 'radio'}" value="${esc(o)}" ${n.replace(`id="${id}"`, `id="${id}-${j}"`).replace(x.kind === 'many' ? ' required' : '\0', '')}> ${esc(o)}</label>`).join('')}${help}</fieldset>`;
         if (x.kind === 'checkbox') return `<div class="fd chk"><input type="checkbox" value="Yes" ${n}><label for="${id}">${esc(x.label)}</label></div>`;
         const ac = x.kind === 'email' ? ' autocomplete="email"' : x.kind === 'tel' ? ' autocomplete="tel"' : /^(your )?name$/i.test(x.label) ? ' autocomplete="name"' : '';
         const ctl = x.kind === 'textarea' ? `<textarea rows="5" maxlength="5000" ${n}></textarea>`
-          : x.kind === 'select' ? `<select ${n}><option value="">Choose</option>${(x.options || '').split('\n').filter((o) => o.trim()).map((o) => `<option>${esc(o.trim())}</option>`).join('')}</select>`
-          : `<input type="${x.kind}" maxlength="500"${ac} ${n}>`;
-        return `<div class="fd${x.half ? ' half' : ''}"><label for="${id}">${esc(x.label)}${x.required ? '' : ' <small>(optional)</small>'}</label>${ctl}</div>`;
+          : x.kind === 'address' ? `<textarea rows="3" maxlength="500" autocomplete="street-address" ${n}></textarea>`
+          : x.kind === 'select' ? `<select ${n}><option value="">Choose</option>${list.map((o) => `<option>${esc(o)}</option>`).join('')}</select>`
+          : `<input type="${x.kind === 'money' ? 'number' : x.kind}"${x.kind === 'money' ? ' min="0" step="0.01"' : x.kind === 'number' ? ' step="any"' : ' maxlength="500"'}${ac} ${n}>`;
+        return `<div class="fd${x.half ? ' half' : ''}"><label for="${id}">${esc(x.label)}${x.required ? '' : ' <small>(optional)</small>'}</label>${ctl}${help}</div>`;
       }).join('');
       const det = (s.email ? `<p><a href="mailto:${esc(s.email)}">${esc(s.email)}</a></p>` : '') + (s.phone ? `<p><a href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">${esc(s.phone)}</a></p>` : '');
       const form = !s.fields.length || (c.static && !s.email && !ext) ? '' : ext
@@ -350,6 +356,8 @@ export const SECTIONS = {
   }
 };
 
+Object.assign(SECTIONS, more({ opt, HEAD, BTN, RATIOS, heading, button, buttons, empty, videoItem }));
+
 const PAD = opt(['none', 'None'], ['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']);
 export const STYLE_FIELDS = [
   { key: 'scheme', type: 'scheme', label: 'Color', options: opt(['base', 'Base'], ['tint', 'Tint'], ['inverse', 'Inverse'], ['accent', 'Accent']), def: 'base' },
@@ -373,9 +381,12 @@ export function cleanValue(f, v) {
   switch (f.type) {
     case 'text': return str(v ?? f.def, f.max || 500);
     case 'link': return str(v, 1000);
-    case 'textarea': return str(v ?? f.def, 5000);
+    case 'textarea': return str(v ?? f.def, f.max || 5000);
+    case 'num': return v == null || v === '' || !Number.isFinite(+v) ? f.def ?? 0 : Math.min(f.max ?? 1e9, Math.max(f.min ?? -1e9, +v));
+    case 'date': return /^\d{4}-\d\d-\d\d(T\d\d:\d\d)?$/.test(v) ? (v.length === 10 ? v + 'T00:00' : v) : '';
+    case 'coll': return /^\w{1,20}$/.test(v || '') ? v : '';
     case 'code': return str(v, 50000);
-    case 'rich': return cleanRich(v);
+    case 'rich': return cleanRich(v, 100000);
     case 'media': return mediaId(v);
     case 'position': return /^[tcb][lcr]$/.test(v) ? v : f.def;
     case 'scheme': return cleanField({ ...f, type: 'select' }, v);

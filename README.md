@@ -14,6 +14,8 @@ There are two ways to use it:
 | Custom domains | Yes | Yes |
 | Password-protected pages | No | Yes |
 | Contact forms | Email button, or a form service | Built in, with an inbox |
+| Selling | Payment links, or orders by email | Cart, card payments, stock, discounts, subscriptions |
+| Members, bookings, newsletters | No | Yes |
 | Drafts are kept | In the browser | On the server |
 | Upload limit | 25 MB a file, 1 GB a site | Up to you |
 
@@ -25,6 +27,12 @@ There are two ways to use it:
 - **Start from a design.** Eighteen designs and a blank one, with 22 palettes, 20 font packs and 41 typefaces.
 - **Customize.** Glow, aurora, stage beam and halftone backgrounds. Slanted, curved, wavy and torn section edges. Two-color photos, film grain, hard shadows, tilted scrolling text, dropdown menus, six header layouts, scroll animations, plus custom CSS and HTML.
 - **Show any kind of work.** Galleries in nine layouts, tile walls, project indexes, YouTube, Vimeo and uploaded video, audio, before and after sliders, credits, testimonials, prices, steps, FAQs and contact forms.
+- **Drag things anywhere.** The free layout section has a 24-column grid and a separate arrangement for phones.
+- **Publish a blog, events, a portfolio or a course.** Each item has its own page built from the same sections, with categories, tags, scheduling, search and feeds.
+- **Sell.** Products with options, digital downloads, gift cards, subscriptions and donations. Money goes to your own Stripe account and Proofsheet takes nothing.
+- **Take bookings, run memberships and send newsletters.** On your own server.
+- **Work with others.** Invite people as administrators, editors or store managers.
+- **Move in.** Import posts from WordPress XML and products from CSV files.
 - **Connect a domain.** Add it in Settings, copy the DNS records, and HTTPS is set up automatically.
 - **Share privately.** Put a password on any page for client galleries.
 - **Keep control.** Restore any of the last 30 published versions, or export the whole site as plain HTML.
@@ -32,6 +40,8 @@ There are two ways to use it:
 Photos are resized to WebP and location data is removed from the copies visitors see. Fonts are served from your own server. Page views are counted without cookies.
 
 ![Starting designs](docs/images/designs.png)
+
+[The full list, and how it was made](docs/CLEAN-ROOM.md). Proofsheet is independent and is not connected to Squarespace or any other website builder.
 
 ## Publishing with GitHub Pages
 
@@ -91,6 +101,7 @@ Set these in `.env` with Docker, or as environment variables.
 | `MAX_SITES` | `10` | Sites per account |
 | `ALLOW_CUSTOM_CODE` | `true` | Allow custom HTML and scripts on published sites |
 | `SMTP_URL`, `MAIL_FROM` | none | Email for password resets and contact form copies |
+| `MAIL_DAILY` | `2000` | Newsletter emails each site may send in a day |
 | `OPERATOR_EMAIL` | none | Shown to people who need help |
 | `TRUST_PROXY` | `false` (`true` in Docker) | Read visitor IPs from your reverse proxy |
 | `DNS_SERVERS` | `1.1.1.1,8.8.8.8` | Used to check domain records |
@@ -102,8 +113,8 @@ Node.js, Express, SQLite and sharp on the server. Preact in the browser, with no
 
 | Folder | Contents |
 | --- | --- |
-| `server/` | Accounts, API, uploads, domains, publishing, export |
-| `shared/` | Section types, themes, designs and the page renderer |
+| `server/` | Accounts, API, uploads, domains, publishing, selling, bookings, members, email |
+| `shared/` | Section types, collections, themes, designs and the page renderer |
 | `web/` | The editor and the rest of the web interface |
 | `runtime/` | CSS and JavaScript that published sites load |
 | `demo/`, `fonts/` | Placeholder images and typefaces |

@@ -6,7 +6,7 @@ fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(path.join(out, '_
 const cp = (a, b) => fs.cpSync(path.join(root, a), path.join(out, b), { recursive: true });
 const edit = (a, b, f) => fs.writeFileSync(path.join(out, b), f(fs.readFileSync(path.join(root, a), 'utf8')));
 cp('web', 'web'); cp('shared', 'shared'); cp('fonts', '_ps/fonts'); cp('demo', '_ps/demo'); cp('LICENSE', 'LICENSE.txt');
-for (const f of ['site.css', 'site.js', 'preview.css', 'preview.js']) cp('runtime/' + f, '_ps/' + f);
+for (const f of ['site.css', 'site.js', 'extras.js', 'preview.css', 'preview.js']) cp('runtime/' + f, '_ps/' + f);
 fs.rmSync(path.join(out, 'web/index.html'));
 cp('node_modules/htm/preact/standalone.module.js', 'vendor/preact.js');
 const rel = (s) => s.replace(/(href|src)="\//g, '$1="');

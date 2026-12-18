@@ -10,6 +10,15 @@ How the main risks are handled:
 - A custom domain goes live only after a DNS record proves who owns it.
 - Passwords are hashed with scrypt. Session and reset tokens are stored as hashes.
 
+## Payments, members and orders on the server version
+
+- Card details never reach the server. Customers pay on Stripe's own page. Prices, discounts, tax and stock are worked out on the server from the published site, and whatever the browser sends about prices is ignored.
+- Stripe keys are encrypted in the database with a key derived from `SECRET` (or `data/secret`). Anyone with both the database and that secret can read them. Use a restricted key.
+- An order counts as paid only after a signed message from Stripe or a direct check with Stripe, never because someone opened the thank-you page.
+- Order, booking and unsubscribe links contain long random codes. Anyone who has the link can open it.
+- Members-only pages are left out of search, feeds, the sitemap and exports. As with page passwords, someone who has the direct address of an image can still open that image.
+- On GitHub Pages the published repository is public. Drafts, scheduled items and discount codes are left out of it.
+
 ## Access keys in the GitHub Pages version
 
 - The key is held in a JavaScript variable. It is never written to browser storage, cookies, addresses, the page, or the published site, and it is gone when the tab closes or reloads.

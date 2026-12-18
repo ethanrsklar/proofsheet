@@ -30,6 +30,10 @@ async function sniff(file) {
   await fh.read(b, 0, 512, 0);
   await fh.close();
   const s = b.toString('latin1');
+  if (s.startsWith('wOF2')) return ['font', 'woff2', 'font/woff2'];
+  if (s.startsWith('wOFF')) return ['font', 'woff', 'font/woff'];
+  if (s.startsWith('OTTO')) return ['font', 'otf', 'font/otf'];
+  if (b.readUInt32BE(0) === 0x00010000 && b.readUInt16BE(4) < 80) return ['font', 'ttf', 'font/ttf'];
   if (s.startsWith('%PDF-')) return ['file', 'pdf', 'application/pdf'];
   if (s.slice(4, 8) === 'ftyp') {
     const br = s.slice(8, 12);
@@ -123,11 +127,12 @@ export async function removeMedia(siteId, id) {
 
 // Serves /media/:site/:id/:file. The originals of resized images are never public.
 export function serveMedia(req, res, next, onlySite) {
-  const m = req.path.match(/^\/media\/([a-z0-9]{16})\/([a-z0-9]{16})\/(\d{1,5}\.webp|file\.[a-z0-9]{2,4})$/);
+  const m = req.path.match(/^\/media\/([a-z0-9]{16})\/([a-z0-9]{16})\/(\d{1,5}\.webp|file\.[a-z0-9]{2,5})$/);
   if (!m || (onlySite && m[1] !== onlySite)) return next();
   const row = one('SELECT m.kind, m.mime, m.name FROM media m JOIN sites s ON s.id=m.site_id WHERE m.site_id=? AND m.id=? AND s.suspended=0', m[1], m[2]);
   if (!row) return next();
   res.set({ 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin' });
+  if (row.kind === 'font') res.set('Access-Control-Allow-Origin', '*'); // Browsers only load fonts across origins with this.
   if (row.kind === 'file') res.set('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(row.name).replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16))}`);
   else res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
   res.type(m[3].endsWith('.webp') ? 'image/webp' : row.mime);

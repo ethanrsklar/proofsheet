@@ -18,6 +18,11 @@ export async function checkPass(p, h) {
   return crypto.timingSafeEqual(await scrypt(String(p).normalize('NFKC'), Buffer.from(salt, 'base64'), 32, OPT), Buffer.from(hash, 'base64'));
 }
 
+// Payment keys are encrypted at rest, so a copied database alone does not expose them.
+const vault = crypto.createHash('sha256').update('vault:' + config.secret).digest();
+export function seal(s) { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', vault, iv); return Buffer.concat([iv, c.update(s, 'utf8'), c.final(), c.getAuthTag()]).toString('base64'); }
+export function unseal(b) { const x = Buffer.from(b, 'base64'), c = crypto.createDecipheriv('aes-256-gcm', vault, x.subarray(0, 12)); c.setAuthTag(x.subarray(-16)); return c.update(x.subarray(12, -16), undefined, 'utf8') + c.final('utf8'); }
+
 export class Err extends Error { constructor(status, msg, extra) { super(msg); this.status = status; this.extra = extra; } }
 export const bad = (m, x) => { throw new Err(400, m, x); };
 

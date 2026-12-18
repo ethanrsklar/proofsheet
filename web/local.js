@@ -1,7 +1,7 @@
 // The browser-only backend. It answers the same calls as server/api.js, but keeps drafts and files in
 // this browser's IndexedDB and publishes to the person's own GitHub repository.
 import { BASE, BLOBS } from './env.js';
-import { cleanDoc } from '../shared/render.js';
+import { cleanDoc, isLive } from '../shared/render.js';
 import { TEMPLATES } from '../shared/templates.js';
 import { buildStatic } from '../shared/static.js';
 import { slugify, uid } from '../shared/util.js';
@@ -48,13 +48,14 @@ async function storage() {
 }
 const card = async (s, full) => ({
   id: s.id, name: s.name, slug: s.slug, rev: s.rev, url: s.url || '', published: !!s.published, publishedAt: s.publishedAt, dirty: s.rev !== s.publishedRev, suspended: false, updated: s.updated, unread: 0,
-  repo: s.repo || '', domain: s.domain || '', connected: gh.hasKey(s.repo), ...(full ? { doc: s.draft, media: await media(s.id) } : {})
+  repo: s.repo || '', domain: s.domain || '', connected: gh.hasKey(s.repo), ...(full ? { doc: cleanDoc(s.draft), media: await media(s.id) } : {})
 });
 const fresh = (name, doc, extra = {}) => { const now = Date.now(); return { id: uid() + uid(), name, slug: slugify(name) || 'portfolio', draft: doc, rev: 1, versions: [], created: now, updated: now, ...extra }; };
 
 /* ---------- files ---------- */
 async function sniff(file) {
   const b = new Uint8Array(await file.slice(0, 512).arrayBuffer()); const s = String.fromCharCode(...b); const br = s.slice(8, 12);
+  if (s.startsWith('wOF2')) return ['font', 'woff2', 'font/woff2']; if (s.startsWith('wOFF')) return ['font', 'woff', 'font/woff']; if (s.startsWith('OTTO')) return ['font', 'otf', 'font/otf']; if (b[0] === 0 && b[1] === 1 && b[2] === 0 && b[3] === 0 && b[4] === 0) return ['font', 'ttf', 'font/ttf'];
   if (s.startsWith('%PDF-')) return ['file', 'pdf', 'application/pdf'];
   if (s.slice(4, 8) === 'ftyp') return /^M4[AB]/.test(br) ? ['audio', 'm4a', 'audio/mp4'] : /^(avif|avis)/.test(br) ? ['image', 'avif', 'image/avif'] : /^(hei|hev|mif1|msf1)/.test(br) ? ['heic'] : ['video', 'mp4', 'video/mp4'];
   if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return ['video', 'webm', 'video/webm'];
@@ -107,7 +108,9 @@ export async function upload(siteId, file, onProgress) {
 
 /* ---------- output ---------- */
 export async function output(site, doc, opts) {
-  const rows = await tx('media', 'readonly', (m) => m.getAll(range(site.id)));
+  doc = cleanDoc(doc); const rows = await tx('media', 'readonly', (m) => m.getAll(range(site.id)));
+  // Published repositories are public, so drafts and scheduled items stay in this browser.
+  const saved = opts.origin ? { ...doc, pages: doc.pages.filter((p) => isLive(doc, p)), store: { ...doc.store, discounts: [] } } : doc;
   const { text, files } = buildStatic({ doc, media: Object.fromEntries(rows.map((r) => [r.id, r])), siteId: site.id, appUrl: location.origin + BASE + '/', ...opts });
   const bin = {};
   for (const f of files) {
@@ -116,7 +119,7 @@ export async function output(site, doc, opts) {
     if (b) bin[f.slice(1)] = b;
   }
   // Enough to open the site again in another browser.
-  text['proofsheet-site.json'] = JSON.stringify({ proofsheet: 1, name: site.name, siteId: site.id, domain: site.domain || '', doc, media: rows.filter((r) => Object.keys(bin).some((k) => k.includes(`/${r.id}/`))) }, null, 1);
+  text['proofsheet-site.json'] = JSON.stringify({ proofsheet: 1, name: site.name, siteId: site.id, domain: site.domain || '', doc: saved, media: rows.filter((r) => Object.keys(bin).some((k) => k.includes(`/${r.id}/`))) }, null, 1);
   return { text, bin };
 }
 
@@ -136,7 +139,7 @@ async function openFromGitHub(input) {
   // Rebuild each media row from known fields, keeping only sizes that were published.
   const rows = [], blobs = [];
   for (const m of Array.isArray(data.media) ? data.media.slice(0, 5000) : []) {
-    if (!/^\w{8,40}$/.test(m?.id) || !['image', 'video', 'audio', 'file'].includes(m.kind) || !/^[a-z0-9]{2,4}$/.test(m.ext)) continue;
+    if (!/^\w{8,40}$/.test(m?.id) || !['image', 'video', 'audio', 'file', 'font'].includes(m.kind) || !/^[a-z0-9]{2,5}$/.test(m.ext)) continue;
     const mine = Object.entries(files).filter(([k]) => k.startsWith(`media/${data.siteId}/${m.id}/`)).map(([k, b]) => [k.split('/').pop(), b]);
     const fmt = ['webp', 'jpg', 'png'].includes(m.fmt) ? m.fmt : 'webp';
     const widths = mine.map(([n]) => n.match(/^(\d+)\.\w+$/)).filter(Boolean).map((x) => +x[1]).sort((a, b) => a - b);
@@ -154,7 +157,7 @@ async function openFromGitHub(input) {
 const R = [
   ['GET', '/config', async () => { const n = await tx('sites', 'readonly', (s) => s.count()).catch(() => 0); return { user: { id: 'local', name: '', email: '', admin: false }, local: true, sites: n, signups: 'closed', canMail: false, allowCode: true, maxUploadMb: 25 }; }],
   ['GET', '/sites', async () => { const l = await tx('sites', 'readonly', (s) => s.getAll()); return { sites: await Promise.all(l.sort((a, b) => b.updated - a.updated).map((s) => card(s, true))), ...(await storage()) }; }],
-  ['POST', '/sites', async (_, b) => { const t = TEMPLATES.find((x) => x.id === b.template) || TEMPLATES.at(-1); const name = String(b.name || '').trim().slice(0, 80) || 'My portfolio'; const s = fresh(name, cleanDoc({ ...structuredClone(t.doc), title: name })); await tx('sites', 'readwrite', (x) => { x.put(s); }); navigator.storage?.persist?.().catch(() => {}); return { site: await card(s, true) }; }],
+  ['POST', '/sites', async (_, b) => { const t = TEMPLATES.find((x) => x.id === b.template) || TEMPLATES.at(-1); const name = String(b.name || '').trim().slice(0, 80) || 'My portfolio'; const s = fresh(name, cleanDoc({ ...structuredClone(t.doc), title: name, ...(b.tz ? { tz: b.tz } : {}) })); await tx('sites', 'readwrite', (x) => { x.put(s); }); navigator.storage?.persist?.().catch(() => {}); return { site: await card(s, true) }; }],
   ['POST', '/open', async (_, b) => openFromGitHub(b.repo)],
   ['GET', '/sites/:id', async ([id]) => ({ site: await card(await getSite(id), true), locks: [], ...(await storage()) })],
   ['PUT', '/sites/:id/draft', async ([id], b) => { const doc = cleanDoc(b.doc); const s = await change(id, (s) => { if (s.rev !== b.rev) fail('This site was changed in another window.', { conflict: true }); s.draft = doc; s.rev++; s.updated = Date.now(); }); return { rev: s.rev }; }],

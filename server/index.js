@@ -10,8 +10,9 @@ import { servePublic, setVersion, notice } from './public.js';
 import { serveMedia } from './media.js';
 import { siteForDomain, tlsAllowed, startDomainChecks } from './domains.js';
 import { assetPath } from './export.js';
+import { startJobs } from './jobs.js';
 
-setVersion(sha(['site.css', 'site.js'].map((f) => fs.readFileSync(path.join(ROOT, 'runtime', f))).join('')).slice(0, 10));
+setVersion(sha(['site.css', 'site.js', 'extras.js'].map((f) => fs.readFileSync(path.join(ROOT, 'runtime', f))).join('')).slice(0, 10));
 const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8');
 const preview = fs.readFileSync(path.join(ROOT, 'runtime/preview.html'), 'utf8');
 
@@ -49,7 +50,7 @@ server.use('/web', express.static(path.join(ROOT, 'web'), web));
 server.use('/shared', express.static(path.join(ROOT, 'shared'), web));
 server.get('/vendor/preact.js', (_, res) => res.sendFile(path.join(ROOT, 'node_modules/htm/preact/standalone.module.js'), { dotfiles: 'allow' }));
 server.get('/preview', (_, res) => res.set({
-  'Content-Security-Policy': `sandbox allow-scripts; default-src 'none'; script-src ${config.baseUrl}/_ps/; style-src ${config.baseUrl}/_ps/ 'unsafe-inline'; font-src ${config.baseUrl}/_ps/; img-src ${config.baseUrl} https://i.ytimg.com data:; media-src ${config.baseUrl}; frame-ancestors 'self'`
+  'Content-Security-Policy': `sandbox allow-scripts; default-src 'none'; script-src ${config.baseUrl}/_ps/; style-src ${config.baseUrl}/_ps/ 'unsafe-inline'; font-src ${config.baseUrl}; img-src ${config.baseUrl} https://i.ytimg.com data:; media-src ${config.baseUrl}; frame-ancestors 'self'`
 }).type('html').send(preview));
 server.get('/robots.txt', (_, res) => res.type('text').send('User-agent: *\nDisallow: /api/\n'));
 server.use((req, res, next) => {
@@ -72,6 +73,7 @@ server.use((e, req, res, _next) => {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const l = server.listen(config.port, config.host, () => console.log(`Proofsheet is running at ${config.baseUrl}`));
   startDomainChecks();
+  startJobs();
   const stop = () => { l.close(() => process.exit(0)); setTimeout(() => process.exit(0), 5000).unref(); };
   process.on('SIGTERM', stop); process.on('SIGINT', stop);
 }

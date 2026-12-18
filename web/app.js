@@ -6,13 +6,15 @@ import { Thumb } from './preview.js';
 import { Workspace } from './editor.js';
 import { Library, Picker, editAlt } from './library.js';
 import { Fields } from './fields.js';
+import { Selling, Scheduling, Contacts, Marketing, Comments, Team, Redirects, SitePassword, Region, Invite } from './manage.js';
+import { ImageEditor, FocusPicker } from './image.js';
 import { TEMPLATES } from '../shared/templates.js';
 import { FONTS, fontFaces } from '../shared/fonts.js';
 import { DEMO } from '../shared/demo.js';
 import { usesForm } from '../shared/static.js';
 import { uid } from '../shared/util.js';
 
-let CFG = {}; let refresh = () => {};
+let CFG = {}; let invited = ''; /* an invitation opened before logging in */ const pending = () => { const x = invited; invited = ''; return x; }; let refresh = () => {};
 const title = (t) => { document.title = t ? `${t} | Proofsheet` : 'Proofsheet'; };
 const Logo = () => html`<${A} href="/" cls="logo">Proofsheet<//>`;
 
@@ -50,13 +52,13 @@ const In = ({ label, hint, ...p }) => html`<label class="f"><span>${label}</span
 const Msg = ({ e }) => html`<p class="err" role="alert">${e}</p>`;
 function Login() {
   title('Log in');
-  const f = useForm(async (v) => { await post('/login', v); await refresh(); go('/'); });
+  const f = useForm(async (v) => { await post('/login', v); await refresh(); go(pending() || '/'); });
   return html`<${Card} h="Log in"><form onSubmit=${f.submit}><${In} label="Email" name="email" type="email" autocomplete="username" required autofocus /><${In} label="Password" name="password" type="password" autocomplete="current-password" required /><${Msg} e=${f.err} /><button class="b full big" disabled=${f.busy}>Log in</button></form><p class="alt"><${A} href="/forgot">Forgot your password?<//>${CFG.signups !== 'closed' && html`<${A} href="/signup">Create an account<//>`}</p><//>`;
 }
 function Signup() {
   title('Create an account');
   const inv = new URLSearchParams(location.search).get('invite') || '';
-  const f = useForm(async (v) => { await post('/signup', v); await refresh(); go('/new'); });
+  const f = useForm(async (v) => { await post('/signup', v); await refresh(); go(pending() || '/new'); });
   if (CFG.signups === 'closed' && !CFG.firstRun) return html`<${Card} h="Sign-ups are closed"><p class="lede">This server is not taking new accounts${CFG.operator ? html`. Ask <a href=${'mailto:' + CFG.operator}>${CFG.operator}</a> for access` : ''}.</p><//>`;
   return html`<${Card} h="Create an account">${CFG.firstRun && html`<p class="lede">This is the first account on this server, so it will be the administrator.</p>`}<form onSubmit=${f.submit}><${In} label="Your name" name="name" autocomplete="name" autofocus /><${In} label="Email" name="email" type="email" autocomplete="username" required /><${In} label="Password" name="password" type="password" autocomplete="new-password" minlength="10" required hint="At least 10 characters" />${CFG.signups === 'invite' && !CFG.firstRun && html`<${In} label="Invite code" name="invite" value=${inv} required />`}<${Msg} e=${f.err} /><button class="b full big" disabled=${f.busy}>Create account</button></form><p class="alt"><${A} href="/login">I already have an account<//></p><//>`;
 }
@@ -95,7 +97,7 @@ function NewSite() {
   title('Choose a design'); const [busy, set] = useState('');
   const pick = async (t) => {
     const name = await ask({ title: t.id === 'blank' ? 'Start from a blank page' : `Start with ${t.name}`, label: 'Name of your site', ok: 'Create site', hint: 'Your name or your studio. You can change it later.' }); if (!name) return;
-    set(t.id); try { const r = await post('/sites', { name, template: t.id }); go('/site/' + r.site.id); } catch (e) { fail(e); set(''); }
+    set(t.id); try { const r = await post('/sites', { name, template: t.id, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }); go('/site/' + r.site.id); } catch (e) { fail(e); set(''); }
   };
   return html`<${Top} /><main class="wrap"><h1>Choose a design</h1><p class="lede">Each one is a starting point. Every color, typeface and layout can change later.</p><div class="tgrid">${TEMPLATES.map((t) => html`<figure key=${t.id}><button type="button" class="tlink" disabled=${!!busy} aria-label=${'Use ' + t.name} onClick=${() => pick(t)}>${t.id === 'blank' ? html`<div class="thumb blank" style="aspect-ratio:1.3889"><${Icon} n="plus" s="30" /></div>` : html`<${Thumb} doc=${t.doc} />`}</button><figcaption><div><strong>${t.name}</strong><span>${t.blurb}</span></div></figcaption></figure>`)}</div></main>`;
 }
@@ -112,7 +114,7 @@ function Account() {
 /* ---------- one site ---------- */
 function Site({ id, tab, sub }) {
   const [site, setSite] = useState(null); const [doc, setDoc] = useState(null); const [media, setMedia] = useState({}); const [locks, setLocks] = useState([]); const [store, setStore] = useState(null);
-  const [status, setStatus] = useState('saved'); const [pageId, setPageId] = useState(null); const [sel, setSel] = useState(null); const [editPage, setEditPage] = useState(null); const [picker, setPicker] = useState(null); const [, bump] = useState(0); const [gone, setGone] = useState(''); const [connecting, setConnecting] = useState(false); const [note, setNote] = useState('');
+  const [status, setStatus] = useState('saved'); const [pageId, setPageId] = useState(null); const [sel, setSel] = useState(null); const [editPage, setEditPage] = useState(null); const [picker, setPicker] = useState(null); const [, bump] = useState(0); const [gone, setGone] = useState(''); const [connecting, setConnecting] = useState(false); const [note, setNote] = useState(''); const [imgEd, setImgEd] = useState(null); const [focus, setFocus] = useState(null);
   const R = useRef({ past: [], next: [], key: '', at: 0, rev: 0, saving: null, dirty: false }).current; const scroll = useRef(null), resend = useRef(() => {});
   const load = (s, l) => { setSite(s); setDoc(s.doc); R.doc = s.doc; R.rev = s.rev; R.past = []; R.next = []; R.dirty = false; setMedia(s.media); if (l) setLocks(l); setPageId(s.doc.home); setSel(null); setStatus('saved'); };
   useEffect(() => { get('/sites/' + id).then((r) => { load(r.site, r.locks); setStore({ usage: r.usage, quota: r.quota }); }).catch((e) => setGone(e.message)); }, [id]);
@@ -157,8 +159,11 @@ function Site({ id, tab, sub }) {
       if (a === 'up' || a === 'down') scroll.current = sid;
     }
   };
+  R.media = media;
   const lib = { siteId: id, media, setMedia, storage: store, setUsage: (usage) => setStore((s) => ({ ...s, usage })) };
-  const c = { doc, media, siteId: id, pickMedia: (o) => new Promise((res) => setPicker({ ...o, done: (v) => { setPicker(null); res(v); } })), editAlt: (m) => media[m] && editAlt(id, media[m], (x) => setMedia((y) => ({ ...y, [x.id]: x }))) };
+  const c = { doc, media, siteId: id, pickMedia: (o) => new Promise((res) => setPicker({ ...o, done: (v) => { setPicker(null); res(v); } })), setFocus: (m, url) => setFocus({ m, url }), editImage: (m) => new Promise((res) => setImgEd({ m, done: res })),
+    addFont: async () => { const r = await new Promise((res) => setPicker({ accept: 'font', done: (v) => { setPicker(null); res(v); } })); if (!r) return null; const name = (R.media[r[0]]?.name || 'Font').replace(/\.\w+$/, '').replace(/[-_]+/g, ' '); update((d) => { if (!d.fonts.some((f) => f.media === r[0])) d.fonts.push({ name, media: r[0] }); }); return 'c:' + r[0]; },
+    editAlt: (m) => media[m] && editAlt(id, media[m], (x) => setMedia((y) => ({ ...y, [x.id]: x }))) };
   const published = (x) => { setSite((s) => ({ ...s, ...x })); setConnecting(false); toast('Published. GitHub can take a minute or two to show it.', { href: x.url, hrefText: 'Open site' }); };
   const publishLocal = async () => {
     try {
@@ -170,26 +175,31 @@ function Site({ id, tab, sub }) {
   };
   const publish = LOCAL ? publishLocal : async () => { try { await save(true); const r = await post(`/sites/${id}/publish`); setSite((s) => ({ ...s, ...r.site })); toast('Published', { href: r.site.url, hrefText: 'Open site' }); } catch (e) { if (!e.conflict) fail(e); } };
   const dirty = !site.published || site.dirty || status !== 'saved';
-  const tabs = LOCAL ? [['files', 'Files']] : [['files', 'Files'], ['inbox', 'Inbox', site.unread], ['visits', 'Visits']];
-  const settings = [['address', 'Domains'], ['search', 'SEO and sharing'], ['versions', 'Version history'], ['code', CFG.allowCode ? 'Custom code' : 'Custom CSS'], ['export', 'Export and delete']];
-  return html`<${Workspace} S=${S} c=${c} tab=${tab} sub=${sub || 'address'} tabs=${tabs} settings=${settings} allowCode=${CFG.allowCode} publish=${publish} dirty=${dirty} note=${note} status=${status}>
+  const role = site.role || 'owner', boss = role === 'owner' || role === 'admin', sell = boss || role === 'seller', edits = role !== 'seller';
+  const tabs = LOCAL ? [['selling', 'Selling'], ['marketing', 'Marketing'], ['files', 'Files']] : [sell && ['selling', 'Selling'], sell && ['scheduling', 'Scheduling'], sell && ['contacts', 'Contacts'], sell && ['marketing', 'Marketing'], edits && ['files', 'Files'], edits && ['inbox', 'Inbox', site.unread], ['visits', 'Analytics']].filter(Boolean);
+  const settings = [(LOCAL || boss) && ['address', 'Domains'], ['site', 'Language and time zone'], ['search', 'SEO and sharing'], !LOCAL && edits && ['password', 'Site password'], ['redirects', 'Redirects'], !LOCAL && boss && ['team', 'People who can edit'], ['versions', 'Version history'], ['code', CFG.allowCode ? 'Custom code' : 'Custom CSS'], (LOCAL || boss) && ['export', 'Export and delete']].filter(Boolean);
+  S.seller = !edits;
+  return html`<${Workspace} S=${S} c=${c} tab=${tab} sub=${sub || (boss ? 'address' : 'site')} tabs=${tabs} settings=${settings} allowCode=${CFG.allowCode} publish=${publish} dirty=${dirty} note=${note} status=${status}>
     ${site.suspended && html`<p class="banner">The administrator suspended this site. You can still edit and export it.</p>`}
     ${tab === 'files' && html`<main class="wrap"><h1>Files</h1><${Library} ...${lib} /></main>`}
-    ${tab === 'inbox' && html`<${Inbox} site=${site} setSite=${setSite} />`}
+    ${tab === 'inbox' && html`<${Inbox} S=${S} site=${site} setSite=${setSite} />`}
+    ${tab === 'selling' && html`<${Selling} S=${S} c=${c} />`}${tab === 'scheduling' && html`<${Scheduling} S=${S} c=${c} />`}${tab === 'contacts' && html`<${Contacts} S=${S} c=${c} />`}${tab === 'marketing' && html`<${Marketing} S=${S} c=${c} />`}
     ${tab === 'visits' && html`<${Visits} id=${id} />`}
-    ${tab === 'settings' && html`<${Settings} S=${S} c=${c} sub=${sub || 'address'} setSite=${setSite} load=${load} publish=${publish} />`}<//>
+    ${tab === 'settings' && html`<${Settings} S=${S} c=${c} sub=${sub || (boss ? 'address' : 'site')} setSite=${setSite} load=${load} publish=${publish} />`}<//>
+    ${imgEd && html`<${ImageEditor} m=${imgEd.m} siteId=${id} onClose=${() => { imgEd.done(null); setImgEd(null); }} onDone=${(r) => { setMedia((x) => ({ ...x, [r.media.id]: r.media })); lib.setUsage(r.usage); imgEd.done(r.media.id); setImgEd(null); }} />`}
+    ${focus && html`<${FocusPicker} url=${focus.url} value=${doc.focus[focus.m]} onClose=${() => setFocus(null)} onDone=${(v) => { update((d) => { if (v) d.focus[focus.m] = v; else delete d.focus[focus.m]; }); setFocus(null); }} />`}
     ${connecting && html`<${Connect} site=${site} onDone=${(x) => published(x)} onClose=${() => setConnecting(false)} />`}
     ${picker && html`<${Picker} ...${lib} accept=${picker.accept} multi=${picker.multi} onPick=${picker.done} onClose=${() => picker.done(null)} />`}`;
 }
 
-function Inbox({ site, setSite }) {
-  const [list, set] = useState(null); const [open, setOpen] = useState(null);
+function Inbox({ S, site, setSite }) {
+  const [view, setView] = useState('mail'); const [list, set] = useState(null); const [open, setOpen] = useState(null);
   useEffect(() => { get(`/sites/${site.id}/messages`).then((r) => set(r.messages)).catch(fail); }, []);
   const mark = (m, read) => { if (!!m.read === read) return; set((l) => l.map((x) => (x.id === m.id ? { ...x, read: read ? 1 : 0 } : x))); setSite((s) => ({ ...s, unread: s.unread + (read ? -1 : 1) })); patch(`/sites/${site.id}/messages/${m.id}`, { read }).catch(fail); };
   const remove = async (m) => { if (!(await ask({ title: 'Delete this message?', text: 'This cannot be undone.', ok: 'Delete message', danger: true }))) return; mark(m, true); try { await del(`/sites/${site.id}/messages/${m.id}`); set((l) => l.filter((x) => x.id !== m.id)); } catch (e) { fail(e); } };
   if (!list) return html`<${Spinner} />`;
   const mailOf = (m) => m.data.find((d) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.value))?.value;
-  return html`<main class="wrap narrow"><h1>Inbox</h1>${!list.length ? html`<p class="lede">Messages from the contact form on your site appear here.${CFG.canMail ? ' You also get a copy by email.' : ''}</p>` : html`<div class="inbox">${list.map((m) => html`<article key=${m.id} class=${m.read ? '' : 'new'}><button type="button" class="mh" aria-expanded=${open === m.id} onClick=${() => { setOpen(open === m.id ? null : m.id); mark(m, true); }}><strong>${m.data[0]?.value.slice(0, 80)}</strong><span>${m.data.at(-1)?.value.slice(0, 120)}</span><time>${when(m.created)}</time></button>${open === m.id && html`<div class="mbody"><dl>${m.data.map((d) => html`<dt>${d.label}</dt><dd>${d.value}</dd>`)}</dl><div class="row">${mailOf(m) && html`<a class="b" href=${'mailto:' + mailOf(m)}>Reply by email</a>`}<button type="button" class="b ghost" onClick=${() => { mark(m, false); setOpen(null); }}>Mark as new</button><button type="button" class="b ghost red" onClick=${() => remove(m)}>Delete</button></div></div>`}</article>`)}</div>`}</main>`;
+  return html`<main class="wrap narrow"><h1>Inbox</h1><div class="mtabs" role="group" aria-label="View"><button type="button" aria-pressed=${view === 'mail'} onClick=${() => setView('mail')}>Messages</button><button type="button" aria-pressed=${view === 'talk'} onClick=${() => setView('talk')}>Comments and reviews</button>${view === 'mail' && list.length > 0 && html`<a class="b ghost sm" href=${`/api/sites/${site.id}/messages/export`} download>Export CSV</a>`}</div>${view === 'talk' ? html`<${Comments} S=${S} />` : !list.length ? html`<p class="lede">Messages from the contact form on your site appear here.${CFG.canMail ? ' You also get a copy by email.' : ''}</p>` : html`<div class="inbox">${list.map((m) => html`<article key=${m.id} class=${m.read ? '' : 'new'}><button type="button" class="mh" aria-expanded=${open === m.id} onClick=${() => { setOpen(open === m.id ? null : m.id); mark(m, true); }}><strong>${m.data[0]?.value.slice(0, 80)}</strong><span>${m.data.at(-1)?.value.slice(0, 120)}</span><time>${when(m.created)}</time></button>${open === m.id && html`<div class="mbody"><dl>${m.data.map((d) => html`<dt>${d.label}</dt><dd>${d.value}</dd>`)}</dl><div class="row">${mailOf(m) && html`<a class="b" href=${'mailto:' + mailOf(m)}>Reply by email</a>`}<button type="button" class="b ghost" onClick=${() => { mark(m, false); setOpen(null); }}>Mark as new</button><button type="button" class="b ghost red" onClick=${() => remove(m)}>Delete</button></div></div>`}</article>`)}</div>`}</main>`;
 }
 function Visits({ id }) {
   const [d, set] = useState(null); useEffect(() => { get(`/sites/${id}/views`).then(set).catch(fail); }, []);
@@ -198,7 +208,8 @@ function Visits({ id }) {
   const lab = (x) => new Date(x + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   return html`<main class="wrap narrow"><h1>${total.toLocaleString()} page ${total === 1 ? 'view' : 'views'} in 30 days</h1><p class="lede">Counted on this server without cookies and without storing anything about visitors.</p>
     <div class="bars" role="img" aria-label=${`Daily page views. The highest day had ${max === 4 && total < 4 ? Math.max(0, ...Object.values(by)) : max}.`}>${days.map((x) => html`<div title=${`${lab(x)}: ${by[x] || 0}`}><i style=${`height:${((by[x] || 0) / max) * 100}%`}></i></div>`)}</div><div class="barx"><span>${lab(days[0])}</span><span>${lab(days[29])}</span></div>
-    ${d.pages.length > 0 && html`<table class="tb"><thead><tr><th>Page</th><th class="n">Views</th></tr></thead><tbody>${d.pages.map((p) => html`<tr><td>${p.path === '/' ? 'Home' : p.path}</td><td class="n">${p.n.toLocaleString()}</td></tr>`)}</tbody></table>`}</main>`;
+    ${d.pages.length > 0 && html`<table class="tb"><thead><tr><th>Page</th><th class="n">Views</th></tr></thead><tbody>${d.pages.map((p) => html`<tr><td>${p.path === '/' ? 'Home' : p.path}</td><td class="n">${p.n.toLocaleString()}</td></tr>`)}</tbody></table>`}
+    ${d.facts.length > 0 && html`<div class="fcts">${[['source', 'Where visitors came from'], ['device', 'Devices'], ['campaign', 'Campaigns']].map(([k, l]) => { const r = d.facts.filter((f) => f.kind === k).slice(0, 12), top = Math.max(1, ...r.map((f) => f.n)); return r.length ? html`<section><h2 class="gh">${l}</h2>${r.map((f) => html`<p class="fct"><i style=${`width:${(f.n / top) * 100}%`}></i><span>${f.key}</span><b>${f.n.toLocaleString()}</b></p>`)}</section>` : ''; })}</div><p class="lede small">Add ?utm_source=name and &utm_campaign=name to links you share to see them here.</p>`}</main>`;
 }
 
 /* ---------- settings ---------- */
@@ -207,7 +218,9 @@ function Settings({ S, c, sub, setSite, load, publish }) {
   const id = S.siteId;
   return html`<main class="wrap sett"><div>
     ${sub === 'address' && (LOCAL ? html`<${GitHubAddress} S=${S} setSite=${setSite} publish=${publish} />` : html`<${Address} S=${S} setSite=${setSite} />`)}
-    ${sub === 'search' && html`<h1>SEO and sharing</h1><${Fields} c=${c} value=${S.doc} onChange=${set} fields=${[{ key: 'desc', type: 'textarea', label: 'Site description', hint: 'Shown in search results and link previews. Pages can have their own.' }, { key: 'shareImage', type: 'media', accept: 'image', label: 'Image when shared' }, { key: 'favicon', type: 'media', accept: 'image', label: 'Browser tab icon', hint: 'A square image works best' }, { key: 'lang', type: 'text', label: 'Language code', hint: 'en, es, fr, pt-BR' }, { key: 'noindex', type: 'toggle', label: 'Hide the whole site from search engines' }]} />`}
+    ${sub === 'search' && html`<h1>SEO and sharing</h1><${Fields} c=${c} value=${S.doc} onChange=${set} fields=${[{ key: 'desc', type: 'textarea', label: 'Site description', hint: 'Shown in search results and link previews. Pages can have their own.' }, { key: 'shareImage', type: 'media', accept: 'image', label: 'Image when shared' }, { key: 'favicon', type: 'media', accept: 'image', label: 'Browser tab icon', hint: 'A square image works best' }, { key: 'noindex', type: 'toggle', label: 'Hide the whole site from search engines' }]} />`}
+    ${sub === 'site' && html`<h1>Language and time zone</h1><${Fields} c=${c} value=${S.doc} onChange=${set} fields=${[{ key: 'lang', type: 'text', label: 'Language code', hint: 'en, es, fr, pt-BR' }]} /><${Region} S=${S} />`}
+    ${sub === 'password' && !LOCAL && html`<${SitePassword} S=${S} />`}${sub === 'redirects' && html`<${Redirects} S=${S} c=${c} />`}${sub === 'team' && !LOCAL && html`<${Team} S=${S} />`}
     ${sub === 'versions' && html`<${Versions} S=${S} load=${load} />`}
     ${sub === 'code' && html`<h1>${CFG.allowCode ? 'Custom code' : 'Custom CSS'}</h1><p class="lede">For people who write code. Changes go live when you publish.</p><${Fields} c=${c} value=${S.doc} onChange=${set} fields=${[{ key: 'css', type: 'code', label: 'CSS', hint: 'Applied after the theme, here and on your site. Theme colors are variables: --bg, --fg, --accent, --tint.' }, ...(CFG.allowCode ? [{ key: 'head', type: 'code', label: 'HTML for the head', hint: 'Analytics or verification tags. Runs on your published site only.' }] : [])]} />`}
     ${sub === 'export' && html`<${Leave} S=${S} setSite=${setSite} />`}</div></main>`;
@@ -280,13 +293,15 @@ function App() {
   const p = here(); const m = p.match(/^\/site\/(\w+)(?:\/(\w+))?(?:\/(\w+))?$/);
   let view;
   if (LOCAL) {
-    view = m ? html`<${Site} key=${m[1]} id=${m[1]} tab=${['files', 'settings'].includes(m[2]) ? m[2] : ''} sub=${m[3]} />` : p === '/new' ? html`<${NewSite} />` : p === '/sites' || (p === '/' && CFG.sites) ? html`<${Dashboard} />` : html`<${Landing} />`;
+    view = m ? html`<${Site} key=${m[1]} id=${m[1]} tab=${['files', 'settings', 'selling', 'marketing'].includes(m[2]) ? m[2] : ''} sub=${m[3]} />` : p === '/new' ? html`<${NewSite} />` : p === '/sites' || (p === '/' && CFG.sites) ? html`<${Dashboard} />` : html`<${Landing} />`;
     return html`${view}<${Toasts} />`;
   }
+  const inv = p.match(/^\/invite\/([\w-]+)$/); if (inv && !CFG.user) invited = p;
   if (p === '/report') view = html`<${Report} />`;
   else if (p === '/reset') view = html`<${Reset} />`;
   else if (!CFG.user) view = p === '/login' ? html`<${Login} />` : p === '/signup' ? html`<${Signup} />` : p === '/forgot' ? html`<${Forgot} />` : p === '/' ? (CFG.firstRun ? html`<${Signup} />` : html`<${Landing} />`) : html`<${Login} />`;
   else if (m) view = html`<${Site} key=${m[1]} id=${m[1]} tab=${m[2] || ''} sub=${m[3]} />`;
+  else if (inv) view = html`<${Invite} token=${inv[1]} />`;
   else if (p === '/new') view = html`<${NewSite} />`;
   else if (p === '/account') view = html`<${Account} />`;
   else if (p === '/admin') view = html`<${Admin} />`;
