@@ -57,3 +57,8 @@ test('theme values and custom CSS cannot close the style tag', () => {
 test('template links resolve', () => {
   for (const t of TEMPLATES) for (const p of t.doc.pages) { const h = renderPage(makeCtx({ doc: t.doc, page: p })); assert.doesNotMatch(h, /href="page:/); assert.ok(!/<a class="(btn|pj)" >/.test(h), t.id); }
 });
+test('dropdown folders', () => {
+  const d = cleanDoc({ pages: [{ id: 'h', title: 'Home' }, { id: 'f', kind: 'folder', title: 'Work' }, { id: 'a', title: 'Weddings', folder: 'f' }, { id: 'b', title: 'Lost', folder: 'nope' }, { id: 'e', kind: 'folder', title: 'Empty' }] });
+  assert.deepEqual(d.pages.map((p) => p.folder), [undefined, undefined, 'f', undefined, undefined]); assert.equal(d.home, 'h');
+  const h = renderPage(makeCtx({ doc: d, page: d.pages[0] })); assert.match(h, /<div class="fold"><button type="button" aria-expanded="false">Work.*?<div class="drop"><a href="\/weddings">Weddings<\/a><\/div>/); assert.doesNotMatch(h, /Empty/);
+});

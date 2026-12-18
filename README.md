@@ -21,10 +21,10 @@ There are two ways to use it:
 
 ## What you can do with it
 
-- **Edit on the page.** Click text to change it. Add, reorder, duplicate and hide sections. Check tablet and phone widths. Undo up to 100 steps.
-- **Start from a design.** Eight designs and a blank one, with 12 palettes, 12 type pairings and 29 typefaces.
-- **Customize.** Control color, type, spacing, corners, buttons, hover effects, scroll motion, five header layouts and four footers, plus custom CSS and HTML.
-- **Show any kind of work.** Galleries in seven layouts, project indexes, YouTube, Vimeo and uploaded video, audio, before and after sliders, credits, testimonials, prices, FAQs and contact forms.
+- **Edit on the page.** Click text to change it. Hover a section to edit, move, duplicate, hide or delete it. A floating panel holds its content, layout, background and colors. Undo up to 100 steps.
+- **Start from a design.** Eighteen designs and a blank one, with 22 palettes, 20 font packs and 41 typefaces.
+- **Customize.** Glow, aurora, stage beam and halftone backgrounds. Slanted, curved, wavy and torn section edges. Two-color photos, film grain, hard shadows, tilted scrolling text, dropdown menus, six header layouts, scroll animations, plus custom CSS and HTML.
+- **Show any kind of work.** Galleries in nine layouts, tile walls, project indexes, YouTube, Vimeo and uploaded video, audio, before and after sliders, credits, testimonials, prices, steps, FAQs and contact forms.
 - **Connect a domain.** Add it in Settings, copy the DNS records, and HTTPS is set up automatically.
 - **Share privately.** Put a password on any page for client galleries.
 - **Keep control.** Restore any of the last 30 published versions, or export the whole site as plain HTML.
@@ -39,7 +39,7 @@ Photos are resized to WebP and location data is removed from the copies visitors
 2. Choose **Publish** and follow the steps: make an empty public repository, make an access key for that one repository, and paste the key.
 3. Your site appears at `yourname.github.io/portfolio` a minute or two later.
 
-To use your own domain, open **Settings > Address and domains**. To edit on another computer, choose **Open a site** and enter your repository name.
+To use your own domain, open **Settings > Domains**. To edit on another computer, choose **Open a site** and enter your repository name.
 
 The repository is public, so anyone can see the files of a published site. GitHub does not allow Pages to be used as hosting for an online business or store. Read [GitHub's limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) if your site does more than show your work.
 

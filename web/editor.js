@@ -1,54 +1,39 @@
-import { html, useState, useEffect, useRef } from '../vendor/preact.js';
-import { Icon, IconBtn, Modal, Sortable, Menu, A, move, ask, fail, toast, put } from './ui.js';
-import { Fields, MediaField, LinkField, Items } from './fields.js';
-import { parts, show, resetFrame, FRAME } from './preview.js';
+// The site workspace: a sliding sidebar, the live page, and a floating editor for the selected section.
+import { html, useState, useEffect, useRef, useMemo } from '../vendor/preact.js';
+import { Icon, IconBtn, Modal, Sortable, Menu, A, move, ask, fail, go, toast, put } from './ui.js';
+import { Fields, Items } from './fields.js';
+import { parts, show, resetFrame, FRAME, Thumb } from './preview.js';
 import { LOCAL } from './env.js';
 import { SECTIONS, STYLE_FIELDS, newSection } from '../shared/sections.js';
 import { HEADER_FIELDS, FOOTER_FIELDS, SOCIAL } from '../shared/render.js';
-import { THEME_FIELDS, PALETTES, FONT_PAIRS } from '../shared/theme.js';
-import { fontStack } from '../shared/fonts.js';
+import { THEME_FIELDS, PALETTES, FONT_PAIRS, scheme } from '../shared/theme.js';
+import { fontStack, fontById } from '../shared/fonts.js';
 import { cleanRich } from '../shared/sanitize.js';
 import { setPath, slugify, uid } from '../shared/util.js';
 
-/* Small layout drawings for the section picker: [x, y, w, h, kind] on a 60 x 40 sheet.
-   kind: 1 image, 2 text line, 3 button, 4 outline */
-const GLYPH = {
-  hero: [[0, 0, 60, 40, 1], [6, 24, 30, 4, 5], [6, 31, 18, 2, 5]], gallery: [[3, 3, 17, 17, 1], [22, 3, 17, 10, 1], [41, 3, 16, 20, 1], [3, 22, 17, 15, 1], [22, 15, 17, 22, 1], [41, 25, 16, 12, 1]], projects: [[3, 3, 26, 22, 1], [31, 3, 26, 22, 1], [3, 28, 16, 3, 2], [31, 28, 16, 3, 2]],
-  text: [[8, 6, 24, 5, 2], [8, 16, 44, 2, 2], [8, 21, 44, 2, 2], [8, 26, 44, 2, 2], [8, 31, 28, 2, 2]], imageText: [[3, 12, 20, 4, 2], [3, 20, 23, 2, 2], [3, 24, 23, 2, 2], [31, 4, 26, 32, 1]], video: [[3, 3, 54, 34, 1], [26, 14, 9, 12, 5]], compare: [[3, 3, 27, 34, 1], [30, 3, 27, 34, 4], [29, 3, 2, 34, 2]],
-  quotes: [[8, 8, 44, 4, 2], [8, 15, 44, 4, 2], [8, 22, 26, 4, 2], [8, 32, 14, 2, 2]], services: [[3, 5, 16, 30, 4], [22, 5, 16, 30, 4], [41, 5, 16, 30, 4], [6, 9, 9, 3, 2], [25, 9, 9, 3, 2], [44, 9, 9, 3, 2]], credits: [[4, 8, 8, 2, 2], [16, 8, 24, 2, 2], [46, 8, 10, 2, 2], [4, 18, 8, 2, 2], [16, 18, 24, 2, 2], [46, 18, 10, 2, 2], [4, 28, 8, 2, 2], [16, 28, 24, 2, 2], [46, 28, 10, 2, 2]],
-  stats: [[5, 11, 12, 10, 2], [24, 11, 12, 10, 2], [43, 11, 12, 10, 2], [5, 25, 12, 2, 2], [24, 25, 12, 2, 2], [43, 25, 12, 2, 2]], logos: [[4, 15, 11, 10, 1], [19, 17, 9, 7, 1], [32, 15, 10, 10, 1], [46, 17, 10, 7, 1]], contact: [[12, 4, 36, 6, 4], [12, 13, 36, 6, 4], [12, 22, 36, 8, 4], [12, 33, 14, 4, 3]], cta: [[12, 12, 36, 5, 2], [22, 23, 16, 6, 3]],
-  audio: [[4, 9, 52, 8, 4], [4, 22, 52, 8, 4], [7, 12, 2, 2, 2], [7, 25, 2, 2, 2]], faq: [[6, 8, 44, 2, 2], [6, 17, 44, 2, 2], [6, 26, 44, 2, 2], [53, 7, 3, 3, 2], [53, 16, 3, 3, 2], [53, 25, 3, 3, 2]], embed: [[6, 5, 48, 30, 4], [24, 17, 12, 6, 3]], code: [[8, 9, 14, 2, 2], [13, 15, 24, 2, 2], [13, 21, 18, 2, 2], [8, 27, 14, 2, 2]], divider: [[4, 19, 52, 1, 2]]
-};
-const Glyph = ({ t }) => html`<svg viewBox="0 0 60 40" aria-hidden="true">${GLYPH[t].map(([x, y, w, h, k]) => html`<rect x=${x} y=${y} width=${w} height=${h} class=${'g' + k} />`)}</svg>`;
-
-function AddSection({ onPick, onClose, allowCode }) {
-  const groups = [...new Set(Object.values(SECTIONS).map((s) => s.group))];
-  return html`<${Modal} title="Add a section" wide onClose=${onClose}>${groups.map((g) => html`<h3 class="gh">${g}</h3><div class="secs">${Object.entries(SECTIONS).filter(([, d]) => d.group === g && (allowCode || !d.custom)).map(([t, d]) => html`<button type="button" onClick=${() => onPick(t)}><${Glyph} t=${t} /><strong>${d.label}</strong><small>${d.hint}</small></button>`)}</div>`)}<//>`;
-}
-
 /* ---------- preview ---------- */
-function Canvas({ S, device, add, setPanel }) {
-  const box = useRef(), frame = useRef(); const [dim, setDim] = useState({ w: 0, h: 0 }); const ready = useRef(false); const live = useRef(); live.current = S;
-  const send = () => { if (ready.current && frame.current) show(frame.current, { ps: 1, type: 'render', selected: S.sel, scroll: S.scroll.current, ...parts(S.doc, S.pageId, S.media, S.siteId, true) }); S.scroll.current = null; };
-  useEffect(send, [S.doc, S.pageId, S.media, S.sel]);
+function Canvas({ S, device, edit, add, onEvent, covered }) {
+  const box = useRef(), frame = useRef(); const [dim, setDim] = useState({ w: 0, h: 0 }); const ready = useRef(false); const live = useRef(); live.current = { S, edit, add, onEvent };
+  const send = () => { if (ready.current && frame.current) show(frame.current, { ps: 1, type: 'render', selected: edit ? S.sel : null, browse: !edit, covered, scroll: S.scroll.current, ...parts(S.doc, S.pageId, S.media, S.siteId, true) }); S.scroll.current = null; };
+  useEffect(send, [S.doc, S.pageId, S.media, S.sel, edit, covered]);
   useEffect(() => { const ro = new ResizeObserver(([e]) => setDim({ w: e.contentRect.width, h: e.contentRect.height })); ro.observe(box.current); return () => ro.disconnect(); }, []);
   useEffect(() => {
     const on = async (e) => {
       if (e.source !== frame.current?.contentWindow || !e.data?.ps) return;
-      const S = live.current, m = e.data;
-      if (m.type === 'ready') { ready.current = true; resetFrame(frame.current); return live.current.resend.current(); }
-      if (m.type === 'select') { S.setSel(m.id); setPanel('section'); }
-      if (m.type === 'header' || m.type === 'footer') { S.setSel(null); setPanel(m.type); }
+      const { S, add, onEvent } = live.current, m = e.data;
+      if (m.type === 'ready') { ready.current = true; resetFrame(frame.current); return S.resend.current(); }
+      if (['select', 'header', 'footer', 'enter'].includes(m.type)) onEvent(m);
       if (m.type === 'page') S.openPage(m.id);
       if (m.type === 'key') m.key === 's' ? S.save(true) : m.key === 'y' || m.shift ? S.redo() : S.undo();
       if (m.type === 'done') S.resend.current();
-      if (m.type === 'askLink') { const u = await ask({ title: 'Add a link', label: 'Address', hint: 'A web address, email address or page name on this site. Leave it empty to remove the link.', ok: 'Save link' }); if (u != null) { const p = live.current.doc.pages.find((p) => p.kind === 'page' && (slugify(p.title) === slugify(u) || p.slug === u.replace(/^\//, ''))); const v = p ? 'page:' + p.id : /^[^\s/:]+@[^\s/]+\.\w+$/.test(u) ? 'mailto:' + u : u && !/^([a-z]+:|#|\/)/i.test(u) ? 'https://' + u : u; frame.current.focus(); frame.current.contentWindow.postMessage({ ps: 1, type: 'link', url: v }, '*'); } }
+      if (m.type === 'askLink') { const u = await ask({ title: 'Add a link', label: 'Address', hint: 'A web address, email address or page name on this site. Leave it empty to remove the link.', ok: 'Save link' }); if (u != null) { const p = live.current.S.doc.pages.find((p) => p.kind === 'page' && (slugify(p.title) === slugify(u) || p.slug === u.replace(/^\//, ''))); const v = p ? 'page:' + p.id : /^[^\s/:]+@[^\s/]+\.\w+$/.test(u) ? 'mailto:' + u : u && !/^([a-z]+:|#|\/)/i.test(u) ? 'https://' + u : u; frame.current.focus(); frame.current.contentWindow.postMessage({ ps: 1, type: 'link', url: v }, '*'); } }
       if (m.type === 'text') S.update((d) => { const s = S.findSection(d, m.id); if (s) setPath(s, m.key, m.rich ? cleanRich(unlink(m.value)) : String(m.value).slice(0, 5000)); }, 'text' + m.id + m.key);
       if (m.type === 'action') {
         const page = S.doc.pages.find((p) => p.id === S.pageId), i = page.sections.findIndex((s) => s.id === m.id);
         if (m.action === 'add') add(i < 0 ? page.sections.length : i + 1);
-        if (m.action === 'addTop') add(0);
-        if (i >= 0) S.sectionAction(m.action, m.id);
+        else if (m.action === 'addTop') add(0);
+        else if (m.action === 'edit') onEvent({ type: 'select', id: m.id });
+        else if (i >= 0) S.sectionAction(m.action, m.id);
       }
     };
     addEventListener('message', on); return () => removeEventListener('message', on);
@@ -61,83 +46,163 @@ function Canvas({ S, device, add, setPanel }) {
 // The preview shows resolved addresses. Turn links to our own pages back into page references.
 const unlink = (h) => h.replace(/<a\b[^>]*data-page="(\w+)"[^>]*>/g, '<a href="page:$1">');
 
-/* ---------- panels ---------- */
-const Back = ({ to, children, on }) => html`<button type="button" class="pback" onClick=${on}><${Icon} n="back" s="16" /> ${children || to}</button>`;
 
-function PagesPanel({ S, setPanel }) {
-  const { doc, update } = S;
-  const add = async (kind) => {
-    const t = await ask({ title: kind === 'link' ? 'Add a menu link' : 'Add a page', label: 'Name', ok: 'Add' }); if (!t) return;
-    const id = uid(); update((d) => { d.pages.push(kind === 'link' ? { id, kind, title: t, url: '', inNav: true } : { id, kind: 'page', title: t, slug: freeSlug(d, t), inNav: true, seoTitle: '', seoDesc: '', seoImage: '', hideIndex: false, hideChrome: false, sections: [] }); });
-    if (kind === 'link') { S.setEditPage(id); setPanel('page'); } else S.openPage(id);
-  };
-  const cur = doc.pages.find((p) => p.id === S.pageId);
-  return html`<div class="pp"><h2>Pages</h2><${Sortable} items=${doc.pages} cls="rows" onMove=${(a, b) => update((d) => { move(d.pages, a, b); })}>${(p, i, h) => html`<div class=${'rowh' + (p.id === S.pageId ? ' cur' : '')}><span class="grip" ...${h}><${Icon} n="grip" /></span><button type="button" class="rt2" onClick=${() => { if (p.kind === 'page') S.openPage(p.id); else { S.setEditPage(p.id); setPanel('page'); } }}>${p.title}${!p.inNav && html`<em>Not in menu</em>`}</button>${p.id === doc.home && html`<${Icon} n="home" s="16" />`}${S.locks.includes(p.id) && html`<${Icon} n="lock" s="16" />`}${p.kind === 'link' && html`<${Icon} n="link" s="16" />`}<${IconBtn} n="gear" label=${'Settings for ' + p.title} onClick=${() => { S.setEditPage(p.id); setPanel('page'); }} /></div>`}<//>
-    <div class="row"><button type="button" class="b ghost" onClick=${() => add('page')}><${Icon} n="plus" s="16" /> Page</button><button type="button" class="b ghost" onClick=${() => add('link')}><${Icon} n="plus" s="16" /> Link</button></div>
-    <h2>Sections on ${cur.title}</h2>${cur.sections.length ? html`<${Sortable} items=${cur.sections} cls="rows" onMove=${(a, b) => update((d) => { move(d.pages.find((p) => p.id === cur.id).sections, a, b); })}>${(s, i, h) => html`<div class=${'rowh' + (s.hidden ? ' off' : '')}><span class="grip" ...${h}><${Icon} n="grip" /></span><button type="button" class="rt2" onClick=${() => { S.scroll.current = s.id; S.setSel(s.id); setPanel('section'); }}>${SECTIONS[s.type].label}${s.heading && html`<em>${s.heading}</em>`}</button><${IconBtn} n="trash" label="Delete section" onClick=${() => S.sectionAction('del', s.id)} /></div>`}<//>` : html`<p class="lede">Nothing on this page yet.</p>`}
-    <button type="button" class="b full" onClick=${() => S.addAt(cur.sections.length)}><${Icon} n="plus" s="16" /> Add section</button></div>`;
+/* ---------- add a section ---------- */
+const D = (n) => 'demo:' + n;
+const pics = (l) => l.split(' ').map((m) => ({ media: D(m), caption: '' }));
+const SAMPLE = {
+  hero: { heading: 'Make an\nentrance', text: '<p>One line about what you make.</p>', media: D('stage'), height: 90, images: pics('balance vinyl spheres discs'), buttons: [{ btn: 'See the work' }] },
+  gallery: { images: pics('halo trails spheres arch bokeh skyline neon balance') }, projects: { items: [['Night drive', 'trails'], ['Halo', 'halo'], ['Skyline', 'skyline'], ['Still life', 'balance']].map(([title, m]) => ({ title, meta: 'Client, year', media: D(m) })) },
+  tiles: { items: [{ title: 'What you do best', body: 'One line about it.', size: 'l', tone: 'glow' }, { title: 'On location', media: D('halo'), size: 't' }, { title: 'A fact', tone: 'accent' }, { title: 'Live', media: D('stage') }] },
+  video: { heading: 'Films', columns: 2, items: [{ poster: D('skyline'), title: 'Showreel' }, { poster: D('stage'), title: 'Live session' }, { poster: D('trails'), title: 'Commercial' }] }, compare: { heading: 'The grade', a: D('drape'), b: D('cloth') }, imageText: { media: D('halo') }, logos: { heading: 'Clients', images: pics('discs vinyl balance chrome') },
+  text: { heading: 'A few words', body: '<p>Say who you are, where you work and what you like to make. Two or three sentences is plenty.</p>' }, quotes: { items: [{ quote: 'They caught things we did not know happened.', name: 'Name', role: 'Company' }, { quote: 'Calm, quick and funny on set.', name: 'Name', role: 'Company' }] },
+  audio: { heading: 'Mixes', items: [{ title: 'First mix', sub: 'Live' }, { title: 'Second mix', sub: 'Studio' }] }, embed: { heading: 'Embed', url: 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC' }, divider: { size: 200 }, credits: { heading: 'Credits', items: [{ when: '2026', title: 'Project title', detail: 'Role' }, { when: '2025', title: 'Project title', detail: 'Role' }, { when: '2024', title: 'Project title', detail: 'Role' }] }
+};
+function AddSection({ S, onPick, onClose, allowCode }) {
+  const all = Object.entries(SECTIONS).filter(([, d]) => allowCode || !d.custom); const [t, setT] = useState('hero'); const d = SECTIONS[t];
+  const cards = useMemo(() => (d.variants || [['', d.label]]).map(([v, label]) => {
+    const s = newSection(t, { ...(SAMPLE[t] || {}), ...(v ? { variant: v } : {}) });
+    return { v, label, doc: { ...S.doc, css: '', home: 'x', theme: { ...S.doc.theme, motion: 'none' }, pages: [{ id: 'x', kind: 'page', title: '', slug: 'x', inNav: false, hideChrome: true, sections: [s] }] } };
+  }), [t]);
+  return html`<${Modal} title="Add a section" cls="addsec" onClose=${onClose}><div class="as"><nav aria-label="Section types">${[...new Set(all.map(([, x]) => x.group))].map((g) => html`<h3>${g}</h3>${all.filter(([, x]) => x.group === g).map(([k, x]) => html`<button type="button" aria-pressed=${k === t} onClick=${() => setT(k)}>${x.label}</button>`)}`)}</nav>
+    <div class="asg" key=${t}><p class="lede">${d.hint}</p><div>${cards.map((x) => html`<button type="button" class="ascard" onClick=${() => onPick(t, x.v)}><${Thumb} doc=${x.doc} ratio=${0.6} /><span>${x.label}</span></button>`)}</div></div></div><//>`;
+}
+
+/* ---------- add a page ---------- */
+const LAYOUTS = [
+  ['Blank', () => []],
+  ['Portfolio', () => [newSection('projects', { heading: 'Work', variant: 'grid', ...SAMPLE.projects })]],
+  ['Gallery', () => [newSection('gallery', { heading: 'Gallery', variant: 'masonry', ...SAMPLE.gallery })]],
+  ['About', () => [newSection('imageText', { media: D('halo'), heading: 'About' }), newSection('credits', SAMPLE.credits)]],
+  ['Services', () => [newSection('services'), newSection('steps'), newSection('faq')]],
+  ['Contact', () => [newSection('contact', { variant: 'split' })]]
+];
+function AddPage({ S, onPick, onClose }) {
+  const cards = useMemo(() => LAYOUTS.map(([label, f]) => { const sections = f(); return { label, sections, doc: { ...S.doc, css: '', home: 'x', theme: { ...S.doc.theme, motion: 'none' }, pages: [{ id: 'x', kind: 'page', title: label, slug: 'x', inNav: false, hideChrome: true, sections }] } }; }), []);
+  return html`<${Modal} title="Add a page" wide onClose=${onClose}><div class="pgs">${cards.map((x) => html`<button type="button" class="ascard" onClick=${() => onPick(x.label, x.sections)}>${x.sections.length ? html`<${Thumb} doc=${x.doc} ratio=${0.8} />` : html`<div class="thumb blank" style="aspect-ratio:1.25"><${Icon} n="plus" s="26" /></div>`}<span>${x.label}</span></button>`)}</div><//>`;
 }
 export const freeSlug = (d, t, not) => { const b = slugify(t) || 'page'; let s = b; for (let n = 2; d.pages.some((p) => p.slug === s && p.id !== not); n++) s = `${b}-${n}`; return s; };
 
-function PagePanel({ S, setPanel, c }) {
-  const p = S.doc.pages.find((x) => x.id === S.editPage); const home = p?.id === S.doc.home; const [busy, setBusy] = useState(false);
+/* ---------- sidebar ---------- */
+const Head = ({ title, back, children }) => html`<header class="qh">${back && html`<button type="button" class="qback" onClick=${back} aria-label="Back"><${Icon} n="back" s="20" /></button>`}<h2>${title}</h2>${children}</header>`;
+const Row = ({ label, on, href, cur, end, sub }) => { const x = html`<span>${label}${sub && html`<small>${sub}</small>`}</span>${end || ''}${!cur && html`<${Icon} n="next" s="16" />`}`; return href ? html`<${A} href=${href} cls="qrow" aria-current=${cur ? 'page' : undefined}>${x}<//>` : html`<button type="button" class="qrow" onClick=${on}>${x}</button>`; };
+
+function PagesPanel({ S, back, openPage, settings }) {
+  const { doc, update } = S; const [adding, setAdding] = useState(null);
+  const addPage = async (label, sections) => { const inNav = adding === 'nav'; setAdding(null); const t = await ask({ title: 'Name this page', label: 'Page name', value: label === 'Blank' ? '' : label, ok: 'Add page' }); if (!t) return; const id = uid(); update((d) => { d.pages.push({ id, kind: 'page', title: t, slug: freeSlug(d, t), inNav, seoTitle: '', seoDesc: '', seoImage: '', hideIndex: false, hideChrome: false, sections: structuredClone(sections) }); }); openPage(id); };
+  const addOther = async (kind) => { const t = await ask({ title: kind === 'folder' ? 'Add a dropdown' : 'Add a link', label: 'Name', ok: 'Add', hint: kind === 'folder' ? 'A menu item that opens a list of pages. Add pages to it from their settings.' : 'A menu item that goes to any web address.' }); if (!t) return; const id = uid(); update((d) => { d.pages.push(kind === 'folder' ? { id, kind, title: t, inNav: true } : { id, kind, title: t, url: '', inNav: true }); }); if (kind === 'link') settings(id); };
+  const Page = (p, h, kid) => html`<div class=${'qpage' + (p.id === S.pageId ? ' cur' : '') + (kid ? ' kid' : '')}>${h ? html`<span class="grip" ...${h}><${Icon} n=${p.kind === 'link' ? 'link' : p.kind === 'folder' ? 'folder' : p.id === doc.home ? 'home' : 'page'} s="17" /></span>` : html`<span class="grip"><${Icon} n=${p.kind === 'link' ? 'link' : 'page'} s="17" /></span>`}<button type="button" onClick=${() => (p.kind === 'page' ? openPage(p.id) : settings(p.id))}>${p.title}</button>${S.locks.includes(p.id) && html`<${Icon} n="lock" s="15" />`}<button type="button" class="gear" aria-label=${'Settings for ' + p.title} title="Settings" onClick=${() => settings(p.id)}><${Icon} n="cog" s="18" /></button></div>`;
+  const group = (items) => html`<${Sortable} items=${items} cls="qpages" onMove=${(a, b) => update((d) => { const from = d.pages.findIndex((p) => p.id === items[a].id), to = d.pages.findIndex((p) => p.id === items[b].id); move(d.pages, from, to); })}>${(p, i, h) => html`${Page(p, h)}${p.kind === 'folder' && doc.pages.filter((x) => x.folder === p.id).map((x) => Page(x, null, true))}`}<//>`;
+  const nav = doc.pages.filter((p) => p.inNav && !p.folder), rest = doc.pages.filter((p) => !p.inNav && !p.folder);
+  const Group = (title, key, hint, items) => html`<section class="qgroup"><div><h3>${title}</h3><${Menu} icon="plus" label=${'Add to ' + title} items=${[{ label: 'Page', run: () => setAdding(key) }, key === 'nav' && { label: 'Dropdown', run: () => addOther('folder') }, key === 'nav' && { label: 'Link', run: () => addOther('link') }]} /></div>${items.length ? group(items) : html`<p>${hint}</p>`}</section>`;
+  return html`<${Head} title="Pages" back=${back} /><div class="qbody">${Group('Main navigation', 'nav', 'Pages here appear in your menu.', nav)}${Group('Not linked', 'rest', 'Pages here are live but not in your menu. Good for landing pages and client galleries.', rest)}</div>${adding && html`<${AddPage} S=${S} onPick=${addPage} onClose=${() => setAdding(null)} />`}`;
+}
+
+function PageSettings({ S, id, c, onClose, openPage }) {
+  const p = S.doc.pages.find((x) => x.id === id); const home = p?.id === S.doc.home; const [busy, setBusy] = useState(false); const [tab, setTab] = useState('General');
   if (!p) return null;
-  const set = (k, v, live) => S.update((d) => { d.pages.find((x) => x.id === p.id)[k] = v; }, live && 'page' + p.id + k);
+  const set = (k, v, live) => S.update((d) => { const x = d.pages.find((y) => y.id === p.id); if (v === undefined) delete x[k]; else x[k] = v; }, live && 'page' + p.id + k);
   const lock = async (password) => { setBusy(true); try { await S.save(true); const r = await put(`/sites/${S.siteId}/locks/${p.id}`, { password }); S.setLocks(r.locks); toast(password ? 'Password set' : 'Password removed'); } catch (e) { fail(e); } setBusy(false); };
-  const locked = S.locks.includes(p.id);
-  const remove = async () => { if (!(await ask({ title: `Delete ${p.title}?`, text: p.kind === 'link' ? 'The menu link is removed.' : 'The page and its sections are removed from your draft. Use undo to bring it back.', ok: 'Delete', danger: true }))) return; setPanel('pages'); if (S.pageId === p.id) S.openPage(S.doc.home, true); S.update((d) => { d.pages = d.pages.filter((x) => x.id !== p.id); }); };
-  return html`<div class="pp"><${Back} on=${() => setPanel('pages')}>Pages<//><h2>${p.kind === 'link' ? 'Menu link' : 'Page settings'}</h2>
-    <${Fields} c=${c} value=${p} onChange=${set} fields=${p.kind === 'link' ? [{ key: 'title', type: 'text', label: 'Name' }, { key: 'url', type: 'text', label: 'Address', ph: 'https://' }, { key: 'inNav', type: 'toggle', label: 'Show in the menu' }] : [{ key: 'title', type: 'text', label: 'Name' }, { key: 'inNav', type: 'toggle', label: 'Show in the menu' }]} />
-    ${p.kind === 'page' && html`${!home && html`<label class="f"><span>Address</span><div class="pre2"><i>/</i><input value=${p.slug} onChange=${(e) => set('slug', freeSlug(S.doc, e.target.value, p.id))} /></div></label><button type="button" class="b ghost full" onClick=${() => S.update((d) => { d.home = p.id; })}><${Icon} n="home" s="16" /> Make this the home page</button>`}
-      ${!LOCAL && html`<div class="f"><span>Password</span>${locked ? html`<p class="lede">Visitors need a password to open this page.</p><div class="row"><button type="button" class="b ghost sm" disabled=${busy} onClick=${async () => { const v = await ask({ title: 'Change password', label: 'New password', ok: 'Save' }); if (v) lock(v); }}>Change</button><button type="button" class="b ghost sm" disabled=${busy} onClick=${() => lock('')}>Remove password</button></div>` : html`<button type="button" class="b ghost full" disabled=${busy} onClick=${async () => { const v = await ask({ title: 'Protect this page', label: 'Password', ok: 'Set password', hint: 'Good for client galleries. It takes effect right away. Someone who already has the direct address of an image can still open that image.' }); if (v) lock(v); }}><${Icon} n="lock" s="16" /> Set a password</button>`}</div>`}
-      <h3 class="gh">Search and sharing</h3><${Fields} c=${c} value=${p} onChange=${set} fields=${[{ key: 'seoTitle', type: 'text', label: 'Title in search results', ph: home ? S.doc.title : `${p.title} | ${S.doc.title}` }, { key: 'seoDesc', type: 'textarea', label: 'Description' }, { key: 'seoImage', type: 'media', accept: 'image', label: 'Image when shared' }, { key: 'hideIndex', type: 'toggle', label: 'Hide from search engines' }, { key: 'hideChrome', type: 'toggle', label: 'Hide the header and footer', hint: 'For landing pages' }]} />
-      <button type="button" class="b ghost full" onClick=${() => { const id = uid(); S.update((d) => { const i = d.pages.findIndex((x) => x.id === p.id); const n = structuredClone(d.pages[i]); n.id = id; n.title += ' copy'; n.slug = freeSlug(d, n.title); n.sections.forEach((s) => { s.id = uid(); }); d.pages.splice(i + 1, 0, n); }); S.openPage(id); setPanel('pages'); }}><${Icon} n="copy" s="16" /> Duplicate page</button>`}
-    ${(p.kind === 'link' || S.doc.pages.filter((x) => x.kind === 'page').length > 1 && !home) && html`<button type="button" class="b ghost full red" onClick=${remove}><${Icon} n="trash" s="16" /> Delete ${p.kind}</button>`}</div>`;
+  const what = { page: 'page', link: 'link', folder: 'dropdown' }[p.kind]; const folders = S.doc.pages.filter((x) => x.kind === 'folder'); const last = p.kind === 'page' && S.doc.pages.filter((x) => x.kind === 'page').length < 2;
+  const remove = async () => { if (!(await ask({ title: `Delete ${p.title}?`, text: p.kind === 'page' ? 'The page and its sections are removed from your draft. Undo brings it back.' : p.kind === 'folder' ? 'Pages inside it move to your main menu.' : 'The link is removed from your menu.', ok: 'Delete', danger: true }))) return; onClose(); if (S.pageId === p.id) S.openPage(S.doc.home); S.update((d) => { d.pages = d.pages.filter((x) => x.id !== p.id); d.pages.forEach((x) => { if (x.folder === p.id) delete x.folder; }); }); };
+  const copy = () => { const n = uid(); S.update((d) => { const i = d.pages.findIndex((x) => x.id === p.id), x = structuredClone(d.pages[i]); x.id = n; x.title += ' copy'; x.slug = freeSlug(d, x.title); x.sections.forEach((s) => { s.id = uid(); }); d.pages.splice(i + 1, 0, x); }); onClose(); openPage(n); };
+  const T = {
+    General: () => html`<${Fields} c=${c} value=${p} onChange=${set} fields=${[{ key: 'title', type: 'text', label: 'Name' }, ...(p.kind === 'link' ? [{ key: 'url', type: 'text', label: 'Address', ph: 'https://' }] : []), ...(p.kind !== 'folder' ? [{ key: 'inNav', type: 'toggle', label: 'Show in the menu' }] : [])]} />
+      ${p.kind !== 'folder' && folders.length > 0 && html`<label class="f"><span>Dropdown</span><select value=${p.folder || ''} onChange=${(e) => set('folder', e.target.value || undefined)}><option value="" selected=${!p.folder}>None</option>${folders.map((x) => html`<option value=${x.id} selected=${x.id === p.folder}>${x.title}</option>`)}</select></label>`}
+      ${p.kind === 'page' && !home && html`<label class="f"><span>Page address</span><div class="pre2"><i>/</i><input value=${p.slug} onChange=${(e) => set('slug', freeSlug(S.doc, e.target.value, p.id))} /></div></label>`}
+      ${p.kind === 'page' && !LOCAL && html`<div class="f"><span>Password</span>${S.locks.includes(p.id) ? html`<p class="lede">Visitors need a password to open this page.</p><div class="row"><button type="button" class="b ghost" disabled=${busy} onClick=${async () => { const v = await ask({ title: 'Change password', label: 'New password', ok: 'Save' }); if (v) lock(v); }}>Change</button><button type="button" class="b ghost" disabled=${busy} onClick=${() => lock('')}>Remove password</button></div>` : html`<button type="button" class="b ghost" disabled=${busy} onClick=${async () => { const v = await ask({ title: 'Protect this page', label: 'Password', ok: 'Set password', hint: 'Good for client galleries. It takes effect right away. Someone who already has the direct address of an image can still open that image.' }); if (v) lock(v); }}>Set a password</button>`}</div>`}`,
+    Sections: () => p.sections.length ? html`<p class="lede">Drag to reorder.</p><${Sortable} items=${p.sections} cls="rows" onMove=${(a, b) => S.update((d) => { move(d.pages.find((x) => x.id === p.id).sections, a, b); })}>${(s, i, h) => html`<div class=${'rowh' + (s.hidden ? ' off' : '')}><span class="grip" ...${h}><${Icon} n="grip" /></span><span class="rt2">${SECTIONS[s.type].label}${s.heading && html`<em>${s.heading}</em>`}</span><${IconBtn} n="trash" label="Delete section" onClick=${() => S.sectionAction('del', s.id)} /></div>`}<//>` : html`<p class="lede">This page has no sections yet.</p>`,
+    SEO: () => html`<div class="serp"><cite>${S.site.url.replace(/^https?:\/\//, '') || 'your-site'}${home ? '' : '/' + p.slug}</cite><b>${p.seoTitle || (home ? S.doc.title : `${p.title} | ${S.doc.title}`)}</b><span>${p.seoDesc || S.doc.desc || 'Add a description so search engines do not choose one for you.'}</span></div><${Fields} c=${c} value=${p} onChange=${set} fields=${[{ key: 'seoTitle', type: 'text', label: 'Title' }, { key: 'seoDesc', type: 'textarea', label: 'Description' }, { key: 'hideIndex', type: 'toggle', label: 'Hide from search engines' }]} />`,
+    'Social image': () => html`<${Fields} c=${c} value=${p} onChange=${set} fields=${[{ key: 'seoImage', type: 'media', accept: 'image', label: 'Image when shared' }]} />`,
+    Advanced: () => html`<${Fields} c=${c} value=${p} onChange=${set} fields=${[{ key: 'hideChrome', type: 'toggle', label: 'Hide the header and footer', hint: 'For landing pages' }]} /><div class="stackb">${!home && html`<button type="button" class="b ghost" onClick=${() => S.update((d) => { d.home = p.id; delete d.pages.find((x) => x.id === p.id).folder; })}>Set as home page</button>`}<button type="button" class="b ghost" onClick=${copy}>Duplicate page</button></div>`
+  };
+  const tabs = p.kind === 'page' ? Object.keys(T) : ['General'];
+  return html`<${Modal} title=${p.kind === 'page' ? 'Page settings' : p.kind === 'folder' ? 'Dropdown settings' : 'Link settings'} cls="pset" onClose=${onClose}><div class="psg"><nav aria-label="Page settings">${tabs.map((t) => html`<button type="button" aria-pressed=${t === tab} onClick=${() => setTab(t)}>${t}</button>`)}${!home && !last && html`<button type="button" class="red" onClick=${remove}>Delete ${what}</button>`}</nav><div key=${tab}>${T[tab]()}</div></div><//>`;
 }
 
-function SectionPanel({ S, setPanel, c }) {
-  const page = S.doc.pages.find((p) => p.id === S.pageId), s = page?.sections.find((x) => x.id === S.sel); const [tab, setTab] = useState('content');
-  if (!s) return html`<${PagesPanel} S=${S} setPanel=${setPanel} />`;
-  const d = SECTIONS[s.type];
-  const set = (k, v, live) => S.update((x) => { S.findSection(x, s.id)[k] = v; }, live && s.id + k);
-  const setStyle = (k, v, live) => S.update((x) => { S.findSection(x, s.id).style[k] = v; }, live && s.id + 'st' + k);
-  return html`<div class="pp"><${Back} on=${() => { S.setSel(null); setPanel('pages'); }}>All sections<//><div class="ph2"><h2>${d.label}</h2><${Menu} label="Section options" items=${[{ label: 'Move up', run: () => S.sectionAction('up', s.id) }, { label: 'Move down', run: () => S.sectionAction('down', s.id) }, { label: 'Duplicate', run: () => S.sectionAction('dup', s.id) }, { label: s.hidden ? 'Show' : 'Hide', run: () => S.sectionAction('eye', s.id) }, { label: 'Delete', danger: true, run: () => S.sectionAction('del', s.id) }]} /></div>
-    <div class="seg tabs"><button type="button" aria-pressed=${tab === 'content'} onClick=${() => setTab('content')}>Content</button><button type="button" aria-pressed=${tab === 'style'} onClick=${() => setTab('style')}>Style</button></div>
-    ${tab === 'content' ? html`${d.variants && html`<${Fields} c=${c} value=${s} onChange=${set} fields=${[{ key: 'variant', type: 'select', label: 'Layout', options: d.variants }]} />`}<${Fields} c=${c} fields=${d.fields} value=${s} onChange=${set} />` : html`<${Fields} c=${c} fields=${STYLE_FIELDS} value=${s.style} onChange=${setStyle} />`}</div>`;
-}
-
-function StylePanel({ S, setPanel, c }) {
-  const t = S.doc.theme; const [open, setOpen] = useState('');
+/* ---------- site styles ---------- */
+const G = Object.fromEntries(THEME_FIELDS.map((g) => [g.group, g.fields]));
+function StylesPanel({ S, c, back, view, setView }) {
+  const t = S.doc.theme;
   const set = (k, v, live) => S.update((d) => { d.theme[k] = v; }, live && 'th' + k);
   const many = ({ name, ...o }) => S.update((d) => { Object.assign(d.theme, o); });
   const is = ({ name, ...o }) => Object.entries(o).every(([k, v]) => t[k] === v);
-  return html`<div class="pp"><h2>Style</h2><div class="nav2"><button type="button" onClick=${() => setPanel('header')}>Name, logo and header</button><button type="button" onClick=${() => setPanel('footer')}>Footer and social links</button></div>
-    <h3 class="gh">Palettes</h3><div class="pals">${PALETTES.map((p) => html`<button type="button" aria-pressed=${is(p)} onClick=${() => many(p)} style=${`background:${p.bg};color:${p.fg}`}><span>${p.name}</span><i style=${`background:${p.tint}`}></i><i style=${`background:${p.accent}`}></i></button>`)}</div>
-    <h3 class="gh">Type pairings</h3><div class="pairs">${FONT_PAIRS.map((p) => html`<button type="button" aria-pressed=${is(p)} onClick=${() => many(p)}><strong style=${`font-family:${fontStack(p.heading)};font-weight:${p.headingWeight};letter-spacing:${p.tracking / 100}em`}>${p.name}</strong><span style=${`font-family:${fontStack(p.body)}`}>Photographs and films</span></button>`)}</div>
-    <h3 class="gh">Fine tuning</h3><div class="acc">${THEME_FIELDS.map((g) => html`<div><button type="button" class="ach" aria-expanded=${open === g.group} onClick=${() => setOpen(open === g.group ? '' : g.group)}>${g.group}<${Icon} n=${open === g.group ? 'up' : 'down'} s="15" /></button>${open === g.group && html`<div class="acb"><${Fields} fields=${g.fields} value=${t} onChange=${set} c=${c} /></div>`}</div>`)}</div></div>`;
+  const F = (g) => html`<${Fields} fields=${G[g]} value=${t} onChange=${set} c=${c} />`;
+  if (!view) return html`<${Head} title="Styles" back=${back} /><div class="qbody"><div class="qrows">
+    <${Row} label="Colors" on=${() => setView('Colors')} end=${html`<i class="dots">${['bg', 'fg', 'accent', 'accent2'].map((k) => html`<b style=${`background:${t[k]}`}></b>`)}</i>`} /><${Row} label="Fonts" on=${() => setView('Fonts')} end=${html`<i class="aa" style=${`font-family:${fontStack(t.heading)}`}>${fontById(t.heading).name}</i>`} />
+    <${Row} label="Buttons" on=${() => setView('Buttons')} /><${Row} label="Image blocks" on=${() => setView('Images')} /><${Row} label="Spacing and cards" on=${() => setView('Layout')} /><${Row} label="Animations" on=${() => setView('Motion')} /></div>
+    <div class="qrows"><${Row} label="Site header" sub="Name, logo, menu" on=${() => setView('header')} /><${Row} label="Site footer" sub="Text, social links" on=${() => setView('footer')} /></div></div>`;
+  const B = {
+    Colors: () => html`<h3>Palettes</h3><div class="pals">${PALETTES.map((p) => html`<button type="button" aria-pressed=${is(p)} title=${p.name} onClick=${() => many(p)}><i style=${`background:${p.bg}`}></i><i style=${`background:${p.tint}`}></i><i style=${`background:${p.accent}`}></i><i style=${`background:${p.accent2}`}></i><i style=${`background:${p.fg}`}></i><span>${p.name}</span></button>`)}</div><h3>Edit palette</h3>${F('Colors')}`,
+    Fonts: () => html`<h3>Font packs</h3><div class="pairs">${FONT_PAIRS.map((p) => html`<button type="button" aria-pressed=${is(p)} onClick=${() => many(p)}><strong style=${`font-family:${fontStack(p.heading)};font-weight:${p.headingWeight};letter-spacing:${p.tracking / 100}em`}>${p.name}</strong><span style=${`font-family:${fontStack(p.body)}`}>${fontById(p.heading).name}${p.body !== p.heading ? ', ' + fontById(p.body).name : ''}</span></button>`)}</div><h3>Customize</h3>${F('Type')}`,
+    Buttons: () => F('Buttons'), Images: () => F('Images'), Layout: () => F('Layout'), Motion: () => F('Motion'),
+    header: () => html`<${HeaderForm} S=${S} c=${c} />`, footer: () => html`<${FooterForm} S=${S} c=${c} />`
+  };
+  return html`<${Head} title=${{ Images: 'Image blocks', Layout: 'Spacing and cards', Motion: 'Animations', header: 'Site header', footer: 'Site footer' }[view] || view} back=${() => setView('')} /><div class="qbody" key=${view}>${B[view]()}</div>`;
 }
-function HeaderPanel({ S, setPanel, c }) {
+function HeaderForm({ S, c }) {
   const set = (k, v, live) => S.update((d) => { d[k] = v; }, live && 'doc' + k);
-  return html`<div class="pp"><${Back} on=${() => setPanel('style')}>Style<//><h2>Name, logo and header</h2><${Fields} c=${c} value=${S.doc} onChange=${set} fields=${[{ key: 'title', type: 'text', label: 'Site name' }, { key: 'logo', type: 'media', accept: 'image', label: 'Logo', hint: 'Shown in place of the name. SVG and transparent PNG work best.' }]} /><${Fields} c=${c} fields=${HEADER_FIELDS} value=${S.doc.header} onChange=${(k, v, live) => S.update((d) => { d.header[k] = v; }, live && 'hd' + k)} /></div>`;
+  return html`<${Fields} c=${c} value=${S.doc} onChange=${set} fields=${[{ key: 'title', type: 'text', label: 'Site title' }, { key: 'logo', type: 'media', accept: 'image', label: 'Logo', hint: 'Shown in place of the title. SVG and transparent PNG work best.' }]} /><${Fields} c=${c} fields=${HEADER_FIELDS} value=${S.doc.header} onChange=${(k, v, live) => S.update((d) => { d.header[k] = v; }, live && 'hd' + k)} />`;
 }
-function FooterPanel({ S, setPanel, c }) {
-  return html`<div class="pp"><${Back} on=${() => setPanel('style')}>Style<//><h2>Footer and social links</h2><${Fields} c=${c} fields=${FOOTER_FIELDS} value=${S.doc.footer} onChange=${(k, v, live) => S.update((d) => { d.footer[k] = v; }, live && 'ft' + k)} />
+function FooterForm({ S, c }) {
+  return html`<${Fields} c=${c} fields=${FOOTER_FIELDS} value=${S.doc.footer} onChange=${(k, v, live) => S.update((d) => { d.footer[k] = v; }, live && 'ft' + k)} />
     <label class="f"><span>Footer text</span><textarea rows="3" placeholder=${S.doc.title} value=${S.doc.footer.text.replace(/<br>|<\/p><p>/g, '\n').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')} onInput=${(e) => { const x = e.target.value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').split('\n').join('<br>'); S.update((d) => { d.footer.text = x ? `<p>${x}</p>` : ''; }, 'fttext'); }}></textarea></label>
-    <${Items} c=${c} f=${{ key: 'social', label: 'Social links', max: 20, title: 'type', fields: [{ key: 'type', type: 'select', label: 'Where', options: SOCIAL.map((x) => [x, x]), def: 'Instagram' }, { key: 'url', type: 'text', label: 'Address' }, { key: 'label', type: 'text', label: 'Shown as', hint: 'Optional' }] }} v=${S.doc.social} set=${(v, live) => S.update((d) => { d.social = v; }, live && 'social')} /></div>`;
+    <${Items} c=${c} f=${{ key: 'social', label: 'Social links', max: 20, title: 'type', fields: [{ key: 'type', type: 'select', label: 'Where', options: SOCIAL.map((x) => [x, x]), def: 'Instagram' }, { key: 'url', type: 'text', label: 'Address' }, { key: 'label', type: 'text', label: 'Shown as', hint: 'Optional' }] }} v=${S.doc.social} set=${(v, live) => S.update((d) => { d.social = v; }, live && 'social')} />`;
 }
 
-export function Editor({ S, c, allowCode }) {
-  const [panel, setPanel] = useState('pages'); const [device, setDevice] = useState('desktop'); const [adding, setAdding] = useState(null);
-  S.addAt = setAdding;
+/* ---------- floating section editor ---------- */
+const LAYOUT = new Set(['height', 'pos', 'size', 'columns', 'cols', 'gap', 'ratio', 'captions', 'split', 'shape', 'valign', 'flip', 'lightbox', 'autoplay', 'speed', 'angle', 'reverse', 'mark', 'outline', 'mono', 'start']);
+const LOOK = new Set(['overlay', 'treat', 'zoom']);
+const SF = Object.fromEntries(STYLE_FIELDS.map((f) => [f.key, f])); const pick = (...k) => k.map((x) => SF[x]);
+const FX = { none: '#fff', glow: 'radial-gradient(70% 90% at 0 0,#0e0e0e,transparent),#eee', aurora: 'radial-gradient(40% 50% at 25% 30%,#0e0e0e,transparent),radial-gradient(40% 50% at 80% 75%,#777,transparent),#eee', horizon: 'radial-gradient(120% 110% at 50% -20%,#0e0e0e 50%,#999 75%,#fff 92%)', orbit: 'radial-gradient(circle at 50% 50%,transparent 33%,#0e0e0e 34% 36%,transparent 37%),#eee', beams: 'conic-gradient(from 160deg at 30% -10%,transparent,#0e0e0e 14deg,transparent 30deg),conic-gradient(from 170deg at 72% -10%,transparent,#777 14deg,transparent 30deg),#eee', dots: 'radial-gradient(circle,#0e0e0e 28%,transparent 31%) 0 0/8px 8px,#eee', grid: 'linear-gradient(#999 1px,transparent 1px) 0 0/10px 10px,linear-gradient(90deg,#999 1px,transparent 1px) 0 0/10px 10px,#fff', stripes: 'repeating-linear-gradient(-58deg,#bbb 0 8px,#eee 8px 16px)', burst: 'repeating-conic-gradient(from 0deg at 50% 60%,#bbb 0 10deg,#eee 10deg 20deg)' };
+const EDGE = { none: 'M0 0H60V30H0z', slant: 'M0 0H60V20L0 32z', slant2: 'M0 0H60V32L0 20z', curve: 'M0 0H60V20Q30 42 0 20z', dip: 'M0 0H60V32Q30 10 0 32z', wave: 'M0 0H60V26Q45 14 30 26T0 26z', zig: 'M0 0H60V30l-6-8-6 8-6-8-6 8-6-8-6 8-6-8-6 8-6-8-6 8z', torn: 'M0 0H60V28l-5-3-4 4-6-5-5 4-7-3-6 5-5-5-6 3-5-4-6 5-5-3z' };
+const Tiles = ({ f, v, set, draw }) => html`<div class="f" role="group" aria-label=${f.label}><span>${f.label}</span><div class="vis">${f.options.map(([k, l]) => html`<button type="button" aria-pressed=${v === k} onClick=${() => set(k)}>${draw(k)}<span>${l}</span></button>`)}</div></div>`;
+function SectionTabs({ S, s, c }) {
+  const [tab, setTab] = useState('Content'); const d = SECTIONS[s.type]; const t = S.doc.theme;
+  const set = (k, v, live) => S.update((x) => { S.findSection(x, s.id)[k] = v; }, live && s.id + k);
+  const setStyle = (k, v, live) => S.update((x) => { S.findSection(x, s.id).style[k] = v; }, live && s.id + 'st' + k);
+  const F = (fields) => html`<${Fields} c=${c} fields=${fields} value=${s} onChange=${set} />`; const ST = (fields) => html`<${Fields} c=${c} fields=${fields} value=${s.style} onChange=${setStyle} />`;
+  const T = {
+    Content: () => F(d.fields.filter((f) => !LAYOUT.has(f.key) && !LOOK.has(f.key))),
+    Layout: () => html`${d.variants && html`<div class="f" role="group" aria-label="Layout"><span>Layout</span><div class="radios">${d.variants.map(([k, l]) => html`<button type="button" aria-pressed=${s.variant === k} onClick=${() => set('variant', k)}>${l}</button>`)}</div></div>`}${F(d.fields.filter((f) => LAYOUT.has(f.key)))}${ST(pick('width', 'align', 'padTop', 'padBottom', 'line', 'show', 'anchor'))}`,
+    Background: () => html`${F(d.fields.filter((f) => LOOK.has(f.key)))}<${Tiles} f=${SF.fx} v=${s.style.fx} set=${(v) => setStyle('fx', v)} draw=${(k) => html`<i style=${`background:${FX[k]}`}></i>`} /><${Tiles} f=${SF.edge} v=${s.style.edge} set=${(v) => setStyle('edge', v)} draw=${(k) => html`<svg viewBox="0 0 60 36"><path d=${EDGE[k]} /></svg>`} />${ST(pick('bg'))}`,
+    Colors: () => html`<p class="lede">Color themes come from your palette in Styles.</p><div class="themes">${SF.scheme.options.map(([k, l]) => { const v = { base: scheme(t.bg, t.fg, t.accent, t.tint), tint: `--bg:${t.tint};`, inverse: `--bg:${t.fg};`, accent: `--bg:${t.accent};` }[k]; const ink = { base: t.fg, tint: t.fg, inverse: t.bg, accent: t.bg }[k]; return html`<button type="button" aria-pressed=${s.style.scheme === k && !s.style.bg} style=${`${v}background:var(--bg);color:${ink}`} onClick=${() => S.update((x) => { const st = S.findSection(x, s.id).style; st.scheme = k; st.bg = ''; })}><strong style=${`font-family:${fontStack(t.heading)};font-weight:${t.headingWeight}`}>${l}</strong><em style=${`background:${k === 'accent' ? ink : t.accent}`}></em></button>`; })}</div>`
+  };
+  return html`<div class="ptabs" role="group" aria-label="Section settings">${Object.keys(T).map((k) => html`<button type="button" aria-pressed=${k === tab} onClick=${() => setTab(k)}>${k}</button>`)}</div><div class="pbody" key=${tab}>${T[tab]()}</div>`;
+}
+function Float({ title, onClose, children, menu }) {
+  const [at, setAt] = useState({ x: 0, y: 0 }); const ref = useRef();
+  const down = (e) => { if (e.target.closest('button') || innerWidth < 821) return; const s = { x: e.clientX - at.x, y: e.clientY - at.y }, r = ref.current.getBoundingClientRect(), b = ref.current.parentElement.getBoundingClientRect(); const mv = (m) => setAt({ x: Math.min(b.right - r.right + at.x, Math.max(b.left - r.left + at.x, m.clientX - s.x)), y: Math.min(b.bottom - 80 - r.top + at.y, Math.max(b.top - r.top + at.y, m.clientY - s.y)) }); const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); document.body.classList.remove('dragging'); }; document.body.classList.add('dragging'); addEventListener('pointermove', mv); addEventListener('pointerup', up); };
+  return html`<aside class="float" ref=${ref} aria-label=${title} style=${`transform:translate(${at.x}px,${at.y}px)`}><header onPointerDown=${down}><h2>${title}</h2>${menu}<${IconBtn} n="x" label="Close" onClick=${onClose} /></header>${children}</aside>`;
+}
+
+/* ---------- the workspace ---------- */
+export function Workspace({ S, c, tab, sub, tabs, settings, allowCode, publish, dirty, note, status, children }) {
+  const [panel, setPanel] = useState('home'); const [view, setView] = useState(''); const [edit, setEdit] = useState(false); const [float, setFloat] = useState(''); const [side, setSide] = useState(false); const [device, setDevice] = useState(innerWidth < 821 ? 'phone' : 'desktop'); const [adding, setAdding] = useState(null); const [pset, setPset] = useState(null);
+  const { site, doc } = S; const base = `/site/${S.siteId}`; const page = doc.pages.find((p) => p.id === S.pageId);
   useEffect(() => {
-    const k = (e) => { if (!(e.metaKey || e.ctrlKey)) return; const t = /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox'; const key = e.key.toLowerCase(); if (key === 's') { e.preventDefault(); S.save(true); } if (t || document.querySelector('dialog[open]')) return; if (key === 'z') { e.preventDefault(); e.shiftKey ? S.redo() : S.undo(); } if (key === 'y') { e.preventDefault(); S.redo(); } };
+    const k = (e) => { if (e.key === 'Escape' && float && !document.querySelector('dialog[open]')) { setFloat(''); return; } if (!(e.metaKey || e.ctrlKey)) return; const t = /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !['range', 'checkbox'].includes(e.target.type); const key = e.key.toLowerCase(); if (key === 's') { e.preventDefault(); S.save(true); } if (t || document.querySelector('dialog[open]')) return; if (key === 'z') { e.preventDefault(); e.shiftKey ? S.redo() : S.undo(); } if (key === 'y') { e.preventDefault(); S.redo(); } };
     addEventListener('keydown', k); return () => removeEventListener('keydown', k);
   });
-  const insert = (type) => { const s = newSection(type); S.update((d) => { d.pages.find((p) => p.id === S.pageId).sections.splice(adding, 0, s); }); S.scroll.current = s.id; S.setSel(s.id); setPanel('section'); setAdding(null); };
-  const P = { pages: PagesPanel, page: PagePanel, section: SectionPanel, style: StylePanel, header: HeaderPanel, footer: FooterPanel }[panel];
-  const tab = ['style', 'header', 'footer'].includes(panel) ? 'style' : 'pages';
-  return html`<div class="ed"><aside class="side"><div class="stabs" role="group" aria-label="Panel"><button type="button" aria-pressed=${tab === 'pages'} onClick=${() => { S.setSel(null); setPanel('pages'); }}>Pages</button><button type="button" aria-pressed=${tab === 'style'} onClick=${() => { S.setSel(null); setPanel('style'); }}>Style</button></div><div class="sbody" key=${panel + (panel === 'section' ? S.sel : '')}><${P} S=${S} setPanel=${setPanel} c=${c} /></div></aside>
-    <div class="stage"><div class="tools"><${IconBtn} n="undo" label="Undo" disabled=${!S.canUndo} onClick=${S.undo} /><${IconBtn} n="redo" label="Redo" disabled=${!S.canRedo} onClick=${S.redo} /><select aria-label="Page being edited" value=${S.pageId} onChange=${(e) => S.openPage(e.target.value)}>${S.doc.pages.filter((p) => p.kind === 'page').map((p) => html`<option value=${p.id} selected=${p.id === S.pageId}>${p.title}</option>`)}</select><div class="devs">${['desktop', 'tablet', 'phone'].map((d) => html`<${IconBtn} n=${d} label=${d[0].toUpperCase() + d.slice(1) + ' width'} active=${device === d} onClick=${() => setDevice(d)} />`)}</div></div>
-      <${Canvas} S=${S} device=${device} add=${setAdding} setPanel=${setPanel} /></div>
-    ${adding != null && html`<${AddSection} allowCode=${allowCode} onClose=${() => setAdding(null)} onPick=${insert} />`}</div>`;
+  useEffect(() => { setEdit(false); setFloat(''); }, [tab]);
+  const enter = (id) => { setEdit(true); setSide(false); if (id) { S.setSel(id); S.scroll.current = id; } };
+  const exit = () => { setEdit(false); setFloat(''); setSide(false); S.setSel(null); };
+  const onEvent = (m) => { if (m.type === 'enter') return enter(m.id); if (m.type === 'select') { S.setSel(m.id); if (!m.text) setFloat('section'); } else { S.setSel(null); setFloat(m.type); } };
+  const insert = (t, v) => { const s = newSection(t, v ? { variant: v } : {}); S.update((d) => { d.pages.find((p) => p.id === S.pageId).sections.splice(adding, 0, s); }); S.scroll.current = s.id; S.setSel(s.id); setFloat('section'); setAdding(null); };
+  const s = page?.sections?.find((x) => x.id === S.sel); const act = (a) => () => S.sectionAction(a, s.id);
+  const home = () => { setPanel('home'); setView(''); if (tab) go(base); };
+  const Side = tab === 'settings' ? html`<${Head} title="Settings" back=${home} /><div class="qbody"><div class="qrows">${settings.map(([k, l]) => html`<${Row} label=${l} href=${`${base}/settings/${k}`} cur=${sub === k} />`)}</div></div>`
+    : panel === 'pages' && !tab ? html`<${PagesPanel} S=${S} back=${home} openPage=${(id) => S.openPage(id)} settings=${setPset} />`
+    : panel === 'styles' && !tab ? html`<${StylesPanel} S=${S} c=${c} back=${home} view=${view} setView=${setView} />`
+    : html`<header class="qsite"><${A} href="/" cls="qback" aria-label="All sites"><${Icon} n="back" s="20" /><//><div><strong>${site.name}</strong>${site.published ? html`<a href=${site.url} target="_blank" rel="noopener">${site.url.replace(/^https?:\/\/|\/$/g, '')}</a>` : html`<span>Not published</span>`}</div></header><div class="qbody"><div class="qrows big"><${Row} label="Pages" on=${() => { if (tab) go(base); setPanel('pages'); }} /><${Row} label="Styles" on=${() => { if (tab) go(base); setPanel('styles'); }} />${tabs.map(([k, l, n]) => html`<${Row} label=${l} href=${`${base}/${k}`} cur=${tab === k} end=${n > 0 && html`<i class="cnt">${n}</i>`} />`)}<${Row} label="Settings" href=${`${base}/settings`} /></div></div>`;
+  return html`<div class=${'sq' + (edit ? ' editing' : '') + (tab ? ' reading' : '')}><aside class="qside" aria-label="Site menu" inert=${edit}><div class="qslide" key=${(tab || panel) + view + (tab === 'settings' ? 's' : '')}>${Side}</div></aside>
+    <div class="qmain"><header class="qtop"><div class="ql">${tab ? html`<button type="button" class="tx mob" onClick=${home}>Menu</button>` : edit ? html`<button type="button" class="tx" onClick=${exit}>Exit</button>` : html`<button type="button" class="tx" onClick=${() => enter()}>Edit</button>`}<span class=${'stat ' + status} role="status">${note || { saved: 'Saved', saving: 'Saving', error: 'Not saved' }[status]}</span></div>
+      <div class="qc">${!tab && html`<strong>${page?.title}</strong><span>${site.suspended ? 'Suspended' : !site.published ? 'Draft' : dirty ? 'Unpublished changes' : 'Published'}</span>`}</div>
+      <div class="qr">${!tab && html`${edit && html`<${IconBtn} n="undo" label="Undo" disabled=${!S.canUndo} onClick=${S.undo} /><${IconBtn} n="redo" label="Redo" disabled=${!S.canRedo} onClick=${S.redo} />`}<span class="devs">${['desktop', 'tablet', 'phone'].map((x) => html`<${IconBtn} n=${x} label=${x[0].toUpperCase() + x.slice(1) + ' view'} active=${device === x} onClick=${() => setDevice(x)} />`)}</span>${edit && html`<${IconBtn} n="brush" label="Styles" active=${side} onClick=${() => { setSide(!side); setFloat(''); setView(''); }} />`}`}${site.published && html`<a class="ib" href=${site.url} target="_blank" rel="noopener" aria-label="Open published site" title="Open published site"><${Icon} n="open" /></a>`}<button type="button" class="b" disabled=${!dirty || site.suspended || !!note} onClick=${publish}>${dirty ? 'Publish' : 'Published'}</button></div></header>
+      ${tab ? html`<div class="qread">${children}</div>` : html`<div class="stage"><${Canvas} S=${S} device=${device} edit=${edit} add=${setAdding} onEvent=${onEvent} covered=${!!float || side} />
+        ${edit && side && html`<aside class="qstyles" aria-label="Styles"><${StylesPanel} S=${S} c=${c} back=${() => setSide(false)} view=${view} setView=${setView} /></aside>`}
+        ${edit && float === 'section' && s && html`<${Float} key="sec" title=${SECTIONS[s.type].label} onClose=${() => setFloat('')} menu=${html`<${Menu} label="Section options" items=${[{ label: 'Move up', run: act('up') }, { label: 'Move down', run: act('down') }, { label: 'Duplicate', run: act('dup') }, { label: s.hidden ? 'Show' : 'Hide', run: act('eye') }, { label: 'Delete', danger: true, run: act('del') }]} />`}><${SectionTabs} key=${s.id} S=${S} s=${s} c=${c} /><//>`}
+        ${edit && (float === 'header' || float === 'footer') && html`<${Float} key=${float} title=${float === 'header' ? 'Site header' : 'Site footer'} onClose=${() => setFloat('')}><div class="pbody">${float === 'header' ? html`<${HeaderForm} S=${S} c=${c} />` : html`<${FooterForm} S=${S} c=${c} />`}</div><//>`}</div>`}</div>
+    ${adding != null && html`<${AddSection} S=${S} allowCode=${allowCode} onClose=${() => setAdding(null)} onPick=${insert} />`}
+    ${pset && html`<${PageSettings} S=${S} id=${pset} c=${c} onClose=${() => setPset(null)} openPage=${(id) => S.openPage(id)} />`}</div>`;
 }

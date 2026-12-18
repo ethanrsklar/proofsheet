@@ -8,15 +8,16 @@
   var I = { up: 'M12 19V6M6 12l6-6 6 6', down: 'M12 5v13M6 12l6 6 6-6', dup: 'M8 8h11v11H8zM5 16V5h11', del: 'M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13', eye: 'M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM12 14.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z' };
   var names = { up: 'Move up', down: 'Move down', dup: 'Duplicate', del: 'Delete', eye: 'Hide or show' };
 
+  var ic = function (k) { return '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + k + '"/></svg>'; };
   var o = d.createElement('div'); o.className = 'ps-o';
-  o.innerHTML = '<div class="ps-bar"><b></b>' + Object.keys(I).map(function (k) { return '<button class="ps-t" data-a="' + k + '" title="' + names[k] + '" aria-label="' + names[k] + '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="' + I[k] + '"/></svg></button>'; }).join('') + '</div><button class="ps-add top" data-a="addTop">Add section</button><button class="ps-add" data-a="add">Add section</button>';
+  o.innerHTML = '<div class="ps-bar"><button class="ps-t ps-edit" data-a="edit">' + ic('M4 20l1-5L16 4l4 4L9 19z') + 'Edit section</button>' + Object.keys(I).map(function (k) { return '<button class="ps-t" data-a="' + k + '" title="' + names[k] + '" aria-label="' + names[k] + '">' + ic(I[k]) + '</button>'; }).join('') + '</div><button class="ps-add top" data-a="addTop"><span>+</span> Add section</button><button class="ps-add" data-a="add"><span>+</span> Add section</button>';
   var os = d.createElement('div'); os.className = 'ps-o sel';
   var fmt = d.createElement('div'); fmt.className = 'ps-fmt';
   fmt.innerHTML = '<button data-c="bold"><b>B</b></button><button data-c="italic"><i>I</i></button><button data-c="h2">H</button><button data-c="h3">h</button><button data-c="insertUnorderedList">List</button><button data-c="link">Link</button><button data-c="clear">Clear</button>';
   d.body.append(o, os, fmt);
 
   function place(el, box) {
-    if (!el || !el.isConnected || opts.thumb) { box.style.display = 'none'; return; }
+    if (!el || !el.isConnected || opts.thumb || opts.browse) { box.style.display = 'none'; return; }
     var r = el.getBoundingClientRect();
     box.style.cssText = 'display:block;left:' + (r.left + scrollX) + 'px;top:' + (r.top + scrollY) + 'px;width:' + r.width + 'px;height:' + r.height + 'px';
   }
@@ -26,7 +27,7 @@
     if (h) {
       var hd = $('.hd.over'); o.firstChild.style.top = hd && h === main.firstElementChild ? hd.offsetHeight + 'px' : '0';
       var add = $('.ps-add:not(.top)', o); add.style.bottom = h.getBoundingClientRect().bottom > innerHeight - 18 && h.getBoundingClientRect().bottom < innerHeight + 18 || h === main.lastElementChild && !ftr.firstElementChild ? '8px' : '';
-      $('b', o).textContent = h.dataset.label; $('.top', o).style.display = h === main.firstElementChild && h.getBoundingClientRect().top + scrollY > 20 ? '' : 'none'; }
+      $('.top', o).style.display = h === main.firstElementChild && h.getBoundingClientRect().top + scrollY > 20 ? '' : 'none'; }
   }
 
   // headings set to fill the width
@@ -42,7 +43,7 @@
   function render(m) {
     for (var k in m.blobs) files[k] = URL.createObjectURL(m.blobs[k]);
     if (m.blobs) { m.css = local(m.css); m.header = local(m.header); m.footer = local(m.footer); m.sections.forEach(function (s) { s.html = local(s.html); }); }
-    opts = m; d.body.className = m.bodyClass + (m.thumb ? ' thumb' : ''); css.textContent = m.css;
+    opts = m; d.body.className = m.bodyClass + (m.thumb ? ' thumb' : '') + (m.browse ? ' browse' : '') + (m.covered ? ' covered' : ''); if (m.browse && editing) editing.blur(); css.textContent = m.css;
     if (cur.header !== m.header) { hdr.innerHTML = m.header; cur.header = m.header; }
     if (cur.footer !== m.footer) { ftr.innerHTML = m.footer; cur.footer = m.footer; }
     var old = {}; Array.prototype.forEach.call(main.children, function (n) { if (n.dataset.s) old[n.dataset.s] = n; });
@@ -68,18 +69,22 @@
 
   d.addEventListener('mouseover', function (e) { if (opts.thumb) return; if (o.contains(e.target)) return; var s = e.target.closest('[data-s]'); hov = s && s.dataset.s; outline(); });
   d.documentElement.addEventListener('mouseleave', function () { hov = null; outline(); });
+  function menus(e) { var b = e.target.closest('.mb'); if (b) { var on = !d.body.classList.contains('menu-open'); d.body.classList.toggle('menu-open', on); b.firstChild.textContent = on ? 'Close' : 'Menu'; } else { b = e.target.closest('button'); b.setAttribute('aria-expanded', b.getAttribute('aria-expanded') !== 'true'); } }
+  d.addEventListener('mousedown', function (e) { if (opts.browse) e.preventDefault(); }, true);
   d.addEventListener('submit', function (e) { e.preventDefault(); });
   d.addEventListener('click', function (e) {
     if (opts.thumb) { e.preventDefault(); return; }
+    if (opts.browse) { e.preventDefault(); var lk = e.target.closest('a[data-page]'), sc = e.target.closest('[data-s]'); if (e.target.closest('.mb,.fold>button')) return menus(e); return lk && !sc ? post({ type: 'page', id: lk.dataset.page }) : post({ type: 'enter', id: sc && sc.dataset.s }); }
     var a = e.target.closest('[data-a]');
+    if (e.target.closest('.mb,.fold>button')) { e.preventDefault(); return menus(e); }
     if (a) { e.preventDefault(); return post({ type: 'action', action: a.dataset.a, id: hov }); }
     if (fmt.contains(e.target)) return;
     var l = e.target.closest('a'); if (l) e.preventDefault();
     if (l && l.dataset.page && (!l.closest('[data-s]') || e.metaKey || e.ctrlKey)) return post({ type: 'page', id: l.dataset.page });
-    if (e.target.closest('header.hd')) { if (e.target.closest('.mb')) return; return post({ type: 'header' }); }
+    if (e.target.closest('header.hd')) return post({ type: 'header' });
     if (e.target.closest('footer.ft')) return post({ type: 'footer' });
     var s = e.target.closest('[data-s]');
-    if (s) { sel = s.dataset.s; outline(); post({ type: 'select', id: sel }); }
+    if (s) { sel = s.dataset.s; outline(); post({ type: 'select', id: sel, text: !!e.target.closest('[contenteditable]') }); }
   });
   d.addEventListener('keydown', function (e) {
     if (editing) {

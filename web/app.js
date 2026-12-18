@@ -3,7 +3,7 @@ import { BASE, LOCAL } from './env.js';
 import { Connect, GitHubAddress, openSite } from './connect.js';
 import { A, Icon, IconBtn, Menu, Modal, Spinner, Toasts, ask, copy, del, fail, get, go, here, patch, post, put, size, toast, useForm, when } from './ui.js';
 import { Thumb } from './preview.js';
-import { Editor } from './editor.js';
+import { Workspace } from './editor.js';
 import { Library, Picker, editAlt } from './library.js';
 import { Fields } from './fields.js';
 import { TEMPLATES } from '../shared/templates.js';
@@ -17,7 +17,7 @@ const title = (t) => { document.title = t ? `${t} | Proofsheet` : 'Proofsheet'; 
 const Logo = () => html`<${A} href="/" cls="logo">Proofsheet<//>`;
 
 /* ---------- landing ---------- */
-const ROWS = [['monoliths', 'arch', 'dunes', 'balance', 'vessels'], ['stairs', 'peaks', 'cloth', 'discs', 'drape'], ['colonnade', 'ridge', 'arch', 'monoliths', 'stairs']];
+const ROWS = [['stage', 'arch', 'trails', 'balance', 'halo'], ['skyline', 'neon', 'vinyl', 'spheres', 'bokeh'], ['ink', 'dunes', 'chrome', 'monoliths', 'stairs']];
 function Sheet() {
   const ref = useRef(); const moved = useRef(false);
   const put2 = (x, y) => { ref.current?.style.setProperty('--lx', x + 'px'); ref.current?.style.setProperty('--ly', y + 'px'); };
@@ -169,18 +169,17 @@ function Site({ id, tab, sub }) {
     } catch (e) { if (e.connect) { setSite((s) => ({ ...s, connected: false })); setConnecting(true); } if (!e.conflict) fail(e); } finally { setNote(''); }
   };
   const publish = LOCAL ? publishLocal : async () => { try { await save(true); const r = await post(`/sites/${id}/publish`); setSite((s) => ({ ...s, ...r.site })); toast('Published', { href: r.site.url, hrefText: 'Open site' }); } catch (e) { if (!e.conflict) fail(e); } };
-  const T = LOCAL ? [['', 'Editor'], ['files', 'Files'], ['settings', 'Settings']] : [['', 'Editor'], ['files', 'Files'], ['inbox', 'Inbox'], ['visits', 'Visits'], ['settings', 'Settings']];
   const dirty = !site.published || site.dirty || status !== 'saved';
-  return html`<div class="shell"><header class="sitebar"><${A} href="/" cls="ib" aria-label="Your sites" title="Your sites"><${Icon} n="back" /><//><strong class="sname">${site.name}</strong><nav aria-label="Site">${T.map(([k, l]) => html`<${A} href=${`/site/${id}${k ? '/' + k : ''}`} cls="tl" aria-current=${(tab || '') === k ? 'page' : undefined}>${l}${k === 'inbox' && site.unread > 0 ? html`<b>${site.unread}</b>` : ''}<//>`)}</nav>
-    <span class=${'stat ' + status} role="status">${note || { saved: 'Saved', saving: 'Saving', error: 'Not saved' }[status]}</span>${site.published && html`<a class="ib" href=${site.url} target="_blank" rel="noopener" aria-label="Open published site" title="Open published site"><${Icon} n="open" /></a>`}<button type="button" class="b" disabled=${!dirty || site.suspended || !!note} onClick=${publish}>${dirty ? 'Publish' : 'Published'}</button></header>
+  const tabs = LOCAL ? [['files', 'Files']] : [['files', 'Files'], ['inbox', 'Inbox', site.unread], ['visits', 'Visits']];
+  const settings = [['address', 'Domains'], ['search', 'SEO and sharing'], ['versions', 'Version history'], ['code', CFG.allowCode ? 'Custom code' : 'Custom CSS'], ['export', 'Export and delete']];
+  return html`<${Workspace} S=${S} c=${c} tab=${tab} sub=${sub || 'address'} tabs=${tabs} settings=${settings} allowCode=${CFG.allowCode} publish=${publish} dirty=${dirty} note=${note} status=${status}>
     ${site.suspended && html`<p class="banner">The administrator suspended this site. You can still edit and export it.</p>`}
-    ${!tab && html`<${Editor} S=${S} c=${c} allowCode=${CFG.allowCode} />`}
     ${tab === 'files' && html`<main class="wrap"><h1>Files</h1><${Library} ...${lib} /></main>`}
     ${tab === 'inbox' && html`<${Inbox} site=${site} setSite=${setSite} />`}
     ${tab === 'visits' && html`<${Visits} id=${id} />`}
-    ${tab === 'settings' && html`<${Settings} S=${S} c=${c} sub=${sub || 'address'} setSite=${setSite} load=${load} publish=${publish} />`}
+    ${tab === 'settings' && html`<${Settings} S=${S} c=${c} sub=${sub || 'address'} setSite=${setSite} load=${load} publish=${publish} />`}<//>
     ${connecting && html`<${Connect} site=${site} onDone=${(x) => published(x)} onClose=${() => setConnecting(false)} />`}
-    ${picker && html`<${Picker} ...${lib} accept=${picker.accept} multi=${picker.multi} onPick=${picker.done} onClose=${() => picker.done(null)} />`}</div>`;
+    ${picker && html`<${Picker} ...${lib} accept=${picker.accept} multi=${picker.multi} onPick=${picker.done} onClose=${() => picker.done(null)} />`}`;
 }
 
 function Inbox({ site, setSite }) {
@@ -204,12 +203,11 @@ function Visits({ id }) {
 
 /* ---------- settings ---------- */
 function Settings({ S, c, sub, setSite, load, publish }) {
-  const tabs = [['address', 'Address and domains'], ['search', 'Search and sharing'], ['versions', 'Versions'], ...(CFG.allowCode ? [['code', 'Custom code']] : [['code', 'Custom CSS']]), ['export', 'Export and delete']];
   const set = (k, v, live) => S.update((d) => { d[k] = v; }, live && 'doc' + k);
   const id = S.siteId;
-  return html`<main class="wrap sett"><nav aria-label="Settings">${tabs.map(([k, l]) => html`<${A} href=${`/site/${id}/settings/${k}`} aria-current=${sub === k ? 'page' : undefined}>${l}<//>`)}</nav><div>
+  return html`<main class="wrap sett"><div>
     ${sub === 'address' && (LOCAL ? html`<${GitHubAddress} S=${S} setSite=${setSite} publish=${publish} />` : html`<${Address} S=${S} setSite=${setSite} />`)}
-    ${sub === 'search' && html`<h1>Search and sharing</h1><${Fields} c=${c} value=${S.doc} onChange=${set} fields=${[{ key: 'desc', type: 'textarea', label: 'Site description', hint: 'Shown in search results and link previews. Pages can have their own.' }, { key: 'shareImage', type: 'media', accept: 'image', label: 'Image when shared' }, { key: 'favicon', type: 'media', accept: 'image', label: 'Browser tab icon', hint: 'A square image works best' }, { key: 'lang', type: 'text', label: 'Language code', hint: 'en, es, fr, pt-BR' }, { key: 'noindex', type: 'toggle', label: 'Hide the whole site from search engines' }]} />`}
+    ${sub === 'search' && html`<h1>SEO and sharing</h1><${Fields} c=${c} value=${S.doc} onChange=${set} fields=${[{ key: 'desc', type: 'textarea', label: 'Site description', hint: 'Shown in search results and link previews. Pages can have their own.' }, { key: 'shareImage', type: 'media', accept: 'image', label: 'Image when shared' }, { key: 'favicon', type: 'media', accept: 'image', label: 'Browser tab icon', hint: 'A square image works best' }, { key: 'lang', type: 'text', label: 'Language code', hint: 'en, es, fr, pt-BR' }, { key: 'noindex', type: 'toggle', label: 'Hide the whole site from search engines' }]} />`}
     ${sub === 'versions' && html`<${Versions} S=${S} load=${load} />`}
     ${sub === 'code' && html`<h1>${CFG.allowCode ? 'Custom code' : 'Custom CSS'}</h1><p class="lede">For people who write code. Changes go live when you publish.</p><${Fields} c=${c} value=${S.doc} onChange=${set} fields=${[{ key: 'css', type: 'code', label: 'CSS', hint: 'Applied after the theme, here and on your site. Theme colors are variables: --bg, --fg, --accent, --tint.' }, ...(CFG.allowCode ? [{ key: 'head', type: 'code', label: 'HTML for the head', hint: 'Analytics or verification tags. Runs on your published site only.' }] : [])]} />`}
     ${sub === 'export' && html`<${Leave} S=${S} setSite=${setSite} />`}</div></main>`;
@@ -222,7 +220,7 @@ function Address({ S, setSite }) {
   const add = useForm(async (v) => { await sync(await post(`/sites/${id}/domains`, v)); });
   const check = async (d) => { setBusy(d.id); try { const r = await post(`/sites/${id}/domains/${d.id}/check`); await sync(r); const x = r.result; setNote((n) => ({ ...n, [d.id]: x.verified && x.pointing ? '' : !x.verified ? 'The TXT record was not found yet. DNS changes usually appear within an hour, and can take up to a day.' : 'The domain is yours, but it does not point here yet. If you use a proxy such as Cloudflare, turn the proxy off for these records.' })); if (x.verified && x.pointing) toast('Domain connected'); } catch (e) { fail(e); } setBusy(''); };
   const act = async (f) => { try { await sync(await f()); } catch (e) { fail(e); } };
-  return html`<h1>Address and domains</h1><form onSubmit=${saveSlug.submit}><label class="f"><span>Free address</span><div class="pre2"><i>${CFG.scheme}://</i><input value=${slug} onInput=${(e) => setSlug(e.target.value.toLowerCase())} spellcheck=${false} autocapitalize="off" /><i>.${CFG.sitesDomain}</i></div></label><${Msg} e=${saveSlug.err} /><button class="b" disabled=${slug === s.slug || saveSlug.busy}>Change address</button></form>
+  return html`<h1>Domains</h1><form onSubmit=${saveSlug.submit}><label class="f"><span>Free address</span><div class="pre2"><i>${CFG.scheme}://</i><input value=${slug} onInput=${(e) => setSlug(e.target.value.toLowerCase())} spellcheck=${false} autocapitalize="off" /><i>.${CFG.sitesDomain}</i></div></label><${Msg} e=${saveSlug.err} /><button class="b" disabled=${slug === s.slug || saveSlug.busy}>Change address</button></form>
     <h2>Your own domain</h2><p class="lede">Use a domain you already own. You need access to its DNS settings, usually at the company where you bought it.</p>
     <form class="addd" onSubmit=${add.submit}><input name="domain" aria-label="Domain" placeholder="janedoe.com" required spellcheck=${false} autocapitalize="off" /><button class="b" disabled=${add.busy}>Connect domain</button></form><${Msg} e=${add.err} />
     ${(doms || []).map((d) => { const ok = d.verified && d.pointing; return html`<section class="dom" key=${d.id}><header><strong>${d.domain}</strong><span class=${'pill ' + (ok ? 'ok' : d.verified ? 'mid' : '')}>${ok ? 'Connected' : d.verified ? 'Verified, not pointing here yet' : 'Waiting for DNS records'}</span><${Menu} label=${'Options for ' + d.domain} items=${[d.verified && { label: d.primary ? 'Stop using as main address' : 'Use as main address', run: async () => { if (!d.primary && !d.pointing && !(await ask({ title: `Send visitors to ${d.domain}?`, text: 'This domain does not point here yet, so your site may be unreachable until it does.', ok: 'Use it anyway' }))) return; act(() => post(`/sites/${id}/domains/${d.id}/primary`, { on: !d.primary })); } }, { label: 'Remove domain', danger: true, run: async () => { if (await ask({ title: `Remove ${d.domain}?`, text: 'Your site stops answering at this domain. Your free address keeps working.', ok: 'Remove domain', danger: true })) act(() => del(`/sites/${id}/domains/${d.id}`)); } }]} /></header>
@@ -233,7 +231,7 @@ function Address({ S, setSite }) {
 function Versions({ S, load }) {
   const [l, set] = useState(null); useEffect(() => { get(`/sites/${S.siteId}/versions`).then((r) => set(r.versions)).catch(fail); }, []);
   const back = async (v) => { if (!(await ask({ title: 'Load this version into the editor?', text: 'It replaces your current draft. Your published site does not change until you publish.', ok: 'Load version' }))) return; try { await S.save(true).catch(() => {}); const r = await post(`/sites/${S.siteId}/versions/${v.id}/restore`); load(r.site); go('/site/' + S.siteId); toast('Version loaded'); } catch (e) { fail(e); } };
-  return html`<h1>Versions</h1><p class="lede">A copy is kept each time you publish, up to the last 30.</p>${l && (l.length ? html`<ul class="vers">${l.map((v, i) => html`<li><span>${when(v.created)}${i === 0 && S.site.published ? ' (live now)' : ''}</span><button type="button" class="b ghost sm" onClick=${() => back(v)}>Load in editor</button></li>`)}</ul>` : html`<p>Nothing published yet.</p>`)}`;
+  return html`<h1>Version history</h1><p class="lede">A copy is kept each time you publish, up to the last 30.</p>${l && (l.length ? html`<ul class="vers">${l.map((v, i) => html`<li><span>${when(v.created)}${i === 0 && S.site.published ? ' (live now)' : ''}</span><button type="button" class="b ghost sm" onClick=${() => back(v)}>Load in editor</button></li>`)}</ul>` : html`<p>Nothing published yet.</p>`)}`;
 }
 function Leave({ S, setSite }) {
   const s = S.site;

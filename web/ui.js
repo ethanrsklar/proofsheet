@@ -35,7 +35,7 @@ export const when = (t) => new Date(t).toLocaleString(undefined, { month: 'short
 export const go = (u, replace) => { history[replace ? 'replaceState' : 'pushState'](null, '', link(u)); dispatchEvent(new Event('route')); scrollTo(0, 0); };
 
 const P = {
-  back: 'M14 5l-7 7 7 7', plus: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3', redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3',
+  back: 'M14 5l-7 7 7 7', next: 'M9 5l7 7-7 7', folder: 'M3 6h6l2 2h10v11H3z', brush: 'M4 20c3 0 5-1 5-4 0-1.700-1.300-3-3-3s-2.500 1.500-2.500 3S3 19 2 19.500M9 14L19 3l2 2-10 11', cog: 'M12 15a3 3 0 100-6 3 3 0 000 6zM12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100', plus: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3', redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3',
   desktop: 'M3 5h18v11H3zM9 20h6M12 16v4', tablet: 'M6 3h12v18H6zM11 18h2', phone: 'M8 3h8v18H8zM11 18h2', grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01', more: 'M5 12h.01M12 12h.01M19 12h.01', trash: 'M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13', copy: 'M8 8h11v11H8zM5 16V5h11', open: 'M14 5h5v5M19 5l-9 9M17 14v5H5V7h5', home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', lock: 'M7 11V8a5 5 0 0110 0v3M5 11h14v9H5z', hide: 'M4 4l16 16M9.5 6.4A9 9 0 0112 6c5.500 0 9 6 9 6a16 16 0 01-2.700 3.200M6.500 8A16 16 0 003 12s3.500 6 9 6a9 9 0 004-.9', img: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01', link: 'M10 14a4 4 0 006 0l3-3a4 4 0 00-6-6l-1 1M14 10a4 4 0 00-6 0l-3 3a4 4 0 006 6l1-1', check: 'M5 12l5 5 9-10', page: 'M6 3h8l4 4v14H6zM14 3v4h4', gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5'
 };
 export const Icon = ({ n, s = 18 }) => html`<svg width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=${n === 'grip' || n === 'more' ? 2.6 : 1.7} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${P[n]} /></svg>`;
@@ -56,10 +56,10 @@ export function Toasts() {
 }
 
 /* ---------- dialogs ---------- */
-export function Modal({ title, onClose, children, wide, foot }) {
+export function Modal({ title, onClose, children, wide, foot, cls = '' }) {
   const ref = useRef();
   useEffect(() => { const d = ref.current; const last = document.activeElement; d.showModal(); return () => { d.close(); last?.focus?.(); }; }, []);
-  return html`<dialog ref=${ref} class=${'modal' + (wide ? ' wide' : '')} aria-label=${title} onCancel=${(e) => { if (e.target !== ref.current) return; e.preventDefault(); onClose(); }} onMouseDown=${(e) => e.target === ref.current && onClose()}>
+  return html`<dialog ref=${ref} class=${'modal ' + cls + (wide ? ' wide' : '')} aria-label=${title} onCancel=${(e) => { if (e.target !== ref.current) return; e.preventDefault(); onClose(); }} onMouseDown=${(e) => e.target === ref.current && onClose()}>
     <div class="mi"><header><h2>${title}</h2><${IconBtn} n="x" label="Close" onClick=${onClose} /></header><div class="mb2">${children}</div>${foot && html`<footer>${foot}</footer>`}</div></dialog>`;
 }
 // Promise-based prompt and confirm, so callers can await an answer.
@@ -78,10 +78,10 @@ export function ask({ title, text, label, value = '', ok = 'OK', danger, type = 
 }
 export const copy = async (t) => { try { await navigator.clipboard.writeText(t); toast('Copied'); } catch { ask({ title: 'Copy this', label: 'Select and copy', value: t, ok: 'Done' }); } };
 
-export function Menu({ label = 'More', items }) {
+export function Menu({ label = 'More', items, icon = 'more' }) {
   const [open, set] = useState(false); const ref = useRef();
   useEffect(() => { if (!open) return; const f = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !ref.current?.contains(e.target)) set(false); }; addEventListener('pointerdown', f); addEventListener('keydown', f); return () => { removeEventListener('pointerdown', f); removeEventListener('keydown', f); }; }, [open]);
-  return html`<div class="menu" ref=${ref}><${IconBtn} n="more" label=${label} onClick=${(e) => { e.stopPropagation(); set(!open); }} />${open && html`<div class="pop">${items.filter(Boolean).map((i) => i.href ? html`<a href=${i.href} target=${i.target} download=${i.download} onClick=${() => set(false)}>${i.label}</a>` : html`<button type="button" class=${i.danger ? 'red' : ''} onClick=${(e) => { e.stopPropagation(); set(false); i.run(); }}>${i.label}</button>`)}</div>`}</div>`;
+  return html`<div class="menu" ref=${ref}><${IconBtn} n=${icon} label=${label} onClick=${(e) => { e.stopPropagation(); set(!open); }} />${open && html`<div class="pop">${items.filter(Boolean).map((i) => i.href ? html`<a href=${i.href} target=${i.target} download=${i.download} onClick=${() => set(false)}>${i.label}</a>` : html`<button type="button" class=${i.danger ? 'red' : ''} onClick=${(e) => { e.stopPropagation(); set(false); i.run(); }}>${i.label}</button>`)}</div>`}</div>`;
 }
 
 // Drag to reorder, with a keyboard path: focus the handle and press the arrow keys.

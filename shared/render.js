@@ -7,7 +7,7 @@ import { DEMO } from './demo.js';
 
 export const MAX_PAGES = 200;
 export const HEADER_FIELDS = [
-  { key: 'layout', type: 'select', label: 'Layout', options: [['left', 'Name left, links right'], ['center', 'Centered, stacked'], ['split', 'Links left, name centered'], ['side', 'Sidebar'], ['overlay', 'Menu button only']], def: 'left' },
+  { key: 'layout', type: 'select', label: 'Layout', options: [['left', 'Name left, links right'], ['center', 'Centered, stacked'], ['split', 'Links left, name centered'], ['side', 'Sidebar'], ['float', 'Floating bar'], ['overlay', 'Menu button only']], def: 'left' },
   { key: 'sticky', type: 'toggle', label: 'Stay at the top while scrolling', def: false },
   { key: 'transparent', type: 'toggle', label: 'Sit on top of the first cover image', hint: 'Applies when a page opens with a cover', def: true },
   { key: 'navCase', type: 'select', label: 'Link case', options: [['none', 'As typed'], ['uppercase', 'Uppercase'], ['lowercase', 'Lowercase']], def: 'none' },
@@ -34,20 +34,23 @@ export function cleanDoc(d) {
   d = d && typeof d === 'object' ? d : {};
   const seen = new Set();
   const used = new Set();
+  const folders = new Set((Array.isArray(d.pages) ? d.pages : []).filter((p) => p?.kind === 'folder' && typeof p.id === 'string').map((p) => p.id));
   const pages = (Array.isArray(d.pages) ? d.pages : []).filter((p) => p && typeof p === 'object').slice(0, MAX_PAGES).map((p, i) => {
     let id = str(p.id, 20).replace(/\W/g, '');
     if (!id || seen.has(id)) id = uid();
     seen.add(id);
-    const kind = p.kind === 'link' ? 'link' : 'page';
+    const kind = p.kind === 'link' || p.kind === 'folder' ? p.kind : 'page';
+    const folder = kind !== 'folder' && folders.has(p.folder) ? { folder: p.folder } : {};
     const title = str(p.title, 120) || 'Untitled';
-    if (kind === 'link') return { id, kind, title, url: str(p.url, 1000), inNav: p.inNav !== false };
+    if (kind === 'folder') return { id, kind, title, inNav: true };
+    if (kind === 'link') return { id, kind, title, url: str(p.url, 1000), inNav: p.inNav !== false, ...folder };
     let slug = slugify(p.slug ?? title) || `page-${i + 1}`;
     for (let n = 2, base = slug; used.has(slug); n++) slug = `${base}-${n}`;
     used.add(slug);
     const ids = new Set();
     const sections = (Array.isArray(p.sections) ? p.sections : []).slice(0, 100).map(cleanSection).filter(Boolean);
     for (const s of sections) { if (ids.has(s.id)) s.id = uid(); ids.add(s.id); }
-    return { id, kind, title, slug, inNav: p.inNav !== false, seoTitle: str(p.seoTitle, 200), seoDesc: str(p.seoDesc, 400), seoImage: mediaId(p.seoImage), hideIndex: !!p.hideIndex, hideChrome: !!p.hideChrome, sections };
+    return { id, kind, title, slug, ...folder, inNav: p.inNav !== false, seoTitle: str(p.seoTitle, 200), seoDesc: str(p.seoDesc, 400), seoImage: mediaId(p.seoImage), hideIndex: !!p.hideIndex, hideChrome: !!p.hideChrome, sections };
   });
   if (!pages.some((p) => p.kind === 'page')) pages.unshift({ id: uid(), kind: 'page', title: 'Home', slug: 'home', inNav: true, seoTitle: '', seoDesc: '', seoImage: '', hideIndex: false, hideChrome: false, sections: [] });
   const home = pages.some((p) => p.kind === 'page' && p.id === d.home) ? d.home : pages.find((p) => p.kind === 'page').id;
@@ -100,7 +103,7 @@ export function makeCtx({ doc, page, media = {}, siteId = '', edit = false, isSt
     text(s, key, tag, cls, ph, extra = '') {
       const v = getPath(s, key) || '';
       if (!v && (!edit || !ph)) return '';
-      return `<${tag}${cls ? ` class="${cls}"` : ''}${edit ? ` data-e="${esc(key)}" data-ph="${esc(ph || '')}"` : ''}${extra}>${esc(v).replace(/\n/g, '<br>')}</${tag}>`;
+      return `<${tag}${cls ? ` class="${cls}"` : ''}${edit ? ` data-e="${esc(key)}" data-ph="${esc(ph || '')}"` : ''}${extra}>${(() => { const l = esc(v).split('\n'); return l.length > 1 && /\bh[12]\b/.test(cls) ? `${l[0]}<br><span class="l2">${l.slice(1).join('<br>')}</span>` : l.join('<br>'); })()}</${tag}>`;
     },
     rich(s, key, cls, ph) {
       const v = s[key] || '';
@@ -125,8 +128,10 @@ export function renderSection(s, c, i) {
     const fg = readableOn(st.bg, t.fg, t.bg);
     css = ` style="${scheme(st.bg, fg, contrast(t.accent, st.bg) >= 3 ? t.accent : fg, mix(st.bg, fg, 0.08))}"`;
   }
-  const cls = ['s', 's-' + s.type, st.scheme !== 'base' ? 'sc-' + st.scheme : '', 'w-' + st.width, 'al-' + st.align, 'pt-' + st.padTop, 'pb-' + st.padBottom, st.line ? 'ln' : '', st.show !== 'all' ? 'on-' + st.show : '', s.hidden ? 'is-hidden' : ''].filter(Boolean).join(' ');
-  return `<section class="${cls}"${st.anchor ? ` id="${esc(st.anchor)}"` : ''}${c.edit ? ` data-s="${s.id}" data-label="${esc(d.label)}"` : ''}${css}><div class="in">${inner || `<div class="ph"><span>${esc(d.label)}</span></div>`}</div></section>`;
+  const cls = ['s', 's-' + s.type, st.scheme !== 'base' ? 'sc-' + st.scheme : '', 'w-' + st.width, 'al-' + st.align, 'pt-' + st.padTop, 'pb-' + st.padBottom, st.line ? 'ln' : '', st.edge !== 'none' ? 'eg eg-' + st.edge : '', st.show !== 'all' ? 'on-' + st.show : '', s.hidden ? 'is-hidden' : ''].filter(Boolean).join(' ');
+  if (st.edge !== 'none') css = css ? css.replace('style="', `style="z-index:${120 - i};`) : ` style="z-index:${120 - i}"`;
+  const fx = st.fx && st.fx !== 'none' ? `<div class="fx fx-${st.fx}" aria-hidden="true"><i></i><b></b></div>` : '';
+  return `<section class="${cls}"${st.anchor ? ` id="${esc(st.anchor)}"` : ''}${c.edit ? ` data-s="${s.id}" data-label="${esc(d.label)}"` : ''}${css}>${fx}<div class="in">${inner || `<div class="ph"><span>${esc(d.label)}</span></div>`}</div></section>`;
 }
 
 const socials = (c) => {
@@ -136,26 +141,32 @@ const socials = (c) => {
   }).join('');
   return l ? `<div class="soc">${l}</div>` : '';
 };
-const navLinks = (c) => c.doc.pages.filter((p) => p.inNav).map((p) => `<a ${c.href('page:' + p.id)}${p.id === c.page?.id ? ' aria-current="page"' : ''}>${esc(p.title)}</a>`).join('');
+const navLink = (c, p) => `<a ${c.href('page:' + p.id)}${p.id === c.page?.id ? ' aria-current="page"' : ''}>${esc(p.title)}</a>`;
+const navLinks = (c, flat) => c.doc.pages.filter((p) => p.inNav && (flat ? p.kind !== 'folder' : !p.folder)).map((p) => {
+  if (p.kind !== 'folder') return navLink(c, p);
+  const kids = c.doc.pages.filter((x) => x.folder === p.id && x.inNav);
+  return kids.length ? `<div class="fold"><button type="button" aria-expanded="false">${esc(p.title)}<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><div class="drop">${kids.map((k) => navLink(c, k)).join('')}</div></div>` : '';
+}).join('');
 
 export function renderHeader(c) {
   const { doc } = c, h = doc.header;
   if (c.page?.hideChrome) return '';
   const logo = c.media(doc.logo);
   const first = c.page?.sections?.find((s) => !s.hidden);
-  const over = h.transparent && h.layout !== 'side' && first?.type === 'hero' && first.variant === 'cover' && !!c.media(first.media);
+  const over = h.transparent && h.layout !== 'side' && first?.type === 'hero' && ((first.variant === 'cover' && !!c.media(first.media)) || (first.variant === 'statement' && first.style.fx !== 'none'));
+  const plainOver = over && (first.variant === 'statement' || first.treat === 'fade');
   const brand = `<a class="brand" ${c.href('page:' + doc.home)}>${logo ? `<img src="${esc(logo.src(960))}" alt="${esc(logo.alt || doc.title)}" style="height:${h.logoHeight}px">` : esc(doc.title)}</a>`;
   const links = navLinks(c);
   const soc = h.social ? socials(c) : '';
-  return `<header class="hd hd-${h.layout}${h.sticky ? ' sticky' : ''}${over ? ' over' : ''}${h.line ? ' hl' : ''}" style="--nc:${h.navCase};--ns:${h.nameSize}px">${brand}${links ? `<button class="mb" type="button" aria-expanded="false" aria-controls="nav"><span>Menu</span></button>` : ''}<nav id="nav" aria-label="Main">${links}${soc}</nav></header>`;
+  return `<header class="hd hd-${h.layout}${h.sticky ? ' sticky' : ''}${over ? ' over' : ''}${plainOver ? ` own${first.style.scheme !== 'base' ? ' sc-' + first.style.scheme : ''}` : ''}${h.line ? ' hl' : ''}" style="--nc:${h.navCase};--ns:${h.nameSize}px">${brand}${links ? `<button class="mb" type="button" aria-expanded="false" aria-controls="nav"><span>Menu</span></button>` : ''}<nav id="nav" aria-label="Main">${links}${soc}</nav></header>`;
 }
 export function renderFooter(c) {
   const f = c.doc.footer;
   if (f.layout === 'none' || c.page?.hideChrome) return '';
-  return `<footer class="ft ft-${f.layout}${f.scheme !== 'base' ? ' sc-' + f.scheme : ''}"><div class="in">${f.layout === 'big' ? `<p class="fbig" style="--len:${Math.max(4, c.doc.title.length)}">${esc(c.doc.title)}</p>` : ''}<div class="frow">${f.text ? c.rich(f, 'text', 'ftx', '') : `<p>${esc(c.doc.title)}</p>`}${f.nav ? `<nav aria-label="Footer">${navLinks(c)}</nav>` : ''}${f.social ? socials(c) : ''}${f.credit ? `<p><a href="${esc(c.appUrl || '#')}" rel="noopener" target="_blank">Made with Proofsheet</a></p>` : ''}</div></div></footer>`;
+  return `<footer class="ft ft-${f.layout}${f.scheme !== 'base' ? ' sc-' + f.scheme : ''}"><div class="in">${f.layout === 'big' ? `<p class="fbig" style="--len:${Math.max(4, c.doc.title.length)}">${esc(c.doc.title)}</p>` : ''}<div class="frow">${f.text ? c.rich(f, 'text', 'ftx', '') : `<p>${esc(c.doc.title)}</p>`}${f.nav ? `<nav aria-label="Footer">${navLinks(c, true)}</nav>` : ''}${f.social ? socials(c) : ''}${f.credit ? `<p><a href="${esc(c.appUrl || '#')}" rel="noopener" target="_blank">Made with Proofsheet</a></p>` : ''}</div></div></footer>`;
 }
 
-export const bodyClass = (doc) => ['ps', 'hv-' + doc.theme.hover, 'b-' + doc.theme.btnStyle, 'bz-' + doc.theme.btnSize, doc.theme.motion !== 'none' ? 'mo mo-' + doc.theme.motion : '', doc.header.layout === 'side' ? 'has-side' : '', doc.theme.frame ? 'framed' : '', doc.theme.protect ? 'prot' : ''].filter(Boolean).join(' ');
+export const bodyClass = (doc) => ['ps', 'hv-' + doc.theme.hover, 'b-' + doc.theme.btnStyle, 'bz-' + doc.theme.btnSize, 'hl-' + doc.theme.headingLook, 'cd-' + doc.theme.card, 'is-' + doc.theme.imgShadow, doc.theme.grain ? 'grain' : '', doc.theme.motion !== 'none' ? 'mo mo-' + doc.theme.motion : '', doc.header.layout === 'side' ? 'has-side' : '', doc.theme.frame ? 'framed' : '', doc.theme.protect ? 'prot' : ''].filter(Boolean).join(' ');
 const safeCss = (s) => String(s || '').replace(/<\/?(style|script)/gi, '').replace(/<!--/g, '');
 
 export function renderParts(c) {

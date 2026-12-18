@@ -14,6 +14,11 @@
   if (mb) {
     mb.addEventListener('click', function () { menu(!body.classList.contains('menu-open')); });
     d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && body.classList.contains('menu-open')) { menu(false); mb.focus(); } });
+    $$('.fold>button').forEach(function (b) {
+      b.addEventListener('click', function () { var o = b.getAttribute('aria-expanded') !== 'true'; $$('.fold>button').forEach(function (x) { x.setAttribute('aria-expanded', x === b && o); }); });
+    });
+    d.addEventListener('click', function (e) { if (!e.target.closest('.fold')) $$('.fold>button').forEach(function (x) { x.setAttribute('aria-expanded', 'false'); }); });
+    d.addEventListener('keydown', function (e) { var f = e.key === 'Escape' && d.activeElement.closest && d.activeElement.closest('.fold'); if (f) { f.firstChild.setAttribute('aria-expanded', 'false'); f.firstChild.focus(); } });
     $$('#nav a').forEach(function (a) { a.addEventListener('click', function () { menu(false); }); });
   }
   var over = d.querySelector('.hd.over.sticky');
@@ -52,7 +57,7 @@
       box.addEventListener('touchend', function (e) { if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 44) show(at + (dx < 0 ? 1 : -1)); x0 = null; });
     }
     opener = btn;
-    list = $$('.lb', btn.closest('.g')).sort(function (a, b) { return (+a.parentNode.style.order || 0) - (+b.parentNode.style.order || 0); });
+    list = $$('.lb', btn.closest('.g')).filter(function (b) { return !b.closest('[inert]'); }).sort(function (a, b) { return (+a.parentNode.style.order || 0) - (+b.parentNode.style.order || 0); });
     var multi = list.length > 1 ? '' : 'none';
     ['.p', '.n', '.c'].forEach(function (s) { box.querySelector(s).style.display = multi; });
     body.style.overflow = 'hidden'; box.showModal(); show(list.indexOf(btn));

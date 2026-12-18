@@ -62,6 +62,10 @@ function gallery(c, s) {
     body = `<div class="slides" tabindex="0" aria-label="Slideshow"${s.autoplay ? ` data-auto="${s.speed}"` : ''}>${items.map((it, i) => galleryItem(c, s, it, i, { sizes: '100vw', r: s.ratio, eager: i === 0 })).join('')}</div><div class="sctl"><button type="button" data-dir="-1" aria-label="Previous image">${ARROW_L}</button><span class="count" aria-live="polite">1 / ${items.length}</span><button type="button" data-dir="1" aria-label="Next image">${ARROW_R}</button></div>`;
   } else if (s.variant === 'strip') {
     body = `<div class="strip" tabindex="0" aria-label="Scrolling gallery">${items.map((it, i) => galleryItem(c, s, it, i, { sizes: '70vw', r: 'auto', style: ` style="--ar:${ar(it).toFixed(4)}"` })).join('')}</div>`;
+  } else if (s.variant === 'drift') {
+    const half = Math.ceil(items.length / 2); const rows = items.length > 5 ? [items.slice(0, half), items.slice(half)] : [items];
+    const one = (l) => l.map((it, i) => galleryItem(c, s, it, i, { sizes: '40vw', r: 'auto', style: ` style="--ar:${ar(it).toFixed(4)}"` })).join('');
+    body = rows.map((l, i) => `<div class="drow${i ? ' rev' : ''}" style="--t:${l.length * 9}s"><div class="dset">${one(l)}</div><div class="dset" aria-hidden="true" inert>${one(l)}</div></div>`).join('');
   } else if (s.variant === 'stack') {
     body = items.map((it, i) => galleryItem(c, s, it, i, { sizes: '100vw', r: s.ratio })).join('');
   } else if (s.variant === 'mosaic') {
@@ -91,22 +95,26 @@ function videoItem(c, it, r) {
     const label = esc(`Play ${it.title || 'video'}`);
     return `<figure class="vi"><div class="im"><button type="button" class="yt" data-src="${esc(e.src)}" aria-label="${label}"${st}>${bg}${PLAY}</button></div>${fc}</figure>`;
   }
+  if (poster) return `<figure class="vi"><div class="im">${c.img(poster, { sizes: '100vw', r: r === 'auto' ? '16/9' : r })}</div>${fc}</figure>`;
   return c.edit ? `<figure class="vi"><div class="ph"${st}><span>Paste a YouTube or Vimeo link, or upload a video</span></div>${fc}</figure>` : '';
 }
 
 /* ---------- definitions ---------- */
 export const SECTIONS = {
   hero: {
-    label: 'Cover', group: 'Openers', hint: 'A full-width opening image, video or statement',
-    variants: opt(['cover', 'Text over image'], ['split', 'Side by side'], ['statement', 'Type only'], ['below', 'Image, then text']),
+    label: 'Cover', group: 'Intro', hint: 'A full-width opening image, video or statement',
+    variants: opt(['cover', 'Text over image'], ['split', 'Side by side'], ['statement', 'Type only'], ['collage', 'Type with a collage'], ['below', 'Image, then text']),
     style: { width: 'full', padTop: 'none', padBottom: 'none' },
     fields: [
       { ...HEAD, max: 200 }, { key: 'text', type: 'rich', label: 'Text' },
-      { key: 'media', type: 'media', label: 'Image or video', accept: 'visual', when: (s) => s.variant !== 'statement' },
+      { key: 'media', type: 'media', label: 'Image or video', accept: 'visual', when: (s) => !['statement', 'collage'].includes(s.variant) },
+      { key: 'images', type: 'gallery', label: 'Collage images', max: 5, when: (s) => s.variant === 'collage' },
       { key: 'buttons', type: 'items', label: 'Buttons', max: 3, title: 'btn', fields: BTN },
       { key: 'height', type: 'range', label: 'Height', min: 30, max: 100, step: 5, unit: '% of screen', def: 90 },
-      { key: 'pos', type: 'position', label: 'Text position', def: 'bl', when: (s) => s.variant === 'cover' || s.variant === 'statement' },
+      { key: 'pos', type: 'position', label: 'Text position', def: 'bl', when: (s) => ['cover', 'statement'].includes(s.variant) },
       { key: 'overlay', type: 'range', label: 'Darken image', min: 0, max: 90, step: 5, unit: '%', def: 25, when: (s) => s.variant === 'cover' },
+      { key: 'treat', type: 'select', label: 'Image look', options: opt(['none', 'As shot'], ['fade', 'Fade to background'], ['duo', 'Two colors'], ['mono', 'Black and white']), def: 'none', when: (s) => !['statement', 'collage'].includes(s.variant) },
+      { key: 'zoom', type: 'toggle', label: 'Slow zoom', when: (s) => s.variant === 'cover' },
       { key: 'size', type: 'select', label: 'Heading size', options: opt(['m', 'Medium'], ['l', 'Large'], ['xl', 'Huge'], ['fit', 'Fill the width']), def: 'l' },
       { key: 'flip', type: 'toggle', label: 'Image on the left', when: (s) => s.variant === 'split' }
     ],
@@ -118,19 +126,20 @@ export const SECTIONS = {
       const txt = `<div class="ht">${c.text(s, 'heading', c.first ? 'h1' : 'h2', `h1 sz-${s.size}`, 'Heading', s.size === 'fit' ? ` style="--len:${len}"` : '')}${c.rich(s, 'text', 'lead', 'Text')}${buttons(c, s.buttons)}</div>`;
       const st = `style="--h:${s.height}"`;
       if (s.variant === 'statement') return `<div class="hero h-statement p-${s.pos}" ${st}>${txt}</div>`;
-      if (s.variant === 'split') return `<div class="hero h-split${s.flip ? ' flip' : ''}" ${st}>${txt}<div class="hv">${vis}</div></div>`;
-      if (s.variant === 'below') return `<div class="hero h-below" ${st}><div class="hv">${vis}</div>${txt}</div>`;
-      return `<div class="hero h-cover p-${s.pos}${m ? ' has-m' : ''}" ${st}><div class="hv">${vis}${m ? `<i style="opacity:${s.overlay / 100}"></i>` : ''}</div>${txt}</div>`;
+      if (s.variant === 'collage') return `<div class="hero h-collage" ${st}>${txt}<div class="clg n${Math.min(5, s.images.length)}">${s.images.length ? s.images.slice(0, 5).map((x) => { const k = c.media(x.media); return k ? `<div class="im">${k.kind === 'video' ? `<video src="${k.src()}" autoplay muted loop playsinline></video>` : c.img(k, { sizes: '(max-width:800px) 60vw, 34vw', r: '', eager: true })}</div>` : ''; }).join('') : empty(c, 'Choose up to five images')}</div></div>`;
+      if (s.variant === 'split') return `<div class="hero h-split${s.flip ? ' flip' : ''} tr-${s.treat}" ${st}>${txt}<div class="hv">${vis}</div></div>`;
+      if (s.variant === 'below') return `<div class="hero h-below tr-${s.treat}" ${st}><div class="hv">${vis}</div>${txt}</div>`;
+      return `<div class="hero h-cover p-${s.pos} tr-${s.treat}${s.zoom ? ' kb' : ''}${m ? ' has-m' : ''}" ${st}><div class="hv">${vis}${m ? `<i style="opacity:${s.overlay / 100}"></i>` : ''}</div>${txt}</div>`;
     }
   },
   gallery: {
-    label: 'Gallery', group: 'Work', hint: 'Photos in a grid, masonry, rows, strip or slideshow',
-    variants: opt('Grid', 'Masonry', ['justified', 'Justified rows'], 'Mosaic', ['strip', 'Horizontal strip'], 'Slideshow', ['stack', 'Single column']),
+    label: 'Gallery', group: 'Images and video', hint: 'Photos in a grid, masonry, rows, strip or slideshow',
+    variants: opt('Grid', 'Masonry', ['justified', 'Justified rows'], 'Mosaic', ['strip', 'Horizontal strip'], 'Slideshow', ['stack', 'Single column'], ['scatter', 'Scattered prints'], ['drift', 'Moving rows']),
     style: { width: 'wide' },
     fields: [
       HEAD, { key: 'text', type: 'rich', label: 'Intro' },
       { key: 'images', type: 'gallery', label: 'Images', max: 400 },
-      { key: 'columns', type: 'range', label: 'Columns', min: 1, max: 8, step: 1, def: 3, when: (s) => ['grid', 'masonry', 'justified'].includes(s.variant) },
+      { key: 'columns', type: 'range', label: 'Columns', min: 1, max: 8, step: 1, def: 3, when: (s) => ['grid', 'masonry', 'justified', 'scatter'].includes(s.variant) },
       { key: 'gap', type: 'range', label: 'Gap', min: 0, max: 80, step: 2, unit: 'px', def: 12 },
       { key: 'ratio', type: 'select', label: 'Crop', options: RATIOS, def: 'auto', when: (s) => ['grid', 'slideshow', 'stack'].includes(s.variant) },
       { key: 'captions', type: 'select', label: 'Captions', options: opt(['off', 'Hidden'], ['below', 'Below'], ['hover', 'On hover']), def: 'off' },
@@ -141,7 +150,7 @@ export const SECTIONS = {
     render: gallery
   },
   projects: {
-    label: 'Project index', group: 'Work', hint: 'Cards that link to your project pages',
+    label: 'Project index', group: 'Images and video', hint: 'Cards that link to your project pages',
     variants: opt('Grid', ['list', 'List with image on hover'], 'Alternating', ['overlay', 'Title over image']),
     style: { width: 'wide' },
     fields: [
@@ -164,8 +173,40 @@ export const SECTIONS = {
       return `${heading(c, s)}${it ? `<div class="pjs pj-${s.variant}" style="--gap:${s.gap}px;--n:${s.columns}">${it}</div>` : empty(c, 'Add a project in the panel')}`;
     }
   },
+  tiles: {
+    label: 'Tiles', group: 'Images and video', hint: 'A patchwork of words, pictures and color', style: { width: 'content' },
+    fields: [HEAD, { key: 'text', type: 'rich', label: 'Intro' },
+      { key: 'items', type: 'items', label: 'Tiles', max: 24, title: 'title', fields: [{ key: 'title', type: 'text', label: 'Title' }, { key: 'body', type: 'textarea', label: 'Text' }, { key: 'media', type: 'media', label: 'Image or video', accept: 'visual' },
+        { key: 'size', type: 'select', label: 'Size', options: opt(['s', 'Small'], ['w', 'Wide'], ['t', 'Tall'], ['l', 'Large'], ['f', 'Full row']), def: 's' },
+        { key: 'tone', type: 'select', label: 'Color', options: opt(['tint', 'Tint'], ['accent', 'Accent'], ['second', 'Second accent'], ['deep', 'Darkest'], ['glow', 'Glow'], ['line', 'Outline']), def: 'tint' }, { key: 'href', type: 'link', label: 'Link' }] },
+      { key: 'gap', type: 'range', label: 'Gap', min: 0, max: 40, step: 2, unit: 'px', def: 14 }],
+    preset: { items: [{ title: 'What you do best', body: 'One line about it.', size: 'l', tone: 'glow' }, { title: 'Something else', size: 'w', tone: 'accent' }, { title: 'A fact', tone: 'tint' }, { title: 'Another', tone: 'deep' }] },
+    render: (c, s) => `${heading(c, s)}${c.rich(s, 'text', 'intro', '')}<div class="tls" style="--gap:${s.gap}px">${s.items.map((q, i) => {
+      const m = c.media(q.media); const vis = m ? (m.kind === 'video' ? `<video src="${m.src()}" autoplay muted loop playsinline></video>` : c.img(m, { sizes: '(max-width:720px) 100vw, 50vw', r: '' })) : '';
+      const tag = q.href ? 'a' : 'div';
+      return `<${tag} class="tl z-${q.size} tn-${q.tone}${m ? ' has-i' : ''}"${q.href ? ' ' + c.href(q.href) : ''}>${vis}<span class="tt">${c.text(s, `items.${i}.title`, 'strong', 'h3', 'Title')}${c.text(s, `items.${i}.body`, 'span', 'pre', m ? '' : 'Text')}</span></${tag}>`;
+    }).join('')}</div>`
+  },
+  marquee: {
+    label: 'Scrolling text', group: 'Intro', hint: 'A line of type that never stops', style: { width: 'full', padTop: 's', padBottom: 's' },
+    fields: [{ key: 'text', type: 'text', label: 'Words', hint: 'Separate phrases with a comma', def: 'Photography, Film, Design' }, { key: 'size', type: 'select', label: 'Size', options: opt(['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Huge']), def: 'm' },
+      { key: 'mark', type: 'select', label: 'Between phrases', options: opt(['star', 'Star'], ['dot', 'Dot'], ['slash', 'Slash'], ['none', 'Space']), def: 'star' }, { key: 'speed', type: 'range', label: 'Seconds per pass', min: 6, max: 80, step: 2, def: 26 },
+      { key: 'angle', type: 'range', label: 'Tilt', min: -6, max: 6, step: 1, unit: '', def: 0 }, { key: 'outline', type: 'toggle', label: 'Outlined letters' }, { key: 'reverse', type: 'toggle', label: 'Move right' }],
+    render(c, s) {
+      const M = { star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0l2.600 9.400L24 12l-9.400 2.600L12 24l-2.600-9.400L0 12l9.400-2.600z" fill="currentColor"/></svg>', dot: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"/></svg>', slash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 1L9 23" stroke="currentColor" stroke-width="3"/></svg>', none: '<i></i>' }[s.mark];
+      const w = s.text.split(',').map((x) => x.trim()).filter(Boolean); if (!w.length) return empty(c, 'Type some words in the panel');
+      const reps = Math.max(1, Math.ceil(60 / (w.join('').length + w.length * 3))); const set = Array(reps).fill(w).flat().map((x) => `<span>${esc(x)}</span>${M}`).join('');
+      return `<div class="mq mq-${s.size}${s.outline ? ' mqo' : ''}${s.reverse ? ' rev' : ''}${s.angle ? ' mqa' : ''}" style="--t:${s.speed}s;--an:${s.angle}deg"><p class="sr">${esc(w.join(', '))}</p><div class="mqt" aria-hidden="true"><div>${set}</div><div>${set}</div></div></div>`;
+    }
+  },
+  steps: {
+    label: 'Steps', group: 'Business', hint: 'How working with you goes, in order', variants: opt(['row', 'Side by side'], ['stairs', 'Staircase'], ['list', 'Large numbers']), style: { width: 'content' },
+    fields: [HEAD, { key: 'items', type: 'items', label: 'Steps', max: 12, title: 'title', fields: [{ key: 'title', type: 'text', label: 'Title' }, { key: 'body', type: 'textarea', label: 'Text' }] }],
+    preset: { heading: 'How it works', items: [{ title: 'Say hello', body: 'Tell me the date, the place and the idea.' }, { title: 'Plan it', body: 'We agree on shots, timing and price.' }, { title: 'Shoot', body: 'I show up early and stay calm.' }, { title: 'Get your files', body: 'Edited and ready to use.' }] },
+    render: (c, s) => `${heading(c, s)}<ol class="stp st-${s.variant}" style="--n:${Math.min(4, s.items.length || 1)}">${s.items.map((q, i) => `<li style="--i:${i}"><span class="num h2" aria-hidden="true">${i + 1}</span><div>${c.text(s, `items.${i}.title`, 'h3', 'h3', 'Title')}${c.text(s, `items.${i}.body`, 'p', 'pre', 'Text')}</div></li>`).join('')}</ol>`
+  },
   text: {
-    label: 'Text', group: 'Words', hint: 'A heading with paragraphs',
+    label: 'Text', group: 'Text', hint: 'A heading with paragraphs',
     variants: opt(['stacked', 'Heading above'], ['aside', 'Heading at the side'], ['columns', 'Text in columns'], ['big', 'Large statement']),
     style: { width: 'content' },
     fields: [HEAD, { key: 'body', type: 'rich', label: 'Text' }, { key: 'cols', type: 'range', label: 'Columns', min: 2, max: 4, step: 1, def: 2, when: (s) => s.variant === 'columns' }, { key: 'buttons', type: 'items', label: 'Buttons', max: 3, title: 'btn', fields: BTN }],
@@ -173,21 +214,21 @@ export const SECTIONS = {
     render: (c, s) => `<div class="tx tx-${s.variant}" style="--n:${s.cols}">${heading(c, s)}<div class="tb">${c.rich(s, 'body', s.variant === 'big' ? 'bigt' : 'prose', 'Text')}${buttons(c, s.buttons)}</div></div>`
   },
   imageText: {
-    label: 'Image and text', group: 'Words', hint: 'Good for an about page',
+    label: 'Image and text', group: 'Text', hint: 'Good for an about page',
     variants: opt(['right', 'Image on the right'], ['left', 'Image on the left'], ['overlap', 'Text overlaps image']),
     style: { width: 'content' },
     fields: [{ key: 'media', type: 'media', label: 'Image or video', accept: 'visual' }, HEAD, { key: 'body', type: 'rich', label: 'Text' }, { key: 'buttons', type: 'items', label: 'Buttons', max: 3, title: 'btn', fields: BTN },
       { key: 'split', type: 'range', label: 'Image width', min: 25, max: 75, step: 5, unit: '%', def: 50 }, { key: 'ratio', type: 'select', label: 'Crop', options: RATIOS, def: 'auto' },
-      { key: 'valign', type: 'select', label: 'Text position', options: opt(['start', 'Top'], ['center', 'Middle'], ['end', 'Bottom']), def: 'center' }],
+      { key: 'shape', type: 'select', label: 'Image shape', options: opt(['rect', 'Rectangle'], ['arch', 'Arch'], ['circle', 'Circle'], ['blob', 'Blob']), def: 'rect' }, { key: 'valign', type: 'select', label: 'Text position', options: opt(['start', 'Top'], ['center', 'Middle'], ['end', 'Bottom']), def: 'center' }],
     preset: { heading: 'About', body: '<p>Who you are, where you work and what you like to make.</p>' },
     render(c, s) {
       const m = c.media(s.media);
       const vis = m ? (m.kind === 'video' ? `<video src="${m.src()}" autoplay muted loop playsinline${ratio(s.ratio)}></video>` : c.img(m, { sizes: `(max-width:800px) 100vw, ${s.split}vw`, r: s.ratio })) : empty(c, 'Add an image');
-      return `<div class="it it-${s.variant}" style="--w:${s.split}%;align-items:${s.valign}"><div class="itv im">${vis}</div><div class="itt">${heading(c, s)}${c.rich(s, 'body', 'prose', 'Text')}${buttons(c, s.buttons)}</div></div>`;
+      return `<div class="it it-${s.variant}" style="--w:${s.split}%;align-items:${s.valign}"><div class="itv im sh-${s.shape}">${vis}</div><div class="itt">${heading(c, s)}${c.rich(s, 'body', 'prose', 'Text')}${buttons(c, s.buttons)}</div></div>`;
     }
   },
   video: {
-    label: 'Video', group: 'Work', hint: 'YouTube, Vimeo or an uploaded file',
+    label: 'Video', group: 'Images and video', hint: 'YouTube, Vimeo or an uploaded file',
     variants: opt(['grid', 'Grid'], ['feature', 'First one large']),
     style: { width: 'wide' },
     fields: [HEAD, { key: 'items', type: 'items', label: 'Videos', max: 60, title: 'title', fields: [
@@ -198,7 +239,7 @@ export const SECTIONS = {
     render: (c, s) => `${heading(c, s)}<div class="vids v-${s.variant}" style="--n:${s.columns};--gap:${s.gap}px">${s.items.map((i) => videoItem(c, i, s.ratio)).join('')}</div>`
   },
   compare: {
-    label: 'Before and after', group: 'Work', hint: 'Drag to compare a grade or retouch',
+    label: 'Before and after', group: 'Images and video', hint: 'Drag to compare a grade or retouch',
     style: { width: 'content' },
     fields: [HEAD, { key: 'a', type: 'media', label: 'Before', accept: 'image' }, { key: 'b', type: 'media', label: 'After', accept: 'image' }, { key: 'la', type: 'text', label: 'Left label', def: 'Before' }, { key: 'lb', type: 'text', label: 'Right label', def: 'After' }, { key: 'start', type: 'range', label: 'Starting position', min: 5, max: 95, step: 5, unit: '%', def: 50 }],
     render(c, s) {
@@ -208,7 +249,7 @@ export const SECTIONS = {
     }
   },
   quotes: {
-    label: 'Testimonials', group: 'Words', hint: 'What clients say',
+    label: 'Testimonials', group: 'Text', hint: 'What clients say',
     variants: opt(['large', 'One per row, large'], ['columns', 'Columns']),
     style: { width: 'content' },
     fields: [HEAD, { key: 'items', type: 'items', label: 'Quotes', max: 30, title: 'name', fields: [{ key: 'quote', type: 'textarea', label: 'Quote' }, { key: 'name', type: 'text', label: 'Name' }, { key: 'role', type: 'text', label: 'Role or company' }] }, { key: 'columns', type: 'range', label: 'Columns', min: 2, max: 4, step: 1, def: 2, when: (s) => s.variant === 'columns' }],
@@ -224,17 +265,17 @@ export const SECTIONS = {
     render: (c, s) => `${heading(c, s)}${c.rich(s, 'text', 'intro', '')}<div class="svs sv-${s.variant}" style="--n:${s.columns}">${s.items.map((q, i) => `<div class="sv">${c.text(s, `items.${i}.title`, 'h3', 'h3', 'Name')}${c.text(s, `items.${i}.price`, 'p', 'price', 'Price')}${c.text(s, `items.${i}.body`, 'p', 'pre', 'Description')}${button(c, q)}</div>`).join('')}</div>`
   },
   credits: {
-    label: 'Credits list', group: 'Words', hint: 'Exhibitions, awards, filmography, CV',
+    label: 'Credits list', group: 'Text', hint: 'Exhibitions, awards, filmography, CV',
     style: { width: 'content' },
     fields: [HEAD, { key: 'items', type: 'items', label: 'Rows', max: 200, title: 'title', fields: [{ key: 'when', type: 'text', label: 'Year or date' }, { key: 'title', type: 'text', label: 'Title' }, { key: 'detail', type: 'text', label: 'Detail' }, { key: 'href', type: 'link', label: 'Link' }] }],
     preset: { heading: 'Credits', items: [{ when: '2026', title: 'Title', detail: 'Role' }] },
     render: (c, s) => `${heading(c, s)}<div class="crs">${s.items.map((q, i) => { const x = `${c.text(s, `items.${i}.when`, 'span', 'meta', 'Year')}${c.text(s, `items.${i}.title`, 'span', 'ct', 'Title')}${c.text(s, `items.${i}.detail`, 'span', 'meta cd', 'Detail')}`; return q.href ? `<a class="cr" ${c.href(q.href)}>${x}</a>` : `<div class="cr">${x}</div>`; }).join('')}</div>`
   },
   stats: {
-    label: 'Numbers', group: 'Business', hint: 'A few figures worth showing', style: { width: 'content' },
+    label: 'Numbers', group: 'Business', hint: 'A few figures worth showing', variants: opt(['plain', 'Plain'], ['ruled', 'Line above each'], ['giant', 'Giant']), style: { width: 'content' },
     fields: [HEAD, { key: 'items', type: 'items', label: 'Numbers', max: 8, title: 'value', fields: [{ key: 'value', type: 'text', label: 'Number' }, { key: 'label', type: 'text', label: 'Label' }] }],
     preset: { items: [{ value: '12', label: 'Years shooting' }, { value: '80', label: 'Projects' }, { value: '9', label: 'Countries' }] },
-    render: (c, s) => `${heading(c, s)}<dl class="sts">${s.items.map((q, i) => `<div>${c.text(s, `items.${i}.value`, 'dd', 'h1', '0')}${c.text(s, `items.${i}.label`, 'dt', 'meta', 'Label')}</div>`).join('')}</dl>`
+    render: (c, s) => `${heading(c, s)}<dl class="sts ss-${s.variant}" style="--n:${Math.min(4, s.items.length || 1)}">${s.items.map((q, i) => `<div>${c.text(s, `items.${i}.value`, 'dd', 'h1', '0')}${c.text(s, `items.${i}.label`, 'dt', 'meta', 'Label')}</div>`).join('')}</dl>`
   },
   logos: {
     label: 'Logos', group: 'Business', hint: 'Clients and press', style: { width: 'content' },
@@ -276,13 +317,13 @@ export const SECTIONS = {
     render: (c, s) => `<div class="cta">${heading(c, s)}${c.rich(s, 'text', 'prose', '')}${buttons(c, s.buttons)}</div>`
   },
   audio: {
-    label: 'Audio', group: 'Work', hint: 'Tracks, mixes or voice reels', style: { width: 'content' },
+    label: 'Audio', group: 'Images and video', hint: 'Tracks, mixes or voice reels', style: { width: 'content' },
     fields: [HEAD, { key: 'items', type: 'items', label: 'Tracks', max: 60, title: 'title', fields: [{ key: 'media', type: 'media', label: 'Audio file', accept: 'audio' }, { key: 'title', type: 'text', label: 'Title' }, { key: 'sub', type: 'text', label: 'Detail' }] }],
     preset: { items: [{ title: 'Track title' }] },
     render: (c, s) => `${heading(c, s)}<div class="aus">${s.items.map((t, i) => { const m = c.media(t.media); return `<div class="au"><div>${c.text(s, `items.${i}.title`, 'strong', '', 'Title')}${c.text(s, `items.${i}.sub`, 'span', 'meta', 'Detail')}</div>${m ? `<audio controls preload="none" src="${m.src()}"></audio>` : c.edit ? '<span class="meta">Add an audio file</span>' : ''}</div>`; }).join('')}</div>`
   },
   faq: {
-    label: 'Questions', group: 'Words', hint: 'Answers that open on click', style: { width: 'narrow' },
+    label: 'Questions', group: 'Text', hint: 'Answers that open on click', style: { width: 'narrow' },
     fields: [HEAD, { key: 'items', type: 'items', label: 'Questions', max: 60, title: 'q', fields: [{ key: 'q', type: 'text', label: 'Question' }, { key: 'a', type: 'textarea', label: 'Answer' }] }],
     preset: { heading: 'Questions', items: [{ q: 'How far ahead should I book?', a: 'Write your answer here.' }] },
     render: (c, s) => `${heading(c, s)}<div class="faq">${s.items.map((q) => `<details><summary>${esc(q.q)}</summary><p class="pre">${esc(q.a)}</p></details>`).join('')}</div>`
@@ -313,6 +354,8 @@ const PAD = opt(['none', 'None'], ['s', 'Small'], ['m', 'Medium'], ['l', 'Large'
 export const STYLE_FIELDS = [
   { key: 'scheme', type: 'scheme', label: 'Color', options: opt(['base', 'Base'], ['tint', 'Tint'], ['inverse', 'Inverse'], ['accent', 'Accent']), def: 'base' },
   { key: 'bg', type: 'color', label: 'Custom background', def: '', clear: true },
+  { key: 'fx', type: 'select', label: 'Background effect', options: opt(['none', 'None'], ['glow', 'Glow from a corner'], ['aurora', 'Aurora'], ['horizon', 'Horizon'], ['orbit', 'Orbit rings'], ['beams', 'Stage beams'], ['dots', 'Halftone dots'], ['grid', 'Grid'], ['stripes', 'Stripes'], ['burst', 'Sunburst']), def: 'none' },
+  { key: 'edge', type: 'select', label: 'Bottom edge', options: opt(['none', 'Straight'], ['slant', 'Slant'], ['slant2', 'Slant the other way'], ['curve', 'Curve'], ['dip', 'Dip'], ['wave', 'Wave'], ['zig', 'Zigzag'], ['torn', 'Torn paper']), def: 'none' },
   { key: 'width', type: 'select', label: 'Width', options: opt(['narrow', 'Narrow'], ['content', 'Content'], ['wide', 'Wide'], ['full', 'Edge to edge']), def: 'content' },
   { key: 'align', type: 'select', label: 'Alignment', options: opt(['left', 'Left'], ['center', 'Center'], ['right', 'Right']), def: 'left' },
   { key: 'padTop', type: 'select', label: 'Space above', options: PAD, def: 'm' },

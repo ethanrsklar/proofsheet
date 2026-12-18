@@ -5,6 +5,7 @@ import { esc } from './util.js';
 // pretty: link to folders (web hosts) rather than to index.html files (which also open from disk).
 export function buildStatic({ doc, media, siteId, locked = new Set(), allowCode = true, appUrl = '', origin = '', pretty = false }) {
   const open = { ...doc, pages: doc.pages.filter((p) => !locked.has(p.id)) };
+  open.pages = open.pages.filter((p) => p.kind !== 'folder' || open.pages.some((x) => x.folder === p.id));
   const pages = open.pages.filter((p) => p.kind === 'page');
   if (!pages.length) throw new Error('Every page has a password, so there is nothing to export.');
   if (!pages.some((p) => p.id === open.home)) open.home = pages[0].id;

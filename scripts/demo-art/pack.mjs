@@ -1,9 +1,11 @@
 import sharp from 'sharp';
 import fs from 'node:fs';
 const out = new URL('../../demo/', import.meta.url).pathname;
-const names = ['arch','vessels','balance','colonnade','stairs','discs','dunes','peaks','monoliths','cloth','ridge','drape'];
-const meta = {};
+const names = ['arch','vessels','balance','colonnade','stairs','discs','dunes','peaks','monoliths','cloth','ridge','drape','stage','bokeh','trails','ink','chrome','vinyl','skyline','halo','spheres','neon'];
+const { DEMO } = await import('../../shared/demo.js').catch(() => ({ DEMO: {} }));
+const meta = { ...DEMO };
 for (const n of names) {
+  if (!fs.existsSync(`/tmp/ps-${n}.ppm`)) continue;
   const b = fs.readFileSync(`/tmp/ps-${n}.ppm`);
   const nl = b.indexOf(10); const [, w, h] = b.subarray(0, nl).toString().split(' ').map(Number);
   let im = () => { const s = sharp(b.subarray(nl + 1), { raw: { width: w, height: h, channels: 3 } }); return n === 'drape' || n === 'ridge' ? s.grayscale().linear(1.12, -14) : s; };
