@@ -1,16 +1,19 @@
 // More section types: content lists, the free layout, and everything that sells, books or signs people up.
-import { esc, clamp, safeUrl, embedInfo, words, money, minor, zoned, fmtDate, slugify } from './util.js';
+import { esc, clamp, isHex, safeUrl, embedInfo, words, money, minor, zoned, fmtDate, slugify } from './util.js';
+import { scheme, readableOn, contrast, mix } from './theme.js';
 import { renderList, itemsOf, COLLECTIONS, eventWhen } from './collections.js';
 
 const num = (v, d = 0) => (Number.isFinite(parseFloat(v)) ? parseFloat(v) : d);
 const trap = '<div class="hp" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>';
 export const COLS = 24;
+// The order blocks stack in on phones: top to bottom and left to right, unless the owner has rearranged them.
+export const stackOrder = (l) => [...l].sort((a, b) => (a.ord >= 0 && b.ord >= 0 ? a.ord - b.ord : 0) || a.y - b.y || a.x - b.x).map((b) => b.id);
 const SHAPES = { rect: '<rect width="100" height="100"/>', circle: '<ellipse cx="50" cy="50" rx="50" ry="50"/>', arch: '<path d="M0 100V50A50 50 0 0 1 100 50V100z"/>', tri: '<path d="M50 0L100 100H0z"/>', star: '<path d="M50 0L61 35 98 35 68 57 79 92 50 70 21 92 32 57 2 35 39 35z"/>', blob: '<path d="M58 3C78 6 98 22 97 46S84 92 56 97 8 84 3 56 12 14 30 6 46 1 58 3z"/>', drop: '<path d="M50 0C70 30 92 48 92 66A42 34 0 0 1 8 66C8 48 30 30 50 0z"/>' };
 const TONE = { accent: 'var(--a1)', accent2: 'var(--a2)', fg: 'var(--fg)', bg: 'var(--pg)', tint: 'var(--tint)', line: 'var(--line)' };
 
-export const more = ({ opt, HEAD, BTN, RATIOS, heading, button, buttons, empty, videoItem }) => {
+export const more = ({ opt, HEAD, BTN, RATIOS, heading, button, buttons, empty, videoItem, SECTIONS }) => {
   const tones = (d) => ({ key: 'tone', type: 'select', label: 'Color', options: opt(['accent', 'Accent'], ['accent2', 'Second accent'], ['fg', 'Text'], ['bg', 'Background'], ['tint', 'Tint'], ['line', 'Line']), def: d });
-  const k = (...a) => (b) => a.includes(b.kind);
+  const k = (...a) => (b) => a.includes(b.kind), not = (...a) => (b) => !a.includes(b.kind);
   const hid = (key, def) => ({ key, type: 'num', def, min: -20, max: 400, hidden: true });
   return {
     listing: {
@@ -23,35 +26,48 @@ export const more = ({ opt, HEAD, BTN, RATIOS, heading, button, buttons, empty, 
       render: (c, s) => { const b = renderList(c, s); return heading(c, s) + (b || empty(c, 'Choose a collection in the panel')); }
     },
     free: {
-      label: 'Free layout', group: 'Intro', hint: 'Drag anything anywhere, and resize it', style: { width: 'content' },
-      variants: opt(['grid', 'Free layout']),
-      fields: [{ key: 'blocks', type: 'items', label: 'Blocks', max: 60, title: 'name', fields: [
-        { key: 'kind', type: 'select', label: 'Type', options: opt(['heading', 'Heading'], ['text', 'Text'], ['image', 'Image'], ['video', 'Video'], ['button', 'Button'], ['shape', 'Shape'], ['line', 'Line'], ['embed', 'Embed']), def: 'text' }, { key: 'name', type: 'text', label: 'Name', hint: 'Only you see this' },
-        { key: 'words', type: 'textarea', label: 'Heading', when: k('heading') }, { key: 'body', type: 'rich', label: 'Text', when: k('text') }, { key: 'size', type: 'select', label: 'Size', options: opt(['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Huge']), def: 'm', when: k('heading', 'text') }, { key: 'align', type: 'select', label: 'Align', options: opt(['left', 'Left'], ['center', 'Center'], ['right', 'Right']), def: 'left', when: k('heading', 'text', 'button') },
-        { key: 'media', type: 'media', label: 'Image or video', accept: 'visual', when: k('image') }, { key: 'fit', type: 'select', label: 'Fit', options: opt(['cover', 'Fill'], ['contain', 'Whole']), def: 'cover', when: k('image') }, { key: 'crop', type: 'select', label: 'Cut-out', options: opt(['none', 'None'], ['circle', 'Circle'], ['arch', 'Arch'], ['blob', 'Blob']), def: 'none', when: k('image') },
-        { key: 'url', type: 'text', label: 'Link to show', ph: 'YouTube, Vimeo, Spotify, Maps', when: k('video', 'embed') }, { key: 'btn', type: 'text', label: 'Button text', def: 'Button', when: k('button') }, { key: 'href', type: 'link', label: 'Link', when: k('button', 'image') },
-        { key: 'shape', type: 'select', label: 'Shape', options: opt(['rect', 'Rectangle'], ['circle', 'Circle'], ['arch', 'Arch'], ['tri', 'Triangle'], ['star', 'Star'], ['blob', 'Blob'], ['drop', 'Drop']), def: 'rect', when: k('shape') }, { ...tones('accent'), when: k('shape', 'line') },
-        { key: 'fade', type: 'range', label: 'Opacity', min: 5, max: 100, step: 5, unit: '%', def: 100 }, { key: 'turn', type: 'range', label: 'Rotate', min: -180, max: 180, step: 1, def: 0 }, { key: 'pin', type: 'toggle', label: 'Stay in view while scrolling' },
-        hid('x', 0), hid('y', 0), hid('w', 8), hid('h', 6), hid('mx', 0), hid('my', 0), hid('mw', 8), hid('mh', 4)] },
-        { key: 'rows', type: 'range', label: 'Minimum rows', min: 4, max: 80, step: 1, def: 16 }, { key: 'guide', type: 'toggle', label: 'Show the grid while editing', def: true }, { key: 'phone', type: 'select', label: 'On phones', options: opt(['auto', 'Stack blocks'], ['custom', 'My own layout']), def: 'auto', hint: 'Dragging in the phone view switches this to your own layout' }],
-      preset: { blocks: [{ kind: 'heading', name: 'Heading', words: 'Put it\nanywhere', size: 'xl', x: 0, y: 2, w: 13, h: 6 }, { kind: 'text', name: 'Text', body: '<p>Drag these blocks around. Pull a corner to resize.</p>', x: 0, y: 9, w: 9, h: 3 }, { kind: 'button', name: 'Button', btn: 'Say hello', x: 0, y: 12, w: 5, h: 2 }, { kind: 'shape', name: 'Shape', shape: 'blob', tone: 'accent2', x: 14, y: 1, w: 10, h: 14 }] },
+      label: 'Blocks', group: 'Intro', hint: 'A grid you can put anything on', style: { width: 'content' },
+      variants: opt(['grid', 'Blocks']),
+      fields: [{ key: 'blocks', type: 'items', label: 'Blocks', max: 80, title: 'name', hidden: true, fields: [
+        { key: 'kind', type: 'select', label: 'Type', options: opt(['heading', 'Heading'], ['text', 'Text'], ['image', 'Image'], ['video', 'Video'], ['button', 'Button'], ['quote', 'Quote'], ['shape', 'Shape'], ['line', 'Line'], ['social', 'Social links'], ['embed', 'Embed'], ['code', 'Custom HTML'], ['section', 'Section']), def: 'text', hidden: true }, { key: 'sec', type: 'section', hidden: true },
+        { key: 'words', type: 'textarea', label: 'Heading', when: k('heading') }, { key: 'body', type: 'rich', label: 'Text', when: k('text') }, { key: 'quote', type: 'textarea', label: 'Quote', when: k('quote') }, { key: 'by', type: 'text', label: 'Said by', when: k('quote') }, { key: 'html', type: 'code', label: 'HTML', when: k('code') },
+        { key: 'media', type: 'media', label: 'Image or video', accept: 'visual', when: k('image') }, { key: 'url', type: 'text', label: 'Link to show', ph: 'YouTube, Vimeo, Spotify, Maps', when: k('video', 'embed') }, { key: 'btn', type: 'text', label: 'Button text', def: 'Button', when: k('button') }, { key: 'href', type: 'link', label: 'Link', when: k('button', 'image', 'shape') }, { key: 'name', type: 'text', label: 'Name', hint: 'Shown in the list of blocks. Only you see it.' },
+        ...[{ key: 'size', type: 'select', label: 'Size', options: opt(['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Huge']), def: 'm', when: k('heading', 'text', 'quote') }, { key: 'align', type: 'select', label: 'Align', options: opt(['left', 'Left'], ['center', 'Center'], ['right', 'Right']), def: 'left', when: k('heading', 'text', 'button', 'quote', 'social') }, { key: 'stretch', type: 'toggle', label: 'Fill the block', def: true, when: k('button') },
+          { key: 'fit', type: 'select', label: 'Fit', options: opt(['cover', 'Fill'], ['contain', 'Whole']), def: 'cover', when: k('image') }, { key: 'crop', type: 'select', label: 'Cut-out', options: opt(['none', 'None'], ['circle', 'Circle'], ['arch', 'Arch'], ['blob', 'Blob']), def: 'none', when: k('image') },
+          { key: 'shape', type: 'select', label: 'Shape', options: opt(['rect', 'Rectangle'], ['circle', 'Circle'], ['arch', 'Arch'], ['tri', 'Triangle'], ['star', 'Star'], ['blob', 'Blob'], ['drop', 'Drop']), def: 'rect', when: k('shape') }, { ...tones('accent'), when: k('shape', 'line') },
+          { key: 'bg', type: 'color', label: 'Background', def: '', clear: true, when: not('shape', 'line', 'image') }, { key: 'pad', type: 'range', label: 'Padding', min: 0, max: 100, step: 2, unit: 'px', def: 0, when: not('shape', 'line', 'image') }, { key: 'rad', type: 'range', label: 'Rounded corners', min: 0, max: 100, step: 2, unit: 'px', def: 0, when: not('shape', 'line') }, { key: 'rim', type: 'toggle', label: 'Outline', when: not('shape', 'line') }, { key: 'lift', type: 'toggle', label: 'Shadow', when: not('shape', 'line') },
+          { key: 'fade', type: 'range', label: 'Opacity', min: 5, max: 100, step: 5, unit: '%', def: 100 }, { key: 'turn', type: 'range', label: 'Rotate', min: -180, max: 180, step: 1, unit: '°', def: 0 }].map((f) => ({ ...f, tab: 'Design' })),
+        ...[{ key: 'va', type: 'select', label: 'Position in the block', options: opt(['top', 'Top'], ['mid', 'Middle'], ['end', 'Bottom']), def: 'top', when: not('shape', 'line', 'image', 'button') }, { key: 'pin', type: 'toggle', label: 'Stay in view while scrolling' }, { key: 'on', type: 'select', label: 'Show on', options: opt(['all', 'All screens'], ['desktop', 'Desktop only'], ['mobile', 'Phones only']), def: 'all' }].map((f) => ({ ...f, tab: 'Layout' })),
+        hid('x', 0), hid('y', 0), hid('w', 8), hid('h', 6), hid('mx', 0), hid('my', 0), hid('mw', 8), hid('mh', 4), hid('ord', -1)] },
+        { key: 'rows', type: 'range', label: 'Rows', min: 1, max: 120, step: 1, def: 16, hint: 'The grid grows when blocks need more' }, { key: 'gap', type: 'range', label: 'Gap between blocks', min: 0, max: 40, step: 1, unit: 'px', def: 0 }, { key: 'fill', type: 'range', label: 'Section height', min: 0, max: 100, step: 5, unit: '% of screen', def: 0, hint: '0 fits the blocks. 100 fills the screen.' }, { key: 'vpos', type: 'select', label: 'Blocks sit at the', options: opt(['start', 'Top'], ['center', 'Middle'], ['end', 'Bottom']), def: 'center', when: (s) => s.fill > 0 },
+        { key: 'guide', type: 'toggle', label: 'Show the grid while editing', def: true, hint: 'Or press G' }, { key: 'phone', type: 'select', label: 'On phones', options: opt(['auto', 'Stack blocks'], ['custom', 'My own layout']), def: 'auto', hint: 'Dragging in the phone view switches this to your own layout' }, { key: 'stack', type: 'range', label: 'Gap when stacked', min: 0, max: 80, step: 2, unit: 'px', def: 22, when: (s) => s.phone !== 'custom' }],
+      preset: { gap: 12, blocks: [{ kind: 'heading', name: 'Heading', words: 'Put it\nanywhere', size: 'xl', x: 0, y: 2, w: 13, h: 6, ord: 0 }, { kind: 'text', name: 'Text', body: '<p>Drag these blocks around. Pull an edge or a corner to resize.</p>', x: 0, y: 9, w: 9, h: 3, ord: 1 }, { kind: 'button', name: 'Button', btn: 'Say hello', x: 0, y: 12, w: 5, h: 2, ord: 2 }, { kind: 'shape', name: 'Shape', shape: 'blob', tone: 'accent2', x: 14, y: 1, w: 10, h: 14, ord: 3 }] },
       render(c, s) {
-        const order = [...s.blocks].sort((a, b) => a.y - b.y || a.x - b.x).map((b) => b.id);
+        const order = stackOrder(s.blocks), first = c.first, full = s.style.width === 'full'; let titled = false;
         const html = s.blocks.map((b, i) => {
           const m = b.kind === 'image' && c.media(b.media); let x = '';
-          if (b.kind === 'heading') x = c.text(s, `blocks.${i}.words`, c.first && !s.blocks.slice(0, i).some((q) => q.kind === 'heading') ? 'h1' : 'h2', `h1 sz-${b.size} ${b.size === 's' ? 'h3' : ''}`, 'Heading');
+          if (b.kind === 'heading') { x = c.text(s, `blocks.${i}.words`, first && !titled ? 'h1' : 'h2', `h1 sz-${b.size} ${b.size === 's' ? 'h3' : ''}`, 'Heading'); titled = true; }
           if (b.kind === 'text') x = c.rich(s, `blocks.${i}.body`, `fz-${b.size}`, 'Text');
-          if (b.kind === 'image') { const v = m ? (m.kind === 'video' ? `<video src="${esc(m.src())}" autoplay muted loop playsinline></video>` : c.img(m, { sizes: `(max-width:720px) 100vw, ${Math.round((b.w / COLS) * 100)}vw`, r: '' })) : empty(c, 'Choose an image'); x = `<div class="im fit-${b.fit} cr-${b.crop}">${b.href && !c.edit ? `<a ${c.href(b.href)}>${v}</a>` : v}</div>`; }
-          if (b.kind === 'button') x = `<div class="fbtn">${button(c, b)}</div>`;
-          if (b.kind === 'shape') x = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style="fill:${TONE[b.tone]}">${SHAPES[b.shape]}</svg>`;
+          if (b.kind === 'quote') x = b.quote || c.edit ? `<figure class="fq">${c.text(s, `blocks.${i}.quote`, 'blockquote', `h3 fz-${b.size}`, 'Quote')}${b.by || c.edit ? `<figcaption>${c.text(s, `blocks.${i}.by`, 'span', 'meta', 'Name')}</figcaption>` : ''}</figure>` : '';
+          if (b.kind === 'image') { const v = m ? (m.kind === 'video' ? `<video src="${esc(m.src())}" autoplay muted loop playsinline></video>` : c.img(m, { sizes: `(max-width:720px) 100vw, ${Math.round((b.w / COLS) * 100)}vw`, r: '', eager: first })) : empty(c, 'Choose an image'); x = `<div class="im fit-${b.fit} cr-${b.crop}">${b.href && !c.edit ? `<a ${c.href(b.href)}>${v}</a>` : v}</div>`; }
+          if (b.kind === 'button') x = `<div class="fbtn${b.stretch ? '' : ' own'}">${button(c, b)}</div>`;
+          if (b.kind === 'shape') { x = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style="fill:${TONE[b.tone]}">${SHAPES[b.shape]}</svg>`; if (b.href && !c.edit) x = `<a ${c.href(b.href)} aria-label="${esc(b.name || 'Link')}">${x}</a>`; }
           if (b.kind === 'line') x = `<hr style="border-color:${TONE[b.tone]}">`;
+          if (b.kind === 'social') x = c.socials() || empty(c, 'Add social links in the footer settings');
           if (b.kind === 'video') x = videoItem(c, { url: b.url }, '16/9');
           if (b.kind === 'embed') { const e = embedInfo(b.url); x = e && !c.edit ? `<iframe class="emb" src="${esc(e.src)}" title="${esc(e.type)}" loading="lazy"></iframe>` : empty(c, e ? e.type[0].toUpperCase() + e.type.slice(1) : 'Paste a link in the panel'); }
+          if (b.kind === 'code') x = c.edit ? empty(c, b.html ? 'Custom HTML runs on your published site' : 'Add HTML in the panel') : c.allowCode ? b.html : '';
+          if (b.kind === 'section') {
+            const q = b.sec, d = q && SECTIONS[q.type]; if (!d) return ''; c.first = first && !titled; if (q.type === 'hero') titled = true; x = d.render(c, q); c.first = first;
+            if (x || c.edit) x = `<div class="nest s-${q.type} w-${q.type === 'hero' || full ? 'full' : 'content'} al-${q.style.align}"${c.edit ? ` data-n="${q.id}"` : ''}>${x || empty(c, d.label)}</div>`;
+          }
           if (!x && !c.edit) return '';
-          const z = (a, lo, hi) => Math.round(clamp(a, lo, hi)); const mob = s.phone === 'custom';
-          return `<div class="fb fb-${b.kind} al-${b.align}${b.pin ? ' pin' : ''}"${c.edit ? ` data-b="${b.id}"` : ''} style="--x:${z(b.x, 0, COLS - 1) + 1};--y:${z(b.y, 0, 400) + 1};--w:${z(b.w, 1, COLS)};--h:${z(b.h, 1, 200)};${mob ? `--mx:${z(b.mx, 0, 7) + 1};--my:${z(b.my, 0, 400) + 1};--mw:${z(b.mw, 1, 8)};--mh:${z(b.mh, 1, 200)};` : `--o:${order.indexOf(b.id)};--mr:${(b.w / Math.max(1, b.h) / 0.6).toFixed(3)};`}${b.fade < 100 ? `opacity:${b.fade / 100};` : ''}${b.turn ? `rotate:${b.turn}deg;` : ''}">${x}</div>`;
+          const z = (a, lo, hi) => Math.round(clamp(a, lo, hi)), mob = s.phone === 'custom'; const bx = z(b.x, -1, COLS), bw = z(b.w, 1, COLS + 1 - bx), mx = z(b.mx, -1, 8), mw = z(b.mw, 1, 9 - mx); const edge = full && ['image', 'shape', 'section', 'video'].includes(b.kind);
+          const bg = isHex(b.bg) ? scheme(b.bg, readableOn(b.bg, c.doc.theme.fg, c.doc.theme.bg), contrast(c.doc.theme.accent, b.bg) >= 3 ? c.doc.theme.accent : readableOn(b.bg, c.doc.theme.fg, c.doc.theme.bg), mix(b.bg, readableOn(b.bg, c.doc.theme.fg, c.doc.theme.bg), 0.08)) + 'background:var(--bg);color:var(--fg);' : '';
+          const cls = ['fb', 'fb-' + b.kind, 'al-' + b.align, b.pin && 'pin', b.va !== 'top' && 'va-' + b.va, b.rim && 'rim', b.lift && 'lift', b.rad && 'rnd', b.on !== 'all' && 'on-' + b.on, (bx < 0 || (edge && bx === 0)) && 'bl', (bx + bw > COLS || (edge && bx + bw === COLS)) && 'br'].filter(Boolean).join(' ');
+          return `<div class="${cls}"${c.edit ? ` data-b="${b.id}" data-k="${b.kind}"` : ''} style="--x:${bx + 2};--y:${z(b.y, 0, 400) + 1};--w:${bw};--h:${z(b.h, 1, 400)};${mob ? `--mx:${mx + 2};--my:${z(b.my, 0, 600) + 1};--mw:${mw};--mh:${z(b.mh, 1, 400)};` : `--o:${order.indexOf(b.id)};--mr:${(b.w / Math.max(1, b.h) / 0.6).toFixed(3)};`}${bg}${b.pad && !['shape', 'line', 'image'].includes(b.kind) ? `padding:${b.pad}px;` : ''}${b.rad && b.kind !== 'shape' && b.kind !== 'line' ? `border-radius:${b.rad}px;` : ''}${b.fade < 100 ? `opacity:${b.fade / 100};` : ''}${b.turn ? `rotate:${b.turn}deg;` : ''}">${x}</div>`;
         }).join('');
-        return `<div class="fgw"><div class="fg ph-${s.phone}${c.edit && s.guide ? ' guide' : ''}"${c.edit ? ' data-free' : ''} style="--rows:${s.rows}">${html}</div></div>`;
+        return html || c.edit ? `<div class="fgw"><div class="fg ph-${s.phone}${c.edit && s.guide ? ' guide' : ''}"${c.edit ? ' data-free' : ''} style="--rows:${s.rows};--g:${s.gap}px;--sg:${s.stack}px;${s.fill ? `--fill:${s.fill};align-content:${s.vpos};--vp:${s.vpos}` : ''}">${html}</div></div>` : '';
       }
     },
     newsletter: {

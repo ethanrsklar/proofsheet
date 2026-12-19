@@ -5,7 +5,7 @@ import { Fields } from './fields.js';
 import { LOCAL } from './env.js';
 import { GROUPS, itemsOf, excerpt } from '../shared/collections.js';
 import { cleanRich } from '../shared/sanitize.js';
-import { money } from '../shared/util.js';
+import { money, allSections } from '../shared/util.js';
 
 const useData = (url, deps = []) => { const [d, set] = useState(null); const load = () => get(url).then(set).catch(fail); useEffect(() => { set(null); load(); }, [url, ...deps]); return [d, load, set]; };
 const act = (load) => async (f, ok) => { try { const r = await f(); if (ok) toast(typeof ok === 'function' ? ok(r) : ok); load(); } catch (e) { fail(e); } };
@@ -52,7 +52,7 @@ function Gifts({ S }) { const [d] = useData(`/sites/${S.siteId}/gifts`); const c
 export function Scheduling({ S, c }) {
   const [t, set] = useState('list'), [d, load] = useData(`/sites/${S.siteId}/bookings`), run = act(load), tz = S.doc.tz; const l = (d?.bookings || []).filter((b) => b.status === 'booked'), next = l.filter((b) => b.stop > Date.now()), past = l.filter((b) => b.stop <= Date.now()).reverse();
   const row = (b) => html`<tr><td><strong>${new Date(b.start).toLocaleString(undefined, { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</strong><small>${b.label}</small></td><td>${b.name}<small><a href=${'mailto:' + b.email}>${b.email}</a> ${b.phone}</small>${b.note && html`<small class="pre">${b.note}</small>`}</td><td class="n">${b.stop > Date.now() && html`<button type="button" class="b ghost sm" onClick=${async () => { if (await ask({ title: `Cancel ${b.name}?`, text: 'They get an email. If they paid, refund the order under Selling.', ok: 'Cancel booking', danger: true })) run(() => post(`/sites/${S.siteId}/bookings/${b.id}/cancel`), 'Booking cancelled'); }}>Cancel</button>`}</td></tr>`;
-  return html`<main class="wrap mid"><h1>Scheduling</h1>${!S.doc.pages.some((p) => p.sections?.some((s) => s.type === 'booking')) && html`<p class="note2">To let visitors book, add an Appointments section to a page.</p>`}<${Tabs} cur=${t} set=${set} list=${[['list', 'Appointments'], !S.seller && ['types', 'Types and hours']]} />
+  return html`<main class="wrap mid"><h1>Scheduling</h1>${!S.doc.pages.some((p) => allSections(p).some((s) => s.type === 'booking')) && html`<p class="note2">To let visitors book, add an Appointments section to a page.</p>`}<${Tabs} cur=${t} set=${set} list=${[['list', 'Appointments'], !S.seller && ['types', 'Types and hours']]} />
     ${t === 'types' ? html`<${Group} S=${S} c=${c} g="booking" /><${Live} />` : !d ? html`<${Spinner} />` : html`${next.length ? html`<table class="tb bt"><tbody>${next.map(row)}</tbody></table>` : html`<p class="lede">No appointments coming up.</p>`}${past.length > 0 && html`<details class="past"><summary>Past 90 days (${past.length})</summary><table class="tb bt"><tbody>${past.map(row)}</tbody></table></details>`}<h2 class="gh">See them in your own calendar</h2><p class="lede">Subscribe to this private address in Google, Apple or Outlook. Anyone who has it can see your bookings.</p><button type="button" class="b ghost" onClick=${() => copy(d.feed)}>Copy calendar address</button>`}</main>`;
 }
 

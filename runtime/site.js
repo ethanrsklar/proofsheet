@@ -21,6 +21,13 @@
     d.addEventListener('keydown', function (e) { var f = e.key === 'Escape' && d.activeElement.closest && d.activeElement.closest('.fold'); if (f) { f.firstChild.setAttribute('aria-expanded', 'false'); f.firstChild.focus(); } });
     $$('#nav a').forEach(function (a) { a.addEventListener('click', function () { menu(false); }); });
   }
+  // the year in the copyright line moves forward by itself
+  $$('[data-year]').forEach(function (n) { var y = new Date().getFullYear(), from = +n.dataset.from; if (y > +n.dataset.year) n.textContent = (from && from < y ? from + '\u2013' : '') + y; });
+  $$('[data-top]').forEach(function (n) { n.addEventListener('click', function (e) { e.preventDefault(); scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }); }); });
+
+  // a header that hides going down and returns going up
+  var bk = d.querySelector('.hd.back');
+  if (bk) { var ly = scrollY; addEventListener('scroll', function () { var y = Math.max(0, scrollY); if (Math.abs(y - ly) < 6) return; bk.classList.toggle('away', y > ly && y > 140 && !bk.contains(d.activeElement)); ly = y; }, { passive: true }); }
   var over = d.querySelector('.hd.over.sticky');
   if (over) { var sc = function () { over.classList.toggle('scrolled', scrollY > 60); }; addEventListener('scroll', sc, { passive: true }); sc(); }
 

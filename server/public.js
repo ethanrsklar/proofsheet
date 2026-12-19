@@ -7,7 +7,7 @@ import { mail } from './mail.js';
 import { mediaMap, serveMedia } from './media.js';
 import { primaryDomain, siteUrl } from './domains.js';
 import { makeCtx, renderPage, cleanDoc } from '../shared/render.js';
-import { esc, safeUrl, money, fmtDate } from '../shared/util.js';
+import { esc, safeUrl, money, fmtDate, allSections } from '../shared/util.js';
 import { isLive, accessOf, pathOf, parentOf, feed, searchIndex } from '../shared/collections.js';
 import * as shop from './shop.js';
 import * as cal from './booking.js';
@@ -50,7 +50,7 @@ export async function servePublic(site, host, req, res) {
   const opened = (id) => { const lock = lockOf(site.id, id); return !lock || same(cookies(req)['pl_' + (id === '*' ? 'site' : id)] || '', pass(site.id, id, lock)); };
   const person = personOf(site, req), can = (a) => canSee(doc, person, a);
   res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Cache-Control': person || locked.has('*') ? 'private, no-store' : 'no-cache' });
-  const live = { stock: shop.stockOf(site.id), raised: doc.pages.some((p) => p.sections?.some((s) => s.type === 'donate' && s.goal > 0)) ? raised(site.id) : {}, locked, person };
+  const live = { stock: shop.stockOf(site.id), raised: doc.pages.some((p) => allSections(p).some((s) => s.type === 'donate' && s.goal > 0)) ? raised(site.id) : {}, locked, person };
   const mk = (p, x) => makeCtx({ doc, page: p, media: mediaMap(site.id), siteId: site.id, allowCode: config.allowCode, appUrl: config.baseUrl, live: { ...live, ...x } });
   const shell = (status, title, main, extras) => { res.set({ 'Cache-Control': 'private, no-store' }).status(status).send(renderPage(mk(null), { origin, path: req.path, version: VERSION, status, title: `${title} | ${doc.title}`, main, extras })); };
   if (locked.has('*') && !opened('*') && !/^\/(order|booking)\/|^\/_ps\/(leave|confirm|cancel|bookings\.ics)$/.test(req.path)) { if (req.path.startsWith('/_ps/') || /\.(json|xml)$/.test(req.path)) return res.status(401).end(); return res.set('Cache-Control', 'private, no-store').status(401).send(gate(mk, doc, { id: '*', title: doc.title, kind: 'page', hideChrome: true }, { origin, path: '/', version: VERSION }, '')); }
@@ -100,7 +100,7 @@ async function service(site, doc, req, res, { person, can, shell }) {
     case '/_ps/quote': limit(`quote:${site.id}:${req.ip}`, 240, 600); return res.json(shop.publicQuote(shop.price(site, doc, b, { can })));
     case '/_ps/checkout': limit(`order:${site.id}:${req.ip}`, 20, 3600); return res.json(await shop.checkout(site, doc, b, person, can));
     case '/_ps/donate': {
-      limit(`order:${site.id}:${req.ip}`, 20, 3600); const s = doc.pages.find((p) => p.id === b.page)?.sections?.find((x) => x.id === b.section && x.type === 'donate'); if (!s) throw new Err(400, 'This page has changed. Reload it and try again.'); const cur = doc.store.currency, total = Math.floor(+b.amount);
+      limit(`order:${site.id}:${req.ip}`, 20, 3600); const s = allSections(doc.pages.find((p) => p.id === b.page)).find((x) => x.id === b.section && x.type === 'donate'); if (!s) throw new Err(400, 'This page has changed. Reload it and try again.'); const cur = doc.store.currency, total = Math.floor(+b.amount);
       if (!(total >= shop.leastCharge(cur)) || total > 1e9) throw new Err(400, 'Choose a larger amount.'); if (!s.own && !String(s.amounts).split(',').some((n) => shop.toMinor(+n, cur) === total)) throw new Err(400, 'Choose one of the amounts.');
       if (!shop.secret(site.id, 'stripe')) throw new Err(400, 'Online donations are not set up yet.'); const repeat = b.monthly && s.monthly ? 'month' : 'once', line = { title: `Donation to ${doc.title}`, variant: '', unit: total, q: 1, sum: total, kind: 'service', repeat }, o = shop.makeOrder(site, { kind: 'donation', email: person?.email || '', name: person?.name || '', total, currency: cur, method: 'stripe', person_id: person?.id || null, data: { section: s.id, lines: [line] } });
       return res.json({ url: await shop.payByCard(site, o, { items: [line], repeat: repeat !== 'once', doc }) });
@@ -168,7 +168,7 @@ async function submitForm(site, doc, req, res) {
   await parse(asJson ? json : form, req, res);
   const b = req.body || {};
   const page = doc.pages.find((p) => (p.kind === 'page' || p.kind === 'item') && p.id === b.page);
-  const s = page?.sections.find((x) => x.id === b.section && x.type === 'contact');
+  const s = allSections(page).find((x) => x.id === b.section && x.type === 'contact');
   const done = () => (asJson ? res.json({ ok: true }) : res.send(notice('Message sent', s?.done || '')));
   if (!s) throw new Err(400, 'This form has changed. Reload the page and try again.');
   limit(`form:${site.id}:${req.ip}`, 6, 600, 'You have sent several messages. Wait a few minutes before sending another.');

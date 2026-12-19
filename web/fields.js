@@ -1,4 +1,4 @@
-import { html, useState, useEffect, useRef } from '../vendor/preact.js';
+import { html, useState, useEffect } from '../vendor/preact.js';
 import { Icon, IconBtn, Sortable, move } from './ui.js';
 import { BASE, LOCAL } from './env.js';
 import { FONTS, fontStack } from '../shared/fonts.js';
@@ -54,13 +54,12 @@ export function LinkField({ f, v, set, c }) {
 }
 
 export function Items({ f, v = [], set, c }) {
-  const [open, setOpen] = useState(null); const one = { 'Delivery choices': 'delivery choice', 'Opening hours': 'hours' }[f.label] || f.label.replace(/s$/, '').toLowerCase(); const box = useRef();
-  useEffect(() => { if (f.key === 'blocks' && c.block) { setOpen(c.block); setTimeout(() => box.current?.querySelector('.sub')?.scrollIntoView({ block: 'nearest' }), 30); } }, [c.block]);
+  const [open, setOpen] = useState(null); const one = { 'Delivery choices': 'delivery choice', 'Opening hours': 'hours' }[f.label] || f.label.replace(/s$/, '').toLowerCase();
   const shown = (it) => { const t = f.fields.find((x) => x.key === f.title), s = it[f.title]; return (t?.options ? t.options.find(([o]) => o === s)?.[1] : s) || (it.kind && f.fields.find((x) => x.key === 'kind')?.options?.find(([o]) => o === it.kind)?.[1]) || 'Untitled'; };
   const pic = (it) => f.fields.filter((x) => x.type === 'media').map((x) => thumbUrl(it[x.key], c.media, c.siteId)).find(Boolean);
   const up = (i, o, live) => set(v.map((x, k) => (k === i ? { ...x, ...o } : x)), live);
-  return html`<div class="f" role="group" aria-label=${f.label} ref=${box}><span>${f.label}</span><${Sortable} items=${v} cls="rows" onMove=${(a, b) => set(move([...v], a, b))}>${(it, i, h) => html`<div class="rowh"><span class="grip" ...${h}><${Icon} n="grip" /></span>${pic(it) ? html`<img src=${pic(it)} alt="" />` : ''}<button type="button" class="rt2" aria-expanded=${open === it.id} onClick=${() => setOpen(open === it.id ? null : it.id)}>${shown(it)}${f.key === 'hours' ? `, ${it.from} to ${it.to}` : ''}</button><${IconBtn} n="trash" label=${'Delete ' + one} onClick=${() => set(v.filter((x) => x !== it))} /></div>${open === it.id && html`<div class="sub"><${Fields} fields=${f.fields} value=${it} onChange=${(k, x, live) => up(i, { [k]: x }, live)} c=${c} /></div>`}`}<//>
-    ${v.length < f.max && html`<button type="button" class="b ghost full" onClick=${() => { const n = { id: uid(), ...cleanFields(f.fields, {}) }; if (f.key === 'blocks') { n.y = Math.max(0, ...v.map((b) => b.y + b.h)); n.my = Math.max(0, ...v.map((b) => b.my + b.mh)); n.body = '<p>New text</p>'; n.words = 'New heading'; } if (f.key === 'hours' && v.length) Object.assign(n, { from: v.at(-1).from, to: v.at(-1).to, day: String((+v.at(-1).day + 1) % 7) }); set([...v, n]); setOpen(n.id); }}><${Icon} n="plus" s="16" /> Add ${one}</button>`}</div>`;
+  return html`<div class="f" role="group" aria-label=${f.label}><span>${f.label}</span><${Sortable} items=${v} cls="rows" onMove=${(a, b) => set(move([...v], a, b))}>${(it, i, h) => html`<div class="rowh"><span class="grip" ...${h}><${Icon} n="grip" /></span>${pic(it) ? html`<img src=${pic(it)} alt="" />` : ''}<button type="button" class="rt2" aria-expanded=${open === it.id} onClick=${() => setOpen(open === it.id ? null : it.id)}>${shown(it)}${f.key === 'hours' ? `, ${it.from} to ${it.to}` : ''}</button><${IconBtn} n="trash" label=${'Delete ' + one} onClick=${() => set(v.filter((x) => x !== it))} /></div>${open === it.id && html`<div class="sub"><${Fields} fields=${f.fields} value=${it} onChange=${(k, x, live) => up(i, { [k]: x }, live)} c=${c} /></div>`}`}<//>
+    ${v.length < f.max && html`<button type="button" class="b ghost full" onClick=${() => { const n = { id: uid(), ...cleanFields(f.fields, {}) }; if (f.key === 'hours' && v.length) Object.assign(n, { from: v.at(-1).from, to: v.at(-1).to, day: String((+v.at(-1).day + 1) % 7) }); set([...v, n]); setOpen(n.id); }}><${Icon} n="plus" s="16" /> Add ${one}</button>`}</div>`;
 }
 export function Gallery({ f, v = [], set, c }) {
   const [sel, setSel] = useState(null); const it = v.find((x) => x.id === sel);

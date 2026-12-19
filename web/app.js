@@ -12,7 +12,8 @@ import { TEMPLATES } from '../shared/templates.js';
 import { FONTS, fontFaces } from '../shared/fonts.js';
 import { DEMO } from '../shared/demo.js';
 import { usesForm } from '../shared/static.js';
-import { uid } from '../shared/util.js';
+import { uid, allSections } from '../shared/util.js';
+import { copySection } from '../shared/grid.js';
 
 let CFG = {}; let invited = ''; /* an invitation opened before logging in */ const pending = () => { const x = invited; invited = ''; return x; }; let refresh = () => {};
 const title = (t) => { document.title = t ? `${t} | Proofsheet` : 'Proofsheet'; };
@@ -148,13 +149,13 @@ function Site({ id, tab, sub }) {
   if (gone) return html`<${Top} /><main class="wrap empty"><h1>This site could not be opened</h1><p class="lede">${gone}</p><${A} href="/" cls="b">Your sites<//></main>`;
   if (!site) return html`<${Spinner} />`;
   title(site.name);
-  const findSection = (d, sid) => { for (const p of d.pages) { const s = p.sections?.find((x) => x.id === sid); if (s) return s; } };
+  const findSection = (d, sid) => { for (const p of d.pages) { const s = allSections(p).find((x) => x.id === sid); if (s) return s; } };
   const S = {
     siteId: id, site, doc, media, setMedia, locks, setLocks, pageId, sel, setSel, editPage, setEditPage, scroll, resend, save, update, findSection, undo: step('past', 'next'), redo: step('next', 'past'), canUndo: R.past.length > 0, canRedo: R.next.length > 0,
     openPage: (p) => { setPageId(p); setSel(null); },
     sectionAction: (a, sid) => {
       if (a === 'del' && sel === sid) setSel(null);
-      update((d) => { const p = d.pages.find((x) => x.sections?.some((s) => s.id === sid)); if (!p) return; const i = p.sections.findIndex((s) => s.id === sid), s = p.sections[i]; if (a === 'up' && i) p.sections.splice(i - 1, 0, ...p.sections.splice(i, 1)); if (a === 'down') p.sections.splice(i + 1, 0, ...p.sections.splice(i, 1)); if (a === 'dup') p.sections.splice(i + 1, 0, { ...structuredClone(s), id: uid() }); if (a === 'eye') s.hidden = !s.hidden; if (a === 'del') p.sections.splice(i, 1); });
+      update((d) => { const p = d.pages.find((x) => x.sections?.some((s) => s.id === sid)); if (!p) return; const i = p.sections.findIndex((s) => s.id === sid), s = p.sections[i]; if (a === 'up' && i) p.sections.splice(i - 1, 0, ...p.sections.splice(i, 1)); if (a === 'down') p.sections.splice(i + 1, 0, ...p.sections.splice(i, 1)); if (a === 'dup') p.sections.splice(i + 1, 0, copySection(s)); if (a === 'eye') s.hidden = !s.hidden; if (a === 'del') p.sections.splice(i, 1); });
       if (a === 'del') toast('Section deleted. Undo brings it back.');
       if (a === 'up' || a === 'down') scroll.current = sid;
     }

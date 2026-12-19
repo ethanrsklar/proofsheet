@@ -1,6 +1,6 @@
 // Renders a whole site to plain files with relative links. Used by the HTML export and by GitHub Pages publishing.
 import { makeCtx, renderPage } from './render.js';
-import { esc, safeUrl } from './util.js';
+import { esc, safeUrl, allSections } from './util.js';
 import { isLive, accessOf, pathOf, feed, searchIndex } from './collections.js';
 
 // pretty: link to folders (web hosts) rather than to index.html files (which also open from disk).
@@ -46,4 +46,4 @@ export function buildStatic({ doc, media, siteId, locked = new Set(), allowCode 
   return { text, files: [...files] };
 }
 // True when a published static site would lose a contact form, because it has nowhere to send messages.
-export const usesForm = (doc) => doc.pages.some((p) => isLive(doc, p) && p.sections?.some((s) => s.type === 'contact' && !s.hidden && !s.email && !/^https:\/\//i.test(s.endpoint)));
+export const usesForm = (doc) => doc.pages.some((p) => isLive(doc, p) && allSections(p, true).some((s) => s.type === 'contact' && !s.email && !/^https:\/\//i.test(s.endpoint)));

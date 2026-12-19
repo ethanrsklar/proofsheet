@@ -277,4 +277,4 @@ const T = [
   },
   { id: 'blank', name: 'Blank', blurb: 'One empty page', doc: { title: 'My portfolio', pages: [page('home', 'Home', [])] } }
 ];
-export const TEMPLATES = T.map((t) => ({ ...t, doc: cleanDoc(t.doc) }));
+export const TEMPLATES = T.map((t) => ({ ...t, doc: cleanDoc({ ...t.doc, footer: { copy: true, ...t.doc.footer } }) }));

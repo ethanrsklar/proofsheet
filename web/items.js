@@ -8,6 +8,7 @@ import { importProducts, importPosts, pickFile, csv, save } from './import.js';
 import { COLLECTIONS, itemsOf, isLive, coverOf, today } from '../shared/collections.js';
 import { newSection } from '../shared/sections.js';
 import { cleanFields } from '../shared/sections.js';
+import { copySection } from '../shared/grid.js';
 import { uid, slugify, fmtDate, zoned } from '../shared/util.js';
 
 const START = { blog: ['listing', { variant: 'list', filter: true, ratio: '3/2' }], store: ['listing', { variant: 'grid', ratio: '1/1', filter: true, showText: false }], events: ['listing', { variant: 'lines' }], portfolio: ['listing', { variant: 'grid', columns: 2, showText: false }], course: ['listing', { variant: 'chapters' }] };
@@ -36,7 +37,7 @@ export function ItemSettings({ S, id, c, onClose }) {
   const set = (k, v, live) => S.update((d) => { const x = d.pages.find((y) => y.id === id); if (v === undefined) delete x[k]; else x[k] = v; if (k === 'title' && x.status === 'draft') x.slug = slugIn(d, x.parent, v, id); }, live && 'it' + id + k);
   const data = (k, v, live) => S.update((d) => { d.pages.find((y) => y.id === id).data[k] = v; }, live && 'id' + id + k);
   const remove = async () => { if (!(await ask({ title: `Delete ${p.title}?`, text: 'It is removed from your draft. Undo brings it back.', ok: 'Delete', danger: true }))) return; onClose(); if (S.pageId === id) S.openPage(par.id); S.update((d) => { d.pages = d.pages.filter((x) => x.id !== id); }); };
-  const copy = () => { const n = uid(); S.update((d) => { const x = structuredClone(d.pages.find((y) => y.id === id)); x.id = n; x.title += ' copy'; x.status = 'draft'; x.slug = slugIn(d, x.parent, x.title); x.sections.forEach((s) => { s.id = uid(); }); d.pages.push(x); }); onClose(); S.openPage(n); };
+  const copy = () => { const n = uid(); S.update((d) => { const x = structuredClone(d.pages.find((y) => y.id === id)); x.id = n; x.title += ' copy'; x.status = 'draft'; x.slug = slugIn(d, x.parent, x.title); x.sections = x.sections.map(copySection); d.pages.push(x); }); onClose(); S.openPage(n); };
   const later = p.status === 'live' && !isLive(S.doc, p), F = (f) => html`<${Fields} c=${c} fields=${f} value=${p.data} onChange=${data} />`;
   const T = {
     Details: () => html`<${Fields} c=${c} value=${p} onChange=${set} fields=${[{ key: 'title', type: 'text', label: 'Title' }, { key: 'status', type: 'select', label: 'Status', options: [['draft', 'Draft'], ['live', 'Published']] }, ...(par.coll === 'events' || (par.coll !== 'blog' && p.status !== 'live') ? [] : [{ key: 'date', type: 'date', label: par.coll === 'blog' ? 'Date' : 'Visible from', hint: later ? (LOCAL ? 'Scheduled. GitHub cannot publish on its own, so press Publish again after this time.' : 'Scheduled. It appears by itself at this time.') : 'Choose a later time to schedule it' }])]} />${F(C.fields.filter((f) => !OPTS.has(f.key)))}`,

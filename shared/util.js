@@ -68,3 +68,8 @@ export const minor = (n, cur) => Math.round((+n || 0) * 10 ** digits(cur)); // 1
 export const money = (m, cur, lang = 'en') => { const d = digits(cur); try { return new Intl.NumberFormat(lang, { style: 'currency', currency: cur, minimumFractionDigits: m % 10 ** d ? d : 0 }).format(m / 10 ** d); } catch { return `${m / 10 ** d} ${cur}`; } };
 export const words = (s) => String(s || '').split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
 export const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NZD', 'JPY', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'MXN', 'BRL', 'INR', 'SGD', 'HKD', 'ZAR', 'ILS', 'THB', 'PHP', 'MYR'];
+
+// Sections can sit inside blocks. This lists every section on a page, nested ones included.
+export const allSections = (p, shown) => (p?.sections || []).filter((s) => !shown || !s.hidden).flatMap((s) => [s, ...(s.blocks || []).map((b) => b.kind === 'section' && b.sec).filter(Boolean)]);
+// The first words on a page, for descriptions and summaries.
+export const wordsOf = (p) => (p?.sections || []).flatMap((s) => [s.text, s.body, ...(s.blocks || []).flatMap((b) => [b.kind === 'text' && b.body, b.sec?.text, b.sec?.body])]).filter((x) => typeof x === 'string' && x);

@@ -1,5 +1,5 @@
 // Turns a site document into HTML. Used for published pages, the live preview and exports.
-import { esc, safeUrl, slugify, uid, isHex, getPath, isTz } from './util.js';
+import { esc, safeUrl, slugify, uid, isHex, getPath, isTz, allSections, wordsOf } from './util.js';
 import { cleanRich, plain } from './sanitize.js';
 import { cleanTheme, cleanField, themeCss, readableOn, contrast, scheme, mix } from './theme.js';
 import { SECTIONS, cleanSection, cleanFields } from './sections.js';
@@ -7,24 +7,49 @@ import { COLLECTIONS, GROUPS, itemTop, itemEnd, isLive, accessOf, pathOf, parent
 import { DEMO } from './demo.js';
 
 export const MAX_PAGES = 2000; // Pages, posts, products and events together.
+const o2 = (...a) => a, tabbed = (tab, l) => l.map((f) => ({ ...f, tab }));
+const TONES = [['base', 'Base'], ['tint', 'Tint'], ['inverse', 'Inverse'], ['accent', 'Accent']];
+const side = (h) => h.layout === 'side', menuOnly = (h) => h.layout === 'overlay';
+// Each field names the tab it belongs to in the editor.
 export const HEADER_FIELDS = [
-  { key: 'layout', type: 'select', label: 'Layout', options: [['left', 'Name left, links right'], ['center', 'Centered, stacked'], ['split', 'Links left, name centered'], ['side', 'Sidebar'], ['float', 'Floating bar'], ['overlay', 'Menu button only']], def: 'left' },
-  { key: 'sticky', type: 'toggle', label: 'Stay at the top while scrolling', def: false },
-  { key: 'transparent', type: 'toggle', label: 'Sit on top of the first cover image', hint: 'Applies when a page opens with a cover', def: true },
-  { key: 'navCase', type: 'select', label: 'Link case', options: [['none', 'As typed'], ['uppercase', 'Uppercase'], ['lowercase', 'Lowercase']], def: 'none' },
-  { key: 'logoHeight', type: 'range', label: 'Logo height', min: 16, max: 160, step: 2, unit: 'px', def: 36 },
-  { key: 'nameSize', type: 'range', label: 'Name size', min: 14, max: 64, step: 1, unit: 'px', def: 20 },
-  { key: 'social', type: 'toggle', label: 'Show social links', def: false },
-  { key: 'line', type: 'toggle', label: 'Line underneath', def: false },
-  { key: 'cta', type: 'text', label: 'Button text', hint: 'Empty for no button' }, { key: 'ctaHref', type: 'link', label: 'Button link', when: (h) => !!h.cta },
-  { key: 'search', type: 'toggle', label: 'Show search', def: false }, { key: 'account', type: 'toggle', label: 'Show a link to member accounts', def: false, server: true }
+  ...tabbed('Content', [
+    { key: 'sub', type: 'text', label: 'Line under the name', max: 120, ph: 'Photographer, Philadelphia' }, { key: 'both', type: 'toggle', label: 'Show the name beside the logo', def: false },
+    { key: 'cta', type: 'text', label: 'Button text', hint: 'Empty for no button' }, { key: 'ctaHref', type: 'link', label: 'Button link', when: (h) => !!h.cta }, { key: 'cta2', type: 'text', label: 'Second button', when: (h) => !!h.cta }, { key: 'cta2Href', type: 'link', label: 'Second button link', when: (h) => !!h.cta && !!h.cta2 },
+    { key: 'social', type: 'toggle', label: 'Show social links', def: false }, { key: 'search', type: 'toggle', label: 'Show search', def: false }, { key: 'account', type: 'toggle', label: 'Show a link to member accounts', def: false, server: true }, { key: 'cart', type: 'select', label: 'Cart', options: o2(['icon', 'Icon'], ['word', 'The word Cart']), def: 'icon' }]),
+  ...tabbed('Layout', [
+    { key: 'layout', type: 'select', label: 'Layout', options: [['left', 'Name left, links right'], ['center', 'Centered, stacked'], ['split', 'Links left, name centered'], ['side', 'Sidebar'], ['float', 'Floating bar'], ['overlay', 'Menu button only']], def: 'left' },
+    { key: 'place', type: 'select', label: 'Links sit', options: o2(['right', 'At the right'], ['center', 'In the middle'], ['left', 'Beside the name']), def: 'right', when: (h) => ['left', 'float'].includes(h.layout) },
+    { key: 'width', type: 'select', label: 'Width', options: o2(['full', 'Edge to edge'], ['inset', 'Same as the page content']), def: 'full', when: (h) => !side(h) && h.layout !== 'float' },
+    { key: 'tall', type: 'select', label: 'Height', options: o2(['auto', 'Standard'], ['s', 'Slim'], ['l', 'Roomy'], ['xl', 'Tall']), def: 'auto', when: (h) => !side(h) },
+    { key: 'space', type: 'range', label: 'Space between links', min: 6, max: 80, step: 1, unit: 'px', def: 26 },
+    { key: 'sticky', type: 'toggle', label: 'Stay at the top while scrolling', def: false, when: (h) => !side(h) }, { key: 'stick', type: 'select', label: 'While scrolling', options: o2(['always', 'Always in view'], ['back', 'Hide going down, return going up']), def: 'always', when: (h) => h.sticky && !side(h) },
+    { key: 'transparent', type: 'toggle', label: 'Sit on top of the first cover image', hint: 'Applies when a page opens with a cover or a background image', def: true, when: (h) => !side(h) }]),
+  ...tabbed('Style', [
+    { key: 'scheme', type: 'scheme', label: 'Color', options: TONES, def: 'base' }, { key: 'bg', type: 'color', label: 'Custom background', def: '', clear: true }, { key: 'glass', type: 'toggle', label: 'See-through with blur', def: false, when: (h) => !side(h) && h.layout !== 'float' }, { key: 'shadow', type: 'toggle', label: 'Shadow', def: false, when: (h) => !side(h) },
+    { key: 'line', type: 'toggle', label: 'Line underneath', def: false }, { key: 'lineW', type: 'range', label: 'Line thickness', min: 1, max: 10, step: 1, unit: 'px', def: 1, when: (h) => h.line },
+    { key: 'logoHeight', type: 'range', label: 'Logo height', min: 16, max: 160, step: 2, unit: 'px', def: 36 }, { key: 'nameSize', type: 'range', label: 'Name size', min: 14, max: 64, step: 1, unit: 'px', def: 20 },
+    { key: 'navFont', type: 'select', label: 'Link font', options: o2(['body', 'Body font'], ['heading', 'Heading font']), def: 'body' }, { key: 'navSize', type: 'range', label: 'Link size', min: 70, max: 160, step: 5, unit: '%', def: 100 }, { key: 'navWeight', type: 'select', label: 'Link weight', options: o2(['inherit', 'Standard'], ['400', 'Regular'], ['500', 'Medium'], ['700', 'Bold']), def: 'inherit' },
+    { key: 'navTrack', type: 'range', label: 'Link letter spacing', min: -5, max: 30, step: 1, def: 0 }, { key: 'navCase', type: 'select', label: 'Link case', options: [['none', 'As typed'], ['uppercase', 'Uppercase'], ['lowercase', 'Lowercase']], def: 'none' },
+    { key: 'active', type: 'select', label: 'Hovered and current link', options: o2(['line', 'Underline'], ['color', 'Accent color'], ['fade', 'Others fade'], ['pill', 'Pill'], ['none', 'No change']), def: 'line' },
+    { key: 'ctaLook', type: 'select', label: 'Button style', options: o2(['theme', 'Same as the site'], ['fill', 'Filled'], ['line', 'Outline'], ['text', 'Text only']), def: 'theme', when: (h) => !!h.cta }]),
+  ...tabbed('Phones', [
+    { key: 'logoPhone', type: 'media', accept: 'image', label: 'Logo for phones', hint: 'Empty uses the main logo' }, { key: 'logoPhoneHeight', type: 'range', label: 'Logo height on phones', min: 16, max: 120, step: 2, unit: 'px', def: 32 }, { key: 'burger', type: 'select', label: 'Menu button', options: o2(['word', 'The word Menu'], ['icon', 'Lines'], ['both', 'Lines and word']), def: 'word' },
+    { key: 'menuAlign', type: 'select', label: 'Open menu', options: o2(['left', 'Left'], ['center', 'Centered']), def: 'left' }, { key: 'menuSize', type: 'select', label: 'Open menu text', options: o2(['m', 'Standard'], ['l', 'Large'], ['xl', 'Huge']), def: 'm' }, { key: 'ctaPhone', type: 'toggle', label: 'Keep the button outside the menu', def: false, when: (h) => !!h.cta }])
 ];
+const rights = (f) => f.copy;
 export const FOOTER_FIELDS = [
-  { key: 'layout', type: 'select', label: 'Layout', options: [['row', 'One row'], ['center', 'Centered'], ['big', 'Large name'], ['none', 'No footer']], def: 'row' },
-  { key: 'scheme', type: 'scheme', label: 'Color', options: [['base', 'Base'], ['tint', 'Tint'], ['inverse', 'Inverse'], ['accent', 'Accent']], def: 'base' },
-  { key: 'nav', type: 'toggle', label: 'Repeat page links', def: false },
-  { key: 'social', type: 'toggle', label: 'Show social links', def: true },
-  { key: 'credit', type: 'toggle', label: 'Show "Made with Proofsheet"', def: false }
+  ...tabbed('Content', [
+    { key: 'logo', type: 'toggle', label: 'Show the logo', def: false }, { key: 'nav', type: 'toggle', label: 'Repeat page links', def: false }, { key: 'navTitle', type: 'text', label: 'Heading for page links', def: 'Pages', when: (f) => f.nav && f.layout === 'columns' }, { key: 'social', type: 'toggle', label: 'Show social links', def: true },
+    { key: 'conTitle', type: 'text', label: 'Heading for contact details', def: 'Contact', when: (f) => f.layout === 'columns' }, { key: 'email', type: 'text', label: 'Email' }, { key: 'tel', type: 'text', label: 'Phone' }, { key: 'address', type: 'textarea', label: 'Address', max: 400 }, { key: 'hours', type: 'textarea', label: 'Hours', max: 600, ph: 'Mon to Fri, 9 to 5' },
+    { key: 'join', type: 'toggle', label: 'Newsletter signup', def: false, server: true }, { key: 'joinText', type: 'text', label: 'Line above the signup', def: 'Get occasional news by email', when: (f) => f.join, server: true },
+    { key: 'links', type: 'items', label: 'Small links', max: 12, title: 'name', fields: [{ key: 'name', type: 'text', label: 'Text', ph: 'Privacy' }, { key: 'href', type: 'link', label: 'Link' }] }, { key: 'top', type: 'toggle', label: 'Back to top link', def: false }, { key: 'credit', type: 'toggle', label: 'Show "Made with Proofsheet"', def: false }]),
+  ...tabbed('Copyright', [
+    { key: 'copy', type: 'toggle', label: 'Show a copyright line', def: false }, { key: 'auto', type: 'toggle', label: 'Update the year by itself', hint: 'Changes on January 1. You do not need to publish again.', def: true, when: rights }, { key: 'year', type: 'num', label: 'Year', min: 1900, max: 2200, def: 2026, when: (f) => f.copy && !f.auto },
+    { key: 'since', type: 'num', label: 'First year', min: 0, max: 2200, def: 0, hint: 'Shows a range, such as 2019–2026. 0 shows one year.', when: rights }, { key: 'owner', type: 'text', label: 'Owner', hint: 'Empty uses the site title', when: rights }, { key: 'claim', type: 'text', label: 'Text after it', def: 'All rights reserved.', when: rights }]),
+  ...tabbed('Layout', [
+    { key: 'layout', type: 'select', label: 'Layout', options: [['row', 'One row'], ['columns', 'Columns'], ['center', 'Centered'], ['big', 'Large name'], ['none', 'No footer']], def: 'row' }, { key: 'width', type: 'select', label: 'Width', options: o2(['full', 'Edge to edge'], ['inset', 'Same as the page content']), def: 'full' }, { key: 'pad', type: 'select', label: 'Space above and below', options: o2(['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']), def: 'm' }]),
+  ...tabbed('Style', [
+    { key: 'scheme', type: 'scheme', label: 'Color', options: TONES, def: 'base' }, { key: 'bg', type: 'color', label: 'Custom background', def: '', clear: true }, { key: 'line', type: 'toggle', label: 'Line above', def: false }, { key: 'rule', type: 'toggle', label: 'Line above the copyright row', def: false }, { key: 'size', type: 'range', label: 'Text size', min: 70, max: 130, step: 5, unit: '%', def: 95 }, { key: 'logoHeight', type: 'range', label: 'Logo height', min: 16, max: 200, step: 2, unit: 'px', def: 40, when: (f) => f.logo }])
 ];
 export { isLive, accessOf, pathOf };
 export const SOCIAL = ['Instagram', 'YouTube', 'Vimeo', 'TikTok', 'Behance', 'LinkedIn', 'Facebook', 'X', 'Threads', 'Bluesky', 'Pinterest', 'SoundCloud', 'Spotify', 'Flickr', 'GitHub', 'IMDb', 'Email', 'Other'];
@@ -55,8 +80,8 @@ export function cleanDoc(d) {
     for (let n = 2, base = slug; used.has(sp + slug) || (!item && /^(media|_ps|account|cart|order|search)$/.test(slug)); n++) slug = `${base}-${n}`;
     used.add(sp + slug);
     const ids = new Set();
-    const sections = (Array.isArray(p.sections) ? p.sections : []).slice(0, 100).map(cleanSection).filter(Boolean);
-    for (const s of sections) { if (ids.has(s.id)) s.id = uid(); ids.add(s.id); }
+    const sections = (Array.isArray(p.sections) ? p.sections : []).slice(0, 100).map((s) => cleanSection(s)).filter(Boolean);
+    for (const s of allSections({ sections })) { if (ids.has(s.id)) s.id = uid(); ids.add(s.id); }
     const coll = !item && colls.get(p.id) ? { coll: colls.get(p.id) } : {}; const access = /^(members|\w{4,20})$/.test(p.access || '') && p.access !== 'public' ? { access: p.access } : {};
     const own = item ? { parent: p.parent, status: p.status === 'live' ? 'live' : 'draft', date: day.test(p.date) ? p.date : '2026-01-01T09:00', data: cleanFields(COLLECTIONS[colls.get(p.parent)].fields, p.data) } : {};
     return { id, kind, title, slug, ...folder, ...coll, ...access, ...own, inNav: !item && p.inNav !== false, ...(p.head ? { head: str(p.head, 50000) } : {}), seoTitle: str(p.seoTitle, 200), seoDesc: str(p.seoDesc, 400), seoImage: mediaId(p.seoImage), hideIndex: !!p.hideIndex, hideChrome: !!p.hideChrome, sections };
@@ -137,16 +162,16 @@ export function renderSection(s, c, i) {
   if (s.hidden && !c.edit) return '';
   const inner = d.render(c, s);
   if (!inner && !c.edit) return '';
-  let css = '';
+  const pic = c.media(st.image); let css = '';
   if (st.bg) {
     const t = c.doc.theme;
     const fg = readableOn(st.bg, t.fg, t.bg);
     css = ` style="${scheme(st.bg, fg, contrast(t.accent, st.bg) >= 3 ? t.accent : fg, mix(st.bg, fg, 0.08))}"`;
   }
-  const cls = ['s', 's-' + s.type, st.scheme !== 'base' ? 'sc-' + st.scheme : '', 'w-' + st.width, 'al-' + st.align, 'pt-' + st.padTop, 'pb-' + st.padBottom, st.line ? 'ln' : '', st.edge !== 'none' ? 'eg eg-' + st.edge : '', st.show !== 'all' ? 'on-' + st.show : '', s.hidden ? 'is-hidden' : ''].filter(Boolean).join(' ');
+  const cls = ['s', 's-' + s.type, st.scheme !== 'base' ? 'sc-' + st.scheme : '', 'w-' + st.width, 'al-' + st.align, 'pt-' + st.padTop, 'pb-' + st.padBottom, st.line ? 'ln' : '', st.edge !== 'none' ? 'eg eg-' + st.edge : '', pic ? `has-bg ink-${st.ink}${st.still ? ' still' : ''}` : '', st.show !== 'all' ? 'on-' + st.show : '', s.hidden ? 'is-hidden' : ''].filter(Boolean).join(' ');
   if (st.edge !== 'none') css = css ? css.replace('style="', `style="z-index:${120 - i};`) : ` style="z-index:${120 - i}"`;
   const fx = st.fx && st.fx !== 'none' ? `<div class="fx fx-${st.fx}" aria-hidden="true"><i></i><b></b></div>` : '';
-  return `<section class="${cls}"${st.anchor ? ` id="${esc(st.anchor)}"` : ''}${c.edit ? ` data-s="${s.id}" data-label="${esc(d.label)}"` : ''}${css}>${fx}<div class="in">${inner || `<div class="ph"><span>${esc(d.label)}</span></div>`}</div></section>`;
+  return `<section class="${cls}"${st.anchor ? ` id="${esc(st.anchor)}"` : ''}${c.edit ? ` data-s="${s.id}" data-label="${esc(d.label)}"` : ''}${css}>${pic ? `<div class="bgi">${pic.kind === 'video' ? `<video src="${esc(pic.src())}" autoplay muted loop playsinline></video>` : c.img(pic, { r: '', eager: i === 0 })}${st.dim ? `<i style="opacity:${st.dim / 100}"></i>` : ''}</div>` : ''}${fx}<div class="in">${inner || `<div class="ph"><span>${esc(d.label)}</span></div>`}</div></section>`;
 }
 
 const socials = (c) => {
@@ -172,7 +197,7 @@ export function renderOverlays(c) {
   return h;
 }
 const EXTRA = new Set(['listing', 'newsletter', 'booking', 'plans', 'donate', 'search', 'calendar', 'countdown', 'tabs', 'archive']);
-export const needsExtras = (c, extra) => !!extra || c.doc.bar.on || c.doc.popup.on || c.doc.cookie.on || c.doc.header.search || c.page?.kind === 'item' || hasCart(c) || !!c.page?.sections?.some((s) => EXTRA.has(s.type));
+export const needsExtras = (c, extra) => !!extra || c.doc.bar.on || c.doc.popup.on || c.doc.cookie.on || c.doc.header.search || c.page?.kind === 'item' || hasCart(c) || (c.doc.footer.join && !c.static) || allSections(c.page).some((s) => EXTRA.has(s.type));
 const navLink = (c, p) => `<a ${c.href('page:' + p.id)}${p.id === c.page?.id ? ' aria-current="page"' : ''}>${esc(p.title)}</a>`;
 const navLinks = (c, flat) => c.doc.pages.filter((p) => p.inNav && (flat ? p.kind !== 'folder' : !p.folder)).map((p) => {
   if (p.kind !== 'folder') return navLink(c, p);
@@ -180,23 +205,55 @@ const navLinks = (c, flat) => c.doc.pages.filter((p) => p.inNav && (flat ? p.kin
   return kids.length ? `<div class="fold"><button type="button" aria-expanded="false">${esc(p.title)}<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><div class="drop">${kids.map((k) => navLink(c, k)).join('')}</div></div>` : '';
 }).join('');
 
+const toneOf = (c, bg) => { const t = c.doc.theme, fg = readableOn(bg, t.fg, t.bg); return scheme(bg, fg, contrast(t.accent, bg) >= 3 ? t.accent : fg, mix(bg, fg, 0.08)); };
+const burger = { word: '', icon: ' mb-i', both: ' mb-i mb-b' };
 export function renderHeader(c) {
   const { doc } = c, h = doc.header;
   if (c.page?.hideChrome) return '';
-  const logo = c.media(doc.logo);
-  const first = c.page?.sections?.find((s) => !s.hidden);
-  const over = h.transparent && h.layout !== 'side' && first?.type === 'hero' && ((first.variant === 'cover' && !!c.media(first.media)) || (first.variant === 'statement' && first.style.fx !== 'none'));
-  const plainOver = over && (first.variant === 'statement' || first.treat === 'fade');
-  const brand = `<a class="brand" ${c.href('page:' + doc.home)}>${logo ? `<img src="${esc(logo.src(960))}" alt="${esc(logo.alt || doc.title)}" style="height:${h.logoHeight}px">` : esc(doc.title)}</a>`;
+  const logo = c.media(doc.logo), small = c.media(h.logoPhone);
+  const open = c.page?.sections?.find((s) => !s.hidden), lead = open?.type === 'free' && open.blocks.find((b) => b.sec?.type === 'hero' && b.y === 0), first = lead ? { ...lead.sec, style: open.style } : open, back = !!first && !!c.media(first.style.image);
+  const tallFx = open?.type === 'free' && open.fill > 0 && open.style.fx !== 'none';
+  const over = h.transparent && h.layout !== 'side' && (back || tallFx || (first?.type === 'hero' && ((first.variant === 'cover' && !!c.media(first.media)) || (first.variant === 'statement' && first.style.fx !== 'none'))));
+  const plainOver = over && (back ? first.style.ink !== 'light' : tallFx || first.variant === 'statement' || first.treat === 'fade');
+  const pic = (m, cls, px) => `<img${cls ? ` class="${cls}"` : ''} src="${esc(m.src(960))}" alt="${esc(m.alt || doc.title)}" style="height:${px}px">`;
+  const mark = logo || small ? (small && logo ? pic(logo, 'lg-d', h.logoHeight) + pic(small, 'lg-m', h.logoPhoneHeight) : small ? `<span class="lg-d">${esc(doc.title)}</span>` + pic(small, 'lg-m', h.logoPhoneHeight) : pic(logo, '', h.logoHeight)) : '';
+  const name = mark ? mark + (h.both && logo ? `<span>${esc(doc.title)}</span>` : '') : esc(doc.title);
+  const brand = `<a class="brand${h.both && logo ? ' both' : ''}" ${c.href('page:' + doc.home)}>${h.sub ? `<span class="bn">${name}</span><small>${esc(h.sub)}</small>` : name}</a>`;
   const links = navLinks(c);
   const soc = h.social ? socials(c) : '';
-  const tools = (h.search ? `<button type="button" data-find aria-label="Search">${ICON.find}</button>` : '') + (h.account && !c.static && doc.members.on ? `<a href="/account" aria-label="Your account">${ICON.user}</a>` : '') + (hasCart(c) ? `<button type="button" data-cart aria-label="Cart">${ICON.bag}<b hidden></b></button>` : '');
-  return `<header class="hd hd-${h.layout}${h.sticky ? ' sticky' : ''}${over ? ' over' : ''}${plainOver ? ` own${first.style.scheme !== 'base' ? ' sc-' + first.style.scheme : ''}` : ''}${h.line ? ' hl' : ''}" style="--nc:${h.navCase};--ns:${h.nameSize}px">${brand}${links ? `<button class="mb" type="button" aria-expanded="false" aria-controls="nav"><span>Menu</span></button>` : ''}<nav id="nav" aria-label="Main">${links}${soc}${h.cta ? `<a class="btn hcta" ${c.href(h.ctaHref)}>${esc(h.cta)}</a>` : ''}</nav>${tools ? `<div class="tools">${tools}</div>` : ''}</header>`;
+  const cta = h.cta ? `<a class="btn hcta" ${c.href(h.ctaHref)}>${esc(h.cta)}</a>${h.cta2 ? `<a class="btn hcta two" ${c.href(h.cta2Href)}>${esc(h.cta2)}</a>` : ''}` : '';
+  const tools = (cta && h.ctaPhone ? `<a class="btn hcta mob" ${c.href(h.ctaHref)}>${esc(h.cta)}</a>` : '') + (h.search ? `<button type="button" data-find aria-label="Search">${ICON.find}</button>` : '') + (h.account && !c.static && doc.members.on ? `<a href="/account" aria-label="Your account">${ICON.user}</a>` : '') + (hasCart(c) ? `<button type="button" data-cart aria-label="Cart">${h.cart === 'word' ? 'Cart' : ICON.bag}<b hidden></b></button>` : '');
+  const own = plainOver && first.style.scheme !== 'base' ? ' sc-' + first.style.scheme : '', tone = own || (plainOver || h.scheme === 'base' ? '' : ' sc-' + h.scheme);
+  const cls = [`hd hd-${h.layout}`, h.sticky && 'sticky', h.sticky && h.stick === 'back' && 'back', over && 'over', plainOver && 'own', h.line && 'hl', h.width === 'inset' && 'inset', h.tall !== 'auto' && 'ht-' + h.tall, h.place !== 'right' && 'np-' + h.place, h.glass && h.layout !== 'float' && h.layout !== 'side' && 'glass', h.shadow && 'hsh', h.active !== 'line' && 'ha-' + h.active, h.ctaLook !== 'theme' && 'hb-' + h.ctaLook, h.menuAlign === 'center' && 'mc', h.menuSize !== 'm' && 'ms-' + h.menuSize, h.navFont === 'heading' && 'nf'].filter(Boolean).join(' ') + tone;
+  const vars = `${isHex(h.bg) && !plainOver ? toneOf(c, h.bg) : ''}--nc:${h.navCase};--ns:${h.nameSize}px${h.space !== 26 ? `;--ng:${h.space}px` : ''}${h.navSize !== 100 ? `;--nz:${h.navSize / 100}` : ''}${h.navWeight !== 'inherit' ? `;--nw:${h.navWeight}` : ''}${h.navTrack ? `;--nt:${h.navTrack / 100}em` : ''}${h.lineW !== 1 ? `;--lw:${h.lineW}px` : ''}`;
+  return `<header class="${cls}" style="${vars}">${brand}${links ? `<button class="mb${burger[h.burger]}" type="button" aria-expanded="false" aria-controls="nav"><span>Menu</span></button>` : ''}<nav id="nav" aria-label="Main">${links}${soc}${cta}</nav>${tools ? `<div class="tools">${tools}</div>` : ''}</header>`;
 }
+// The year is right when the page is made. site.js moves it forward after that, so it never needs a new publish.
+export function copyright(c, now = Date.now()) {
+  const f = c.doc.footer; if (!f.copy) return ''; const y = f.auto ? zonedYear(now, c.doc.tz) : Math.round(f.year), from = f.since > 0 && f.since < y ? Math.round(f.since) : 0;
+  const years = `<span${f.auto ? ` data-year="${y}"${f.since > 0 ? ` data-from="${Math.round(f.since)}"` : ''}` : ''}>${from ? `${from}–` : ''}${y}</span>`;
+  return `<p class="cpy">© ${years} ${esc(f.owner || c.doc.title)}${f.claim ? `. ${esc(f.claim)}` : ''}</p>`;
+}
+const zonedYear = (t, tz) => +new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', calendar: 'gregory' }).format(t);
 export function renderFooter(c) {
-  const f = c.doc.footer;
+  const f = c.doc.footer, { doc } = c;
   if (f.layout === 'none' || c.page?.hideChrome) return '';
-  return `<footer class="ft ft-${f.layout}${f.scheme !== 'base' ? ' sc-' + f.scheme : ''}"><div class="in">${f.layout === 'big' ? `<p class="fbig" style="--len:${Math.max(4, c.doc.title.length)}">${esc(c.doc.title)}</p>` : ''}<div class="frow">${f.text ? c.rich(f, 'text', 'ftx', '') : `<p>${esc(c.doc.title)}</p>`}${f.nav ? `<nav aria-label="Footer">${navLinks(c, true)}</nav>` : ''}${f.social ? socials(c) : ''}${f.credit ? `<p><a href="${esc(c.appUrl || '#')}" rel="noopener" target="_blank">Made with Proofsheet</a></p>` : ''}</div></div></footer>`;
+  const logo = f.logo && c.media(doc.logo), cols = f.layout === 'columns';
+  const credit = f.credit ? `<p><a href="${esc(c.appUrl || '#')}" rel="noopener" target="_blank">Made with Proofsheet</a></p>` : '';
+  const mark = logo ? `<a class="flogo" ${c.href('page:' + doc.home)}><img src="${esc(logo.src(960))}" alt="${esc(logo.alt || doc.title)}" style="height:${f.logoHeight}px"></a>` : cols ? `<p class="fname">${esc(doc.title)}</p>` : '';
+  const text = f.text ? c.rich(f, 'text', 'ftx', '') : mark || f.copy ? '' : `<p>${esc(doc.title)}</p>`;
+  const lines = (t) => esc(t).split('\n').join('<br>'), tel = f.tel.replace(/[^\d+]/g, '');
+  const reach = [f.email && `<a href="mailto:${esc(f.email)}">${esc(f.email)}</a>`, f.tel && (tel ? `<a href="tel:${tel}">${esc(f.tel)}</a>` : esc(f.tel)), f.address && `<address>${lines(f.address)}</address>`].filter(Boolean).join('<br>');
+  const contact = reach && `<div class="fcon">${reach}</div>`, hours = f.hours && `<div class="fcon">${lines(f.hours)}</div>`;
+  const nav = f.nav ? `<nav aria-label="Footer">${navLinks(c, true)}</nav>` : '', soc = f.social ? socials(c) : '';
+  const join = f.join && !c.static ? `<form class="cf nl fjoin" method="post" action="/_ps/join" data-join="footer" data-done="Thanks. You are on the list.">${f.joinText ? `<p>${esc(f.joinText)}</p>` : ''}<div class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div><div class="fjr"><input type="email" name="email" required autocomplete="email" placeholder="Email" aria-label="Email"><button class="btn">Sign up</button></div><p class="fmsg" role="status"></p></form>` : '';
+  const small = f.links.filter((l) => l.name).map((l) => `<a ${c.href(l.href)}>${esc(l.name)}</a>`).join(''), top = f.top ? '<a href="#" data-top>Back to top</a>' : '';
+  const low = f.copy || small || top ? `<div class="fbot${f.rule ? ' rule' : ''}">${copyright(c)}${small || top ? `<div class="flk">${small}${top}</div>` : ''}${credit}</div>` : '';
+  const col = (t, h) => (h ? `<div class="fcol">${t ? `<h2 class="h3">${esc(t)}</h2>` : ''}${h}</div>` : '');
+  const body = cols ? `<div class="fcols"><div class="fcol fmain">${mark}${text}${soc}${low ? '' : credit}</div>${col(f.navTitle, nav)}${col(f.conTitle, contact)}${col('Hours', hours)}${col('', join)}</div>`
+    : [mark, text, contact, hours, nav, soc, join, low ? '' : credit].some(Boolean) ? `<div class="frow">${mark}${text}${contact}${hours}${nav}${soc}${join}${low ? '' : credit}</div>` : '';
+  const cls = [`ft ft-${f.layout}`, f.scheme !== 'base' && 'sc-' + f.scheme, f.width === 'inset' && 'inset', f.pad !== 'm' && 'fp-' + f.pad, f.line && 'ftl'].filter(Boolean).join(' ');
+  return `<footer class="${cls}"${isHex(f.bg) || f.size !== 95 ? ` style="${isHex(f.bg) ? toneOf(c, f.bg) : ''}${f.size !== 95 ? `--fz:${(f.size / 100).toFixed(2)}em` : ''}"` : ''}><div class="in">${f.layout === 'big' ? `<p class="fbig" style="--len:${Math.max(4, doc.title.length)}">${esc(doc.title)}</p>` : ''}${body}${low}</div></footer>`;
 }
 
 export const bodyClass = (doc) => ['ps', 'hv-' + doc.theme.hover, 'b-' + doc.theme.btnStyle, 'bz-' + doc.theme.btnSize, 'hl-' + doc.theme.headingLook, 'cd-' + doc.theme.card, 'is-' + doc.theme.imgShadow, doc.theme.grain ? 'grain' : '', doc.theme.motion !== 'none' ? 'mo mo-' + doc.theme.motion : '', doc.header.layout === 'side' ? 'has-side' : '', doc.theme.frame ? 'framed' : '', doc.theme.protect ? 'prot' : ''].filter(Boolean).join(' ');
@@ -215,8 +272,8 @@ export function renderPage(c, { origin = '', path = '/', version = '', title, ma
   const { doc, page } = c;
   const p = renderParts({ ...c, page: page || { id: '', sections: [] } });
   const t = title || (page ? page.seoTitle || (page.id === doc.home ? doc.title : `${page.title} | ${doc.title}`) : doc.title);
-  const desc = page?.seoDesc || page?.data?.excerpt || doc.desc || (page ? plain(page.sections.flatMap((s) => [s.text, s.body]).find(Boolean) || '').slice(0, 160) : '');
-  const img = c.media(page?.seoImage) || (page?.kind === 'item' && c.media(page.data.image || page.data.images?.[0]?.media)) || c.media(doc.shareImage) || (page ? page.sections.map((s) => c.media(s.media) || c.media(s.images?.[0]?.media)).find((m) => m?.kind === 'image') : null);
+  const desc = page?.seoDesc || page?.data?.excerpt || doc.desc || (page ? plain(wordsOf(page)[0] || '').slice(0, 160) : '');
+  const img = c.media(page?.seoImage) || (page?.kind === 'item' && c.media(page.data.image || page.data.images?.[0]?.media)) || c.media(doc.shareImage) || (page ? page.sections.flatMap((s) => [s.style.image, s.media, s.images?.[0]?.media, ...(s.blocks || []).flatMap((b) => [b.media, b.sec?.media, b.sec?.images?.[0]?.media])]).map((id) => c.media(id)).find((m) => m?.kind === 'image') : null);
   const ico = c.media(doc.favicon);
   const abs = (u) => (/^https?:/.test(u) ? u : origin + u);
   const rss = page && (page.coll === 'blog' ? page : page.kind === 'item' && parentOf(doc, page)?.coll === 'blog' && parentOf(doc, page));

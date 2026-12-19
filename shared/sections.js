@@ -356,12 +356,16 @@ export const SECTIONS = {
   }
 };
 
-Object.assign(SECTIONS, more({ opt, HEAD, BTN, RATIOS, heading, button, buttons, empty, videoItem }));
+Object.assign(SECTIONS, more({ opt, HEAD, BTN, RATIOS, heading, button, buttons, empty, videoItem, SECTIONS }));
 
 const PAD = opt(['none', 'None'], ['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']);
 export const STYLE_FIELDS = [
   { key: 'scheme', type: 'scheme', label: 'Color', options: opt(['base', 'Base'], ['tint', 'Tint'], ['inverse', 'Inverse'], ['accent', 'Accent']), def: 'base' },
   { key: 'bg', type: 'color', label: 'Custom background', def: '', clear: true },
+  { key: 'image', type: 'media', label: 'Background image or video', accept: 'visual' },
+  { key: 'dim', type: 'range', label: 'Darken the image', min: 0, max: 90, step: 5, unit: '%', def: 25, when: (s) => !!s.image },
+  { key: 'ink', type: 'select', label: 'Text over the image', options: opt(['light', 'Light'], ['dark', 'Dark'], ['theme', 'Same as the theme']), def: 'light', when: (s) => !!s.image },
+  { key: 'still', type: 'toggle', label: 'Image stays still while scrolling', when: (s) => !!s.image },
   { key: 'fx', type: 'select', label: 'Background effect', options: opt(['none', 'None'], ['glow', 'Glow from a corner'], ['aurora', 'Aurora'], ['horizon', 'Horizon'], ['orbit', 'Orbit rings'], ['beams', 'Stage beams'], ['dots', 'Halftone dots'], ['grid', 'Grid'], ['stripes', 'Stripes'], ['burst', 'Sunburst']), def: 'none' },
   { key: 'edge', type: 'select', label: 'Bottom edge', options: opt(['none', 'Straight'], ['slant', 'Slant'], ['slant2', 'Slant the other way'], ['curve', 'Curve'], ['dip', 'Dip'], ['wave', 'Wave'], ['zig', 'Zigzag'], ['torn', 'Torn paper']), def: 'none' },
   { key: 'width', type: 'select', label: 'Width', options: opt(['narrow', 'Narrow'], ['content', 'Content'], ['wide', 'Wide'], ['full', 'Edge to edge']), def: 'content' },
@@ -392,17 +396,20 @@ export function cleanValue(f, v) {
     case 'scheme': return cleanField({ ...f, type: 'select' }, v);
     case 'gallery': return arr(v, f.max).map((x) => ({ id: str(x.id, 20).replace(/\W/g, '') || uid(), media: mediaId(x.media), caption: str(x.caption, 500), href: str(x.href, 1000) })).filter((x) => x.media);
     case 'items': return arr(v, f.max).map((x) => ({ id: str(x.id, 20).replace(/\W/g, '') || uid(), ...cleanFields(f.fields, x) }));
+    case 'section': return v && typeof v === 'object' ? cleanSection(v, true) : null;
     default: return cleanField(f, v);
   }
 }
 export const cleanFields = (fields, o) => Object.fromEntries(fields.map((f) => [f.key, cleanValue(f, o?.[f.key])]));
 
-export function cleanSection(s) {
-  const d = SECTIONS[s?.type];
-  if (!d) return null;
+// `inside` marks a section that sits in a block. Those cannot hold blocks of their own.
+export function cleanSection(s, inside) {
+  const d = Object.hasOwn(SECTIONS, s?.type) && SECTIONS[s.type];
+  if (!d || (inside === true && s.type === 'free')) return null;
   const out = { id: str(s.id, 20).replace(/\W/g, '') || uid(), type: s.type, hidden: !!s.hidden };
   if (d.variants) out.variant = d.variants.some(([v]) => v === s.variant) ? s.variant : d.variants[0][0];
   Object.assign(out, cleanFields(d.fields, s));
+  if (s.type === 'free') { out.blocks = out.blocks.filter((b) => b.kind !== 'section' || b.sec); for (const b of out.blocks) { if (b.kind !== 'section') delete b.sec; if (!isHex(b.bg)) b.bg = ''; } }
   out.style = cleanFields(STYLE_FIELDS, { ...d.style, ...(s.style || {}) });
   out.style.anchor = out.style.anchor.toLowerCase().replace(/[^\w-]/g, '');
   if (!isHex(out.style.bg)) out.style.bg = '';
