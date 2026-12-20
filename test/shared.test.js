@@ -60,7 +60,7 @@ test('template links resolve', () => {
 test('dropdown folders', () => {
   const d = cleanDoc({ pages: [{ id: 'h', title: 'Home' }, { id: 'f', kind: 'folder', title: 'Work' }, { id: 'a', title: 'Weddings', folder: 'f' }, { id: 'b', title: 'Lost', folder: 'nope' }, { id: 'e', kind: 'folder', title: 'Empty' }] });
   assert.deepEqual(d.pages.map((p) => p.folder), [undefined, undefined, 'f', undefined, undefined]); assert.equal(d.home, 'h');
-  const h = renderPage(makeCtx({ doc: d, page: d.pages[0] })); assert.match(h, /<div class="fold"><button type="button" aria-expanded="false">Work.*?<div class="drop"><a href="\/weddings">Weddings<\/a><\/div>/); assert.doesNotMatch(h, /Empty/);
+  const h = renderPage(makeCtx({ doc: d, page: d.pages[0] })); assert.match(h, /<div class="fold"><button type="button" class="nk" aria-expanded="false">Work.*?<div class="drop"><a href="\/weddings">Weddings<\/a><\/div>/); assert.doesNotMatch(h, /Empty/);
 });
 
 /* ---------- collections ---------- */
@@ -71,3 +71,10 @@ test('items need a collection, and addresses are unique inside it', () => { cons
 test('variants, money and time zones', () => { assert.deepEqual(variantsOf({ options: [{ values: 'S, L' }, { values: 'Red' }], variants: [{ name: 'l/red', price: 9 }] }).map((v) => [v.key, v.price]), [['s-red', 0], ['l-red', 9]]); assert.equal(minor(12.5, 'USD'), 1250); assert.equal(minor(500, 'JPY'), 500); assert.equal(money(1250, 'USD'), '$12.50'); assert.equal(new Date(zoned('2026-03-08T12:00', 'America/New_York')).getUTCHours(), 16); assert.equal(new Date(zoned('2026-03-07T12:00', 'America/New_York')).getUTCHours(), 17); });
 test('product files from other shops', () => { assert.deepEqual(parseCsv('a,"b ""c"", d"\r\n"x\ny",2'), [['a', 'b "c", d'], ['x\ny', '2']]); const p = importProducts('Title,Description,SKU,Option Name 1,Option Value 1,Price,Sale Price,On Sale,Tags,Visible\nShirt,<p>Soft</p>,S1,Size,S,20,15,Yes,"a, b",Yes\n,,S2,,L,25,,No,,\nMug,,M1,,,9,,No,,No'); assert.equal(p.length, 2); assert.equal(p[0].data.options[0].values, 'S, L'); assert.equal(p[0].data.variants[1].price, 25); assert.equal(p[0].data.sale, 15); assert.equal(p[0].status, 'live'); assert.equal(p[1].status, 'draft'); });
 test('a damaged document is repaired', () => { for (const x of [null, [], { pages: [{ kind: 'item' }, 5, null] }, { store: 7, booking: { services: 'x' }, fonts: [1], focus: [], redirects: {} }]) { const d = cleanDoc(x); assert.ok(d.pages.length && Array.isArray(d.store.taxes)); assert.deepEqual(cleanDoc(d), d); } });
+
+test('header effects reach the page, and opening animations stay out of the editor', () => {
+  const d = cleanDoc({ ...structuredClone(TEMPLATES[1].doc), header: { active: 'roll', hovC: '#ff0000', hovMs: 400, sticky: true, shrink: true, intro: 'down', cur: 'bold', sep: 'slash', brandFx: 'nope' } }), page = d.pages.find((p) => p.id === d.home);
+  const h = renderPage(makeCtx({ doc: d, page })), e = renderPage(makeCtx({ doc: d, page, edit: true }));
+  assert.match(h, /class="hd hd-left sticky[^"]* ha-roll hc-bold shr in-down/); assert.match(h, /--vc:#ff0000;--vt:#\w+;--vs:400ms/); assert.match(h, /<span class="rl"><span data-t="/); assert.match(h, /<i class="sp" aria-hidden="true">\/<\/i>/);
+  assert.doesNotMatch(e, /in-down/); assert.doesNotMatch(h, /bf-/); assert.equal(h.match(/<footer[\s\S]*/)?.[0].includes('class="nk"'), false);
+});

@@ -1,0 +1,58 @@
+// Runs a page of the site exactly as visitors get it, inside the editor's Preview. The frame is sandboxed, so nothing here can
+// reach the editor. Links are handed back to Preview, and forms, orders and bookings stop here instead of being sent.
+(function () {
+  var d = document, w = window, files = {}, search = '[]';
+  // Only runs sandboxed, and only for the page that it came from.
+  if (self.origin !== 'null' || parent === w) return;
+  var post = function (m) { parent.postMessage(Object.assign({ ps: 1 }, m), '*'); };
+  var note = function (t) { post({ type: 'note', text: t }); };
+
+  // Sandboxed pages have no storage of their own. This one lasts as long as the preview is open, so a cart survives a change of page.
+  function box(name, data) {
+    var keep = function () { post({ type: 'store', name: name, data: data }); };
+    var s = { getItem: function (k) { return Object.prototype.hasOwnProperty.call(data, k) ? data[k] : null; }, setItem: function (k, v) { data[k] = String(v); keep(); }, removeItem: function (k) { delete data[k]; keep(); }, clear: function () { data = {}; keep(); }, key: function (i) { var k = Object.keys(data)[i]; return k === undefined ? null : k; } };
+    Object.defineProperty(s, 'length', { get: function () { return Object.keys(data).length; } });
+    try { Object.defineProperty(w, name, { value: s, configurable: true }); } catch (e) {}
+  }
+  var reply = function (status, body) { return Promise.resolve(new Response(typeof body === 'string' ? body : JSON.stringify(body), { status: status, headers: { 'content-type': 'application/json' } })); };
+  var real = w.fetch;
+  w.fetch = function (u, o) {
+    var p; try { p = new URL(u && u.url || u, location.href); } catch (e) { return real.apply(w, arguments); }
+    if (p.origin !== location.origin) return real.apply(w, arguments);
+    if (/search\.json$/.test(p.pathname)) return reply(200, search);
+    if (/_ps\/(form|join|comment)$/.test(p.pathname)) { note('This is a preview, so nothing was sent.'); return reply(200, { ok: true }); }
+    return reply(400, { error: /_ps\/(quote|checkout)$/.test(p.pathname) ? 'Checkout opens on your published site.' : 'This part works on your published site.' });
+  };
+
+  function wire() {
+    w.addEventListener('click', function (e) {
+      if (e.defaultPrevented) return;
+      var a = e.target.closest && e.target.closest('a[href]'); if (!a) return;
+      var raw = a.getAttribute('href').trim(); if (!raw || raw[0] === '#') return;
+      var u; try { u = new URL(raw, location.href); } catch (x) { return; }
+      if (!/^https?:$/.test(u.protocol) || u.origin !== location.origin) { if (/^https?:$/.test(u.protocol) && a.target !== '_blank') { e.preventDefault(); w.open(u.href, '_blank', 'noopener'); } return; }
+      if (/^\/media\//.test(u.pathname) || /\/_ps\//.test(u.pathname)) { a.target = '_blank'; return; }
+      e.preventDefault();
+      // "about" and "/about" both mean the page at that address on the site.
+      var path = /^([a-z]+:|\/)/i.test(raw) ? u.pathname.replace(/^\/~(?=\/|$)/, '') : '/' + raw.split(/[?#]/)[0];
+      post({ type: 'go', path: path, hash: u.hash });
+    });
+    w.addEventListener('submit', function (e) { if (e.defaultPrevented) return; e.preventDefault(); note('This is a preview, so nothing was sent.'); });
+    // Video players need more access than this frame has, so they open in a tab.
+    d.addEventListener('click', function (e) {
+      var y = e.target.closest('.yt'); if (!y) return; e.stopPropagation(); e.preventDefault();
+      w.open(y.dataset.src, '_blank', 'noopener'); note('The video opened in a new tab. On your published site it plays right here.');
+    }, true);
+    w.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !e.defaultPrevented && !d.querySelector('dialog[open]') && !d.body.classList.contains('menu-open')) post({ type: 'esc' }); }, true);
+  }
+
+  w.addEventListener('message', function (e) {
+    var m = e.data; if (e.source !== parent || e.origin !== location.origin || !m || !m.ps || m.type !== 'page') return;
+    for (var k in m.blobs) files[k] = URL.createObjectURL(m.blobs[k]);
+    var local = function (h) { return h.replace(/blob:https?:[^"'\s),\\]+/g, function (u) { return files[u] || u; }); };
+    search = local(m.search); box('localStorage', m.local); box('sessionStorage', m.session);
+    var jar = ''; try { Object.defineProperty(d, 'cookie', { configurable: true, get: function () { return jar; }, set: function (v) { jar = (jar ? jar + '; ' : '') + String(v).split(';')[0]; } }); } catch (x) {}
+    d.open(); wire(); d.write(local(m.html)); d.close();
+  });
+  post({ type: 'ready' });
+})();

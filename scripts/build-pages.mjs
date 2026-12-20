@@ -11,11 +11,11 @@ fs.rmSync(dist, { recursive: true, force: true }); fs.mkdirSync(path.join(out, '
 const cp = (a, b) => fs.cpSync(path.join(root, a), path.join(out, b), { recursive: true });
 const edit = (a, b, f) => fs.writeFileSync(path.join(out, b), f(fs.readFileSync(path.join(root, a), 'utf8')));
 cp('web', 'web'); cp('shared', 'shared'); cp('fonts', '_ps/fonts'); cp('demo', '_ps/demo'); fs.copyFileSync(path.join(root, 'LICENSE'), path.join(dist, 'LICENSE.txt'));
-for (const f of ['site.css', 'site.js', 'extras.js', 'preview.css', 'preview.js']) cp('runtime/' + f, '_ps/' + f);
+for (const f of ['site.css', 'site.js', 'extras.js', 'preview.css', 'preview.js', 'live.js']) cp('runtime/' + f, '_ps/' + f);
 fs.rmSync(path.join(out, 'web/index.html'));
 cp('node_modules/htm/preact/standalone.module.js', 'vendor/preact.js');
 const rel = (s) => s.replace(/(href|src)="\//g, '$1="');
-edit('runtime/preview.html', 'preview.html', rel);
+edit('runtime/preview.html', 'preview.html', rel); edit('runtime/live.html', 'live.html', rel);
 // Scripts may only come from this site and may only talk to GitHub, so a flaw elsewhere could not send an access key away.
 const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; frame-src 'self'; base-uri 'none'; form-action 'none'";
 const page = (s) => rel(s).replace('<html lang="en">', '<html lang="en" data-local>').replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${csp}">\n<meta name="referrer" content="no-referrer">`)

@@ -1,5 +1,7 @@
 // Runs inside the sandboxed preview frame. It only talks to the editor through postMessage.
 (function () {
+  // Only runs sandboxed. Opened any other way, a page elsewhere could use it to run code as Proofsheet.
+  if (self.origin !== 'null') return;
   var d = document, cur = {}, opts = {}, editing = null, sel = null, hov = null, composing = false;
   var post = function (m) { parent.postMessage(Object.assign({ ps: 1 }, m), '*'); };
   var $ = function (s, r) { return (r || d).querySelector(s); };

@@ -39,7 +39,7 @@ export async function exportSite(site, doc, res) {
 
 export function assetPath(p) {
   let m;
-  if (/^\/_ps\/(site\.css|site\.js|extras\.js|preview\.css|preview\.js)$/.test(p)) return path.join(ROOT, 'runtime', p.slice(5));
+  if (/^\/_ps\/(site\.css|site\.js|extras\.js|preview\.css|preview\.js|live\.js)$/.test(p)) return path.join(ROOT, 'runtime', p.slice(5));
   if ((m = p.match(/^\/_ps\/(fonts\/[a-z0-9-]+\/[a-z-]+\.woff2|demo\/[a-z]+-\d+\.webp)$/))) return path.join(ROOT, m[1]);
   return null;
 }

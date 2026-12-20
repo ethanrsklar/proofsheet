@@ -28,8 +28,8 @@
   // a header that hides going down and returns going up
   var bk = d.querySelector('.hd.back');
   if (bk) { var ly = scrollY; addEventListener('scroll', function () { var y = Math.max(0, scrollY); if (Math.abs(y - ly) < 6) return; bk.classList.toggle('away', y > ly && y > 140 && !bk.contains(d.activeElement)); ly = y; }, { passive: true }); }
-  var over = d.querySelector('.hd.over.sticky');
-  if (over) { var sc = function () { over.classList.toggle('scrolled', scrollY > 60); }; addEventListener('scroll', sc, { passive: true }); sc(); }
+  var over = d.querySelector('.hd.over.sticky,.hd.shr');
+  if (over) { var shr = over.classList.contains('shr'), sc = function () { over.classList.toggle('scrolled', scrollY > (shr && over.classList.contains('scrolled') ? 8 : 60)); }; addEventListener('scroll', sc, { passive: true }); sc(); }
 
   // sections scrolling in
   if (body.classList.contains('mo') && 'IntersectionObserver' in window && !calm) {

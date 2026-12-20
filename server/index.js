@@ -14,7 +14,7 @@ import { startJobs } from './jobs.js';
 
 setVersion(sha(['site.css', 'site.js', 'extras.js'].map((f) => fs.readFileSync(path.join(ROOT, 'runtime', f))).join('')).slice(0, 10));
 const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8');
-const preview = fs.readFileSync(path.join(ROOT, 'runtime/preview.html'), 'utf8');
+const preview = fs.readFileSync(path.join(ROOT, 'runtime/preview.html'), 'utf8'), livePreview = fs.readFileSync(path.join(ROOT, 'runtime/live.html'), 'utf8');
 
 export const server = express();
 server.disable('x-powered-by');
@@ -52,6 +52,10 @@ server.get('/vendor/preact.js', (_, res) => res.sendFile(path.join(ROOT, 'node_m
 server.get('/preview', (_, res) => res.set({
   'Content-Security-Policy': `sandbox allow-scripts; default-src 'none'; script-src ${config.baseUrl}/_ps/; style-src ${config.baseUrl}/_ps/ 'unsafe-inline'; font-src ${config.baseUrl}; img-src ${config.baseUrl} https://i.ytimg.com data:; media-src ${config.baseUrl}; frame-ancestors 'self'`
 }).type('html').send(preview));
+// The Preview button. It runs the site's own scripts and custom code, so it is sandboxed away from the editor and its sign-in.
+server.get('/live-preview', (_, res) => res.set({
+  'Content-Security-Policy': "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-modals; frame-ancestors 'self'", 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer'
+}).type('html').send(livePreview));
 server.get('/robots.txt', (_, res) => res.type('text').send('User-agent: *\nDisallow: /api/\n'));
 server.use((req, res, next) => {
   if (req.method !== 'GET' || /\.\w+$/.test(req.path)) return next();
