@@ -18,7 +18,7 @@ One limit to be open about: a strict clean room uses two separate teams, so that
 
 | Area | Works | Server only | Not here |
 | --- | --- | --- | --- |
-| Editor | Sections, block grid in every section (24 columns, 8 on phones) with overlap, layers, multi-select, alignment, copy and paste, edge-to-edge blocks and a separate phone layout, inline text, undo, version history, dropdowns, announcement bar, pop-up | | Writing or layouts by AI |
+| Editor | Sections, block grid in every section (24 columns, 8 on phones) with overlap, layers, multi-select, alignment, copy and paste, groups, edge-to-edge blocks and a separate phone layout, inline text, undo, version history, dropdowns, announcement bar, pop-up | | Writing or layouts by AI |
 | Design | Palettes, font packs, font upload, header and footer settings, self-updating copyright year, background images, buttons, cards, background effects, animations, image crop and adjust, focal point, custom CSS and code, code for one page | | Stock photo search |
 | Blog | Posts made of sections, categories, tags, authors, excerpts, drafts, scheduling, RSS, podcast feed, links to other sites, import from WordPress XML | Comments with approval | Importing images |
 | Collections | Portfolio, events with calendar files, courses with chapters and progress, content lists in seven layouts, archives, calendar, site search | | |

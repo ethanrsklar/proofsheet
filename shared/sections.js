@@ -13,7 +13,7 @@ const HEAD = { key: 'heading', type: 'text', label: 'Heading' };
 const BTN = [{ key: 'btn', type: 'text', label: 'Button text' }, { key: 'href', type: 'link', label: 'Button link' }];
 
 /* ---------- shared pieces ---------- */
-const heading = (c, s, tag = 'h2', cls = 'h2') => c.text(s, 'heading', tag, cls, 'Heading');
+const heading = (c, s, tag = 'h2', cls = 'h2') => c.bare && !s.heading ? '' : c.text(s, 'heading', tag, cls, 'Heading');
 const button = (c, s, p = '') => {
   const t = p ? s : s;
   return t.btn || (c.edit && t.href) ? `<a class="btn" ${c.href(t.href)}>${esc(t.btn || 'Button')}</a>` : '';
@@ -365,6 +365,8 @@ export const STYLE_FIELDS = [
   { key: 'image', type: 'media', label: 'Background image or video', accept: 'visual' },
   { key: 'dim', type: 'range', label: 'Darken the image', min: 0, max: 90, step: 5, unit: '%', def: 25, when: (s) => !!s.image },
   { key: 'ink', type: 'select', label: 'Text over the image', options: opt(['light', 'Light'], ['dark', 'Dark'], ['theme', 'Same as the theme']), def: 'light', when: (s) => !!s.image },
+  { key: 'look', type: 'select', label: 'Image look', options: opt(['none', 'As shot'], ['fade', 'Fade to background'], ['mono', 'Black and white'], ['duo', 'Two colors']), def: 'none', when: (s) => !!s.image },
+  { key: 'kb', type: 'toggle', label: 'Slow zoom', when: (s) => !!s.image && !s.still },
   { key: 'still', type: 'toggle', label: 'Image stays still while scrolling', when: (s) => !!s.image },
   { key: 'fx', type: 'select', label: 'Background effect', options: opt(['none', 'None'], ['glow', 'Glow from a corner'], ['aurora', 'Aurora'], ['horizon', 'Horizon'], ['orbit', 'Orbit rings'], ['beams', 'Stage beams'], ['dots', 'Halftone dots'], ['grid', 'Grid'], ['stripes', 'Stripes'], ['burst', 'Sunburst']), def: 'none' },
   { key: 'edge', type: 'select', label: 'Bottom edge', options: opt(['none', 'Straight'], ['slant', 'Slant'], ['slant2', 'Slant the other way'], ['curve', 'Curve'], ['dip', 'Dip'], ['wave', 'Wave'], ['zig', 'Zigzag'], ['torn', 'Torn paper']), def: 'none' },
@@ -409,7 +411,7 @@ export function cleanSection(s, inside) {
   const out = { id: str(s.id, 20).replace(/\W/g, '') || uid(), type: s.type, hidden: !!s.hidden };
   if (d.variants) out.variant = d.variants.some(([v]) => v === s.variant) ? s.variant : d.variants[0][0];
   Object.assign(out, cleanFields(d.fields, s));
-  if (s.type === 'free') { out.blocks = out.blocks.filter((b) => b.kind !== 'section' || b.sec); for (const b of out.blocks) { if (b.kind !== 'section') delete b.sec; if (!isHex(b.bg)) b.bg = ''; } }
+  if (s.type === 'free') { out.blocks = out.blocks.filter((b) => b.kind !== 'section' || b.sec); for (const b of out.blocks) { if (b.kind !== 'section') delete b.sec; if (!isHex(b.bg)) b.bg = ''; if (!isHex(b.ov)) b.ov = ''; b.grp = b.grp.replace(/\W/g, ''); } }
   out.style = cleanFields(STYLE_FIELDS, { ...d.style, ...(s.style || {}) });
   out.style.anchor = out.style.anchor.toLowerCase().replace(/[^\w-]/g, '');
   if (!isHex(out.style.bg)) out.style.bg = '';

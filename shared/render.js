@@ -3,6 +3,7 @@ import { esc, safeUrl, slugify, uid, isHex, getPath, isTz, allSections, wordsOf 
 import { cleanRich, plain } from './sanitize.js';
 import { cleanTheme, cleanField, themeCss, readableOn, contrast, scheme, mix } from './theme.js';
 import { SECTIONS, cleanSection, cleanFields } from './sections.js';
+import { wrap } from './grid.js';
 import { COLLECTIONS, GROUPS, itemTop, itemEnd, isLive, accessOf, pathOf, parentOf, usesStore, jsonLd } from './collections.js';
 import { DEMO } from './demo.js';
 
@@ -36,7 +37,7 @@ export const HEADER_FIELDS = [
     { key: 'logoPhone', type: 'media', accept: 'image', label: 'Logo for phones', hint: 'Empty uses the main logo' }, { key: 'logoPhoneHeight', type: 'range', label: 'Logo height on phones', min: 16, max: 120, step: 2, unit: 'px', def: 32 }, { key: 'burger', type: 'select', label: 'Menu button', options: o2(['word', 'The word Menu'], ['icon', 'Lines'], ['both', 'Lines and word']), def: 'word' },
     { key: 'menuAlign', type: 'select', label: 'Open menu', options: o2(['left', 'Left'], ['center', 'Centered']), def: 'left' }, { key: 'menuSize', type: 'select', label: 'Open menu text', options: o2(['m', 'Standard'], ['l', 'Large'], ['xl', 'Huge']), def: 'm' }, { key: 'ctaPhone', type: 'toggle', label: 'Keep the button outside the menu', def: false, when: (h) => !!h.cta }])
 ];
-const rights = (f) => f.copy;
+const rights = (f) => f.rights;
 export const FOOTER_FIELDS = [
   ...tabbed('Content', [
     { key: 'logo', type: 'toggle', label: 'Show the logo', def: false }, { key: 'nav', type: 'toggle', label: 'Repeat page links', def: false }, { key: 'navTitle', type: 'text', label: 'Heading for page links', def: 'Pages', when: (f) => f.nav && f.layout === 'columns' }, { key: 'social', type: 'toggle', label: 'Show social links', def: true },
@@ -44,7 +45,7 @@ export const FOOTER_FIELDS = [
     { key: 'join', type: 'toggle', label: 'Newsletter signup', def: false, server: true }, { key: 'joinText', type: 'text', label: 'Line above the signup', def: 'Get occasional news by email', when: (f) => f.join, server: true },
     { key: 'links', type: 'items', label: 'Small links', max: 12, title: 'name', fields: [{ key: 'name', type: 'text', label: 'Text', ph: 'Privacy' }, { key: 'href', type: 'link', label: 'Link' }] }, { key: 'top', type: 'toggle', label: 'Back to top link', def: false }, { key: 'credit', type: 'toggle', label: 'Show "Made with Proofsheet"', def: false }]),
   ...tabbed('Copyright', [
-    { key: 'copy', type: 'toggle', label: 'Show a copyright line', def: false }, { key: 'auto', type: 'toggle', label: 'Update the year by itself', hint: 'Changes on January 1. You do not need to publish again.', def: true, when: rights }, { key: 'year', type: 'num', label: 'Year', min: 1900, max: 2200, def: 2026, when: (f) => f.copy && !f.auto },
+    { key: 'rights', type: 'toggle', label: 'Show a copyright line', def: true }, { key: 'auto', type: 'toggle', label: 'Update the year by itself', hint: 'Changes on January 1. You do not need to publish again.', def: true, when: rights }, { key: 'year', type: 'num', label: 'Year', min: 1900, max: 2200, def: 2026, when: (f) => f.rights && !f.auto },
     { key: 'since', type: 'num', label: 'First year', min: 0, max: 2200, def: 0, hint: 'Shows a range, such as 2019–2026. 0 shows one year.', when: rights }, { key: 'owner', type: 'text', label: 'Owner', hint: 'Empty uses the site title', when: rights }, { key: 'claim', type: 'text', label: 'Text after it', def: 'All rights reserved.', when: rights }]),
   ...tabbed('Layout', [
     { key: 'layout', type: 'select', label: 'Layout', options: [['row', 'One row'], ['columns', 'Columns'], ['center', 'Centered'], ['big', 'Large name'], ['none', 'No footer']], def: 'row' }, { key: 'width', type: 'select', label: 'Width', options: o2(['full', 'Edge to edge'], ['inset', 'Same as the page content']), def: 'full' }, { key: 'pad', type: 'select', label: 'Space above and below', options: o2(['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']), def: 'm' }]),
@@ -80,7 +81,7 @@ export function cleanDoc(d) {
     for (let n = 2, base = slug; used.has(sp + slug) || (!item && /^(media|_ps|account|cart|order|search)$/.test(slug)); n++) slug = `${base}-${n}`;
     used.add(sp + slug);
     const ids = new Set();
-    const sections = (Array.isArray(p.sections) ? p.sections : []).slice(0, 100).map((s) => cleanSection(s)).filter(Boolean);
+    const sections = (Array.isArray(p.sections) ? p.sections : []).slice(0, 100).map((s) => cleanSection(s)).filter(Boolean).map((s) => wrap(s)); // Every section is a block grid. Older ones become a grid that holds the original.
     for (const s of allSections({ sections })) { if (ids.has(s.id)) s.id = uid(); ids.add(s.id); }
     const coll = !item && colls.get(p.id) ? { coll: colls.get(p.id) } : {}; const access = /^(members|\w{4,20})$/.test(p.access || '') && p.access !== 'public' ? { access: p.access } : {};
     const own = item ? { parent: p.parent, status: p.status === 'live' ? 'live' : 'draft', date: day.test(p.date) ? p.date : '2026-01-01T09:00', data: cleanFields(COLLECTIONS[colls.get(p.parent)].fields, p.data) } : {};
@@ -91,7 +92,7 @@ export function cleanDoc(d) {
   return {
     v: 1, title: str(d.title, 120) || 'My portfolio', desc: str(d.desc, 400), lang: /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(d.lang) ? d.lang : 'en',
     logo: mediaId(d.logo), favicon: mediaId(d.favicon), shareImage: mediaId(d.shareImage), noindex: !!d.noindex,
-    theme: cleanTheme(d.theme), header: clean(HEADER_FIELDS, d.header), footer: { ...clean(FOOTER_FIELDS, d.footer), text: cleanRich(d.footer?.text, 4000) },
+    theme: cleanTheme(d.theme), header: clean(HEADER_FIELDS, d.header), footer: { ...clean(FOOTER_FIELDS, { ...d.footer, rights: d.footer?.rights ?? !/©|&copy;|copyright/i.test(d.footer?.text || '') }), text: cleanRich(d.footer?.text, 4000) },
     social: (Array.isArray(d.social) ? d.social : []).filter((s) => s && typeof s === 'object').slice(0, 20).map((s) => ({ id: str(s.id, 20).replace(/\W/g, '') || uid(), type: SOCIAL.includes(s.type) ? s.type : 'Other', label: str(s.label, 40), url: str(s.url, 500) })),
     tz: isTz(d.tz) ? d.tz : 'UTC', ...Object.fromEntries(Object.entries(GROUPS).map(([k, f]) => [k, cleanFields(f, d[k])])),
     redirects: (Array.isArray(d.redirects) ? d.redirects : []).filter((r) => r && typeof r === 'object').slice(0, 500).map((r) => ({ id: str(r.id, 20).replace(/\W/g, '') || uid(), from: str(r.from, 300), to: str(r.to, 1000), temp: !!r.temp })),
@@ -114,7 +115,7 @@ export function mediaFrom(row, siteId) {
   return { ...row, widths, src: (w = 1600) => at(row.kind === 'image' && widths.length ? `${widths.find((x) => x >= w) || widths.at(-1)}.${row.fmt || 'webp'}` : `file.${row.ext}`) };
 }
 
-export function makeCtx({ doc, page, media = {}, siteId = '', edit = false, isStatic = false, allowCode = true, url, appUrl = '', base = '', live }) {
+export function makeCtx({ doc, page, media = {}, siteId = '', edit = false, isStatic = false, allowCode = true, url, appUrl = '', base = '', live, look = false }) {
   const cache = {};
   const pageUrl = url || ((p) => '/' + pathOf(doc, p));
   const c = {
@@ -137,7 +138,7 @@ export function makeCtx({ doc, page, media = {}, siteId = '', edit = false, isSt
     },
     href(link) {
       const u = c.resolve(link);
-      const pg = edit && /^page:(\w+)/.exec(link || '');
+      const pg = (edit || look) && /^page:(\w+)/.exec(link || '');
       return `${u ? `href="${esc(u)}"` : edit ? 'href="#"' : ''}${pg ? ` data-page="${pg[1]}"` : ''}${/^https?:/i.test(u) ? ' target="_blank" rel="noopener"' : ''}`;
     },
     text(s, key, tag, cls, ph, extra = '') {
@@ -168,7 +169,7 @@ export function renderSection(s, c, i) {
     const fg = readableOn(st.bg, t.fg, t.bg);
     css = ` style="${scheme(st.bg, fg, contrast(t.accent, st.bg) >= 3 ? t.accent : fg, mix(st.bg, fg, 0.08))}"`;
   }
-  const cls = ['s', 's-' + s.type, st.scheme !== 'base' ? 'sc-' + st.scheme : '', 'w-' + st.width, 'al-' + st.align, 'pt-' + st.padTop, 'pb-' + st.padBottom, st.line ? 'ln' : '', st.edge !== 'none' ? 'eg eg-' + st.edge : '', pic ? `has-bg ink-${st.ink}${st.still ? ' still' : ''}` : '', st.show !== 'all' ? 'on-' + st.show : '', s.hidden ? 'is-hidden' : ''].filter(Boolean).join(' ');
+  const cls = ['s', 's-' + s.type, st.scheme !== 'base' ? 'sc-' + st.scheme : '', 'w-' + st.width, 'al-' + st.align, 'pt-' + st.padTop, 'pb-' + st.padBottom, st.line ? 'ln' : '', st.edge !== 'none' ? 'eg eg-' + st.edge : '', pic ? `has-bg ink-${st.ink}${st.still ? ' still' : ''} lk-${st.look}${st.kb && !st.still ? ' bkb' : ''}` : '', st.show !== 'all' ? 'on-' + st.show : '', s.hidden ? 'is-hidden' : ''].filter(Boolean).join(' ');
   if (st.edge !== 'none') css = css ? css.replace('style="', `style="z-index:${120 - i};`) : ` style="z-index:${120 - i}"`;
   const fx = st.fx && st.fx !== 'none' ? `<div class="fx fx-${st.fx}" aria-hidden="true"><i></i><b></b></div>` : '';
   return `<section class="${cls}"${st.anchor ? ` id="${esc(st.anchor)}"` : ''}${c.edit ? ` data-s="${s.id}" data-label="${esc(d.label)}"` : ''}${css}>${pic ? `<div class="bgi">${pic.kind === 'video' ? `<video src="${esc(pic.src())}" autoplay muted loop playsinline></video>` : c.img(pic, { r: '', eager: i === 0 })}${st.dim ? `<i style="opacity:${st.dim / 100}"></i>` : ''}</div>` : ''}${fx}<div class="in">${inner || `<div class="ph"><span>${esc(d.label)}</span></div>`}</div></section>`;
@@ -230,7 +231,7 @@ export function renderHeader(c) {
 }
 // The year is right when the page is made. site.js moves it forward after that, so it never needs a new publish.
 export function copyright(c, now = Date.now()) {
-  const f = c.doc.footer; if (!f.copy) return ''; const y = f.auto ? zonedYear(now, c.doc.tz) : Math.round(f.year), from = f.since > 0 && f.since < y ? Math.round(f.since) : 0;
+  const f = c.doc.footer; if (!f.rights) return ''; const y = f.auto ? zonedYear(now, c.doc.tz) : Math.round(f.year), from = f.since > 0 && f.since < y ? Math.round(f.since) : 0;
   const years = `<span${f.auto ? ` data-year="${y}"${f.since > 0 ? ` data-from="${Math.round(f.since)}"` : ''}` : ''}>${from ? `${from}–` : ''}${y}</span>`;
   return `<p class="cpy">© ${years} ${esc(f.owner || c.doc.title)}${f.claim ? `. ${esc(f.claim)}` : ''}</p>`;
 }
@@ -241,14 +242,14 @@ export function renderFooter(c) {
   const logo = f.logo && c.media(doc.logo), cols = f.layout === 'columns';
   const credit = f.credit ? `<p><a href="${esc(c.appUrl || '#')}" rel="noopener" target="_blank">Made with Proofsheet</a></p>` : '';
   const mark = logo ? `<a class="flogo" ${c.href('page:' + doc.home)}><img src="${esc(logo.src(960))}" alt="${esc(logo.alt || doc.title)}" style="height:${f.logoHeight}px"></a>` : cols ? `<p class="fname">${esc(doc.title)}</p>` : '';
-  const text = f.text ? c.rich(f, 'text', 'ftx', '') : mark || f.copy ? '' : `<p>${esc(doc.title)}</p>`;
+  const text = f.text ? c.rich(f, 'text', 'ftx', '') : mark || f.rights ? '' : `<p>${esc(doc.title)}</p>`;
   const lines = (t) => esc(t).split('\n').join('<br>'), tel = f.tel.replace(/[^\d+]/g, '');
   const reach = [f.email && `<a href="mailto:${esc(f.email)}">${esc(f.email)}</a>`, f.tel && (tel ? `<a href="tel:${tel}">${esc(f.tel)}</a>` : esc(f.tel)), f.address && `<address>${lines(f.address)}</address>`].filter(Boolean).join('<br>');
   const contact = reach && `<div class="fcon">${reach}</div>`, hours = f.hours && `<div class="fcon">${lines(f.hours)}</div>`;
   const nav = f.nav ? `<nav aria-label="Footer">${navLinks(c, true)}</nav>` : '', soc = f.social ? socials(c) : '';
   const join = f.join && !c.static ? `<form class="cf nl fjoin" method="post" action="/_ps/join" data-join="footer" data-done="Thanks. You are on the list.">${f.joinText ? `<p>${esc(f.joinText)}</p>` : ''}<div class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div><div class="fjr"><input type="email" name="email" required autocomplete="email" placeholder="Email" aria-label="Email"><button class="btn">Sign up</button></div><p class="fmsg" role="status"></p></form>` : '';
   const small = f.links.filter((l) => l.name).map((l) => `<a ${c.href(l.href)}>${esc(l.name)}</a>`).join(''), top = f.top ? '<a href="#" data-top>Back to top</a>' : '';
-  const low = f.copy || small || top ? `<div class="fbot${f.rule ? ' rule' : ''}">${copyright(c)}${small || top ? `<div class="flk">${small}${top}</div>` : ''}${credit}</div>` : '';
+  const low = f.rights || small || top ? `<div class="fbot${f.rule ? ' rule' : ''}">${copyright(c)}${small || top ? `<div class="flk">${small}${top}</div>` : ''}${credit}</div>` : '';
   const col = (t, h) => (h ? `<div class="fcol">${t ? `<h2 class="h3">${esc(t)}</h2>` : ''}${h}</div>` : '');
   const body = cols ? `<div class="fcols"><div class="fcol fmain">${mark}${text}${soc}${low ? '' : credit}</div>${col(f.navTitle, nav)}${col(f.conTitle, contact)}${col('Hours', hours)}${col('', join)}</div>`
     : [mark, text, contact, hours, nav, soc, join, low ? '' : credit].some(Boolean) ? `<div class="frow">${mark}${text}${contact}${hours}${nav}${soc}${join}${low ? '' : credit}</div>` : '';

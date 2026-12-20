@@ -2,6 +2,8 @@
 import { PALETTES, FONT_PAIRS } from './theme.js';
 import { cleanDoc } from './render.js';
 import { newSection } from './sections.js';
+import { toGrid } from './grid.js';
+import { DESIGNS } from './designs.js';
 
 const pal = (n) => { const { name, ...p } = PALETTES.find((x) => x.name === n); return p; };
 const fonts = (n) => { const { name, ...p } = FONT_PAIRS.find((x) => x.name === n); return p; };
@@ -277,4 +279,9 @@ const T = [
   },
   { id: 'blank', name: 'Blank', blurb: 'One empty page', doc: { title: 'My portfolio', pages: [page('home', 'Home', [])] } }
 ];
-export const TEMPLATES = T.map((t) => ({ ...t, doc: cleanDoc({ ...t.doc, footer: { copy: true, ...t.doc.footer } }) }));
+// What each design is for, so the templates page can sort them.
+const KIND = { encore: [['portfolio', 'business'], ['Music', 'Photography']], sunrise: [['business', 'portfolio'], ['Film', 'Design']], afterhours: [['events', 'business'], ['Music']], pool: [['business', 'portfolio'], ['Design']], riso: [['portfolio'], ['Design']], mercury: [['portfolio'], ['Fashion', 'Design']], redline: [['portfolio'], ['Photography', 'Film']], velvet: [['portfolio', 'booking'], ['Weddings', 'Photography']], saturday: [['business', 'booking'], ['Photography', 'Community']], ink: [['portfolio', 'booking'], ['Tattoo', 'Design']], plate: [['portfolio'], ['Photography']], feature: [['portfolio'], ['Photography', 'Writing']], reel: [['portfolio'], ['Film']], marquee: [['portfolio', 'business'], ['Design']], index: [['portfolio'], ['Design', 'Architecture']], sidecar: [['portfolio'], ['Photography', 'Design']], strip: [['portfolio'], ['Photography']], booking: [['booking', 'business'], ['Photography', 'Weddings']] };
+export const TYPES = [['portfolio', 'Portfolio'], ['store', 'Online store'], ['blog', 'Blog and podcast'], ['booking', 'Booking'], ['events', 'Events'], ['course', 'Course'], ['business', 'Business'], ['onepage', 'One page']];
+const order = [...DESIGNS, ...T].map((t) => ({ type: KIND[t.id]?.[0] || [], topic: KIND[t.id]?.[1] || [], ...t }));
+export const TEMPLATES = order.map((t) => ({ ...t, doc: cleanDoc({ ...t.doc, pages: t.doc.pages.map((p) => ({ ...p, sections: (p.sections || []).map(toGrid) })), footer: { ...t.doc.footer } }) }));
+export const TOPICS = [...new Set(order.flatMap((t) => t.topic))].sort();

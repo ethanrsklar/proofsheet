@@ -35,7 +35,13 @@ test('block commands', () => {
   const n = run(s, 'dup', [a]); assert.equal(s.blocks.length, 4); assert.equal(stackOrder(s.blocks).at(-1), n[0]); assert.deepEqual(run(s, 'del', [a, b, c, ...n]), []); assert.equal(s.blocks.length, 0);
 });
 test('the copyright year', () => {
-  const at = (f, when, tz) => copyright({ doc: cleanDoc({ title: 'T & Co', tz, footer: { copy: true, ...f } }) }, Date.parse(when)).replace(/<[^>]+>/g, '');
+  const at = (f, when, tz) => copyright({ doc: cleanDoc({ title: 'T & Co', tz, footer: f }) }, Date.parse(when)).replace(/<[^>]+>/g, '');
   assert.equal(at({}, '2031-05-01T00:00Z'), '© 2031 T &amp; Co. All rights reserved.'); assert.equal(at({ since: 2019, owner: 'Me', claim: '' }, '2031-05-01T00:00Z'), '© 2019–2031 Me'); assert.equal(at({ since: 2031, claim: '' }, '2031-05-01T00:00Z'), '© 2031 T &amp; Co');
-  assert.equal(at({ auto: false, year: 2024, claim: '' }, '2031-05-01T00:00Z'), '© 2024 T &amp; Co'); assert.equal(at({ claim: '' }, '2031-01-01T02:00Z', 'America/New_York'), '© 2030 T &amp; Co'); assert.equal(copyright({ doc: cleanDoc({}) }), '');
+  assert.equal(at({ auto: false, year: 2024, claim: '' }, '2031-05-01T00:00Z'), '© 2024 T &amp; Co'); assert.equal(at({ claim: '' }, '2031-01-01T02:00Z', 'America/New_York'), '© 2030 T &amp; Co'); assert.equal(copyright({ doc: cleanDoc({ footer: { rights: false } }) }), '');
+  assert.equal(copyright({ doc: cleanDoc({ footer: { text: '<p>© 2020 Me</p>' } }) }), '');
+});
+test('every template is laid out on the grid, and older sites join it', () => {
+  assert.ok(TEMPLATES.length > 30);
+  for (const t of TEMPLATES) { for (const p of t.doc.pages) for (const s of p.sections || []) assert.equal(s.type, 'free', t.id); if (t.id !== 'blank') { assert.ok(t.type.length && t.topic.length, t.id); assert.match(html(t.doc), /data-year=/); } }
+  const old = page([{ id: 'abc', type: 'contact' }, { id: 'def', type: 'hero', heading: 'Hi' }]), [a] = old.pages[0].sections; assert.equal(a.type, 'free'); assert.equal(a.blocks[0].sec.id, 'abc'); assert.deepEqual(cleanDoc(structuredClone(old)), old); assert.equal(page([{ id: 'abc', type: 'contact' }]).pages[0].sections[0].id, a.id);
 });

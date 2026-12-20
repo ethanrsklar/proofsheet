@@ -16,6 +16,6 @@ To work on the GitHub Pages version, run `npm run build:pages` and serve `dist/`
 
 **Other products.** Read [docs/CLEAN-ROOM.md](docs/CLEAN-ROOM.md) first. Do not copy from another builder's code, templates or artwork.
 
-**Adding a design.** Add an entry to `shared/templates.js`. Use the built-in placeholder images.
+**Adding a design.** Add an entry to `shared/designs.js`, block by block on the grid, with a type and a topic. Use the built-in placeholder images.
 
 **Interface text.** Plain words, sentence case, and say what happens when a button is pressed.

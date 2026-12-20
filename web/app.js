@@ -9,6 +9,7 @@ import { Fields } from './fields.js';
 import { Selling, Scheduling, Contacts, Marketing, Comments, Team, Redirects, SitePassword, Region, Invite } from './manage.js';
 import { ImageEditor, FocusPicker } from './image.js';
 import { TEMPLATES } from '../shared/templates.js';
+import { Templates, TemplatePreview, start } from './templates.js';
 import { FONTS, fontFaces } from '../shared/fonts.js';
 import { DEMO } from '../shared/demo.js';
 import { usesForm } from '../shared/static.js';
@@ -20,6 +21,7 @@ const title = (t) => { document.title = t ? `${t} | Proofsheet` : 'Proofsheet'; 
 const Logo = () => html`<${A} href="/" cls="logo">Proofsheet<//>`;
 
 /* ---------- landing ---------- */
+const FRONT = ['overlap', 'kiln', 'encore', 'courtyard', 'dock', 'stride', 'sunrise', 'vows', 'plate'].map((id) => TEMPLATES.find((t) => t.id === id));
 const ROWS = [['stage', 'arch', 'trails', 'balance', 'halo'], ['skyline', 'neon', 'vinyl', 'spheres', 'bokeh'], ['ink', 'dunes', 'chrome', 'monoliths', 'stairs']];
 function Sheet() {
   const ref = useRef(); const moved = useRef(false);
@@ -30,9 +32,9 @@ function Sheet() {
 }
 const importSite = async () => { try { const s = await openSite(); if (s) { await refresh(); go('/site/' + s.id); } } catch (e) { fail(e); } };
 function LocalLanding() {
-  return html`<div class="land"><header class="top"><${Logo} /><nav><button type="button" class="b ghost" onClick=${importSite}>Open a site</button><${A} href="/new" cls="b">Start a site<//></nav></header>
-    <main><section class="hero2"><div><h1>Build your portfolio and put it online, free</h1><p>Lay out your photographs, films and design work in a visual editor. Publish to your own GitHub account, at a free address or a domain you own.</p><div class="row"><${A} href="/new" cls="b big">Start a site<//><button type="button" class="b ghost big" onClick=${() => document.getElementById('designs').scrollIntoView({ behavior: 'smooth' })}>See the designs</button></div></div><${Sheet} /></section>
-    <section class="lsec" id="designs"><h2>Pick a starting design, then change all of it</h2><div class="tgrid">${TEMPLATES.filter((t) => t.id !== 'blank').map((t) => html`<figure><${Thumb} doc=${t.doc} /><figcaption><strong>${t.name}</strong><span>${t.blurb}</span></figcaption></figure>`)}</div></section>
+  return html`<div class="land"><header class="top"><${Logo} /><nav><${A} href="/templates" cls="tl">Templates<//><button type="button" class="b ghost" onClick=${importSite}>Open a site</button><${A} href="/templates" cls="b">Start a site<//></nav></header>
+    <main><section class="hero2"><div><h1>Build your portfolio and put it online, free</h1><p>Lay out your photographs, films and design work in a visual editor. Publish to your own GitHub account, at a free address or a domain you own.</p><div class="row"><${A} href="/templates" cls="b big">Start a site<//><${A} href="/templates" cls="b ghost big">See the templates<//></div></div><${Sheet} /></section>
+    <section class="lsec" id="designs"><h2>Pick a starting design, then change all of it</h2><div class="tpg">${FRONT.map((t) => html`<figure class="tpc"><${A} href=${'/templates/' + t.id} cls="tpl" aria-label=${'Preview ' + t.name}><${Thumb} doc=${t.doc} ratio=${0.78} /><b>Preview</b><//><figcaption><div><strong>${t.name}</strong><span>${t.blurb}</span></div></figcaption></figure>`)}</div><p class="more"><${A} href="/templates" cls="b big">See all ${TEMPLATES.length - 1} templates<//></p></section>
     <section class="lsec facts"><div><h2>Nothing to sign up for here</h2><p>Open the editor and start. Drafts stay in this browser until you publish. You need a free GitHub account only to put the site online.</p></div><div><h2>Your own domain</h2><p>Copy a few DNS records from Settings. GitHub checks them and sets up the security certificate.</p></div><div><h2>Yours to take</h2><p>Your site lives in your account as plain HTML. Download it whenever you like. The software is open source.</p></div></section></main>
     <footer class="lfoot"><span>Proofsheet is free software under the AGPL.</span><a href="https://github.com/ethanrsklar/proofsheet">Source code</a></footer></div>`;
 }
@@ -40,9 +42,9 @@ function Landing() {
   title('');
   if (LOCAL) return html`<${LocalLanding} />`;
   const open = CFG.signups !== 'closed' || CFG.firstRun;
-  return html`<div class="land"><header class="top"><${Logo} /><nav><${A} href="/login" cls="b ghost">Log in<//>${open && html`<${A} href="/signup" cls="b">Sign up<//>`}</nav></header>
-    <main><section class="hero2"><div><h1>Build your portfolio and host it here, free</h1><p>Lay out your photographs, films and design work in a visual editor. Publish to a free address, or connect a domain you own.</p><div class="row">${open && html`<${A} href="/signup" cls="b big">Start a site<//>`}<a class="b ghost big" href="#designs">See the designs</a></div></div><${Sheet} /></section>
-    <section class="lsec" id="designs"><h2>Pick a starting design, then change all of it</h2><div class="tgrid">${TEMPLATES.filter((t) => t.id !== 'blank').map((t) => html`<figure><${Thumb} doc=${t.doc} /><figcaption><strong>${t.name}</strong><span>${t.blurb}</span></figcaption></figure>`)}</div></section>
+  return html`<div class="land"><header class="top"><${Logo} /><nav><${A} href="/templates" cls="tl">Templates<//><${A} href="/login" cls="b ghost">Log in<//>${open && html`<${A} href="/signup" cls="b">Sign up<//>`}</nav></header>
+    <main><section class="hero2"><div><h1>Build your portfolio and host it here, free</h1><p>Lay out your photographs, films and design work in a visual editor. Publish to a free address, or connect a domain you own.</p><div class="row">${open && html`<${A} href="/signup" cls="b big">Start a site<//>`}<${A} href="/templates" cls="b ghost big">See the templates<//></div></div><${Sheet} /></section>
+    <section class="lsec" id="designs"><h2>Pick a starting design, then change all of it</h2><div class="tpg">${FRONT.map((t) => html`<figure class="tpc"><${A} href=${'/templates/' + t.id} cls="tpl" aria-label=${'Preview ' + t.name}><${Thumb} doc=${t.doc} ratio=${0.78} /><b>Preview</b><//><figcaption><div><strong>${t.name}</strong><span>${t.blurb}</span></div></figcaption></figure>`)}</div><p class="more"><${A} href="/templates" cls="b big">See all ${TEMPLATES.length - 1} templates<//></p></section>
     <section class="lsec facts"><div><h2>Your own domain</h2><p>Add two or three DNS records and the server checks them, sets up the security certificate and sends visitors to your address.</p></div><div><h2>Private client galleries</h2><p>Put a password on any page. Messages from your contact form arrive in an inbox next to the editor.</p></div><div><h2>Yours to take</h2><p>The software is open source. Export any site as plain HTML files and host it somewhere else whenever you like.</p></div></section></main>
     <footer class="lfoot"><span>Proofsheet is free software under the AGPL.</span><${A} href="/report">Report a site<//></footer></div>`;
 }
@@ -59,7 +61,7 @@ function Login() {
 function Signup() {
   title('Create an account');
   const inv = new URLSearchParams(location.search).get('invite') || '';
-  const f = useForm(async (v) => { await post('/signup', v); await refresh(); go(pending() || '/new'); });
+  const f = useForm(async (v) => { await post('/signup', v); await refresh(); go(pending() || '/templates'); });
   if (CFG.signups === 'closed' && !CFG.firstRun) return html`<${Card} h="Sign-ups are closed"><p class="lede">This server is not taking new accounts${CFG.operator ? html`. Ask <a href=${'mailto:' + CFG.operator}>${CFG.operator}</a> for access` : ''}.</p><//>`;
   return html`<${Card} h="Create an account">${CFG.firstRun && html`<p class="lede">This is the first account on this server, so it will be the administrator.</p>`}<form onSubmit=${f.submit}><${In} label="Your name" name="name" autocomplete="name" autofocus /><${In} label="Email" name="email" type="email" autocomplete="username" required /><${In} label="Password" name="password" type="password" autocomplete="new-password" minlength="10" required hint="At least 10 characters" />${CFG.signups === 'invite' && !CFG.firstRun && html`<${In} label="Invite code" name="invite" value=${inv} required />`}<${Msg} e=${f.err} /><button class="b full big" disabled=${f.busy}>Create account</button></form><p class="alt"><${A} href="/login">I already have an account<//></p><//>`;
 }
@@ -81,26 +83,25 @@ function Report() {
 }
 
 /* ---------- dashboard ---------- */
-const Top = ({ children }) => LOCAL ? html`<header class="top app"><${Logo} /><nav><button type="button" class="tl" onClick=${importSite}>Open a site</button><a class="tl" href="https://github.com/ethanrsklar/proofsheet">About</a></nav></header>` : html`<header class="top app"><${Logo} /><nav>${children}${CFG.user.admin && html`<${A} href="/admin" cls="tl">Server<//>`}<${A} href="/account" cls="tl">Account<//><button type="button" class="tl" onClick=${async () => { await post('/logout').catch(fail); await refresh(); go('/'); }}>Log out</button></nav></header>`;
+const Top = ({ children }) => LOCAL ? html`<header class="top app"><${Logo} /><nav><${A} href="/templates" cls="tl">Templates<//><button type="button" class="tl" onClick=${importSite}>Open a site</button><a class="tl" href="https://github.com/ethanrsklar/proofsheet">About</a></nav></header>` : html`<header class="top app"><${Logo} /><nav><${A} href="/templates" cls="tl">Templates<//>${children}${CFG.user.admin && html`<${A} href="/admin" cls="tl">Server<//>`}<${A} href="/account" cls="tl">Account<//><button type="button" class="tl" onClick=${async () => { await post('/logout').catch(fail); await refresh(); go('/'); }}>Log out</button></nav></header>`;
 function Dashboard() {
   title('Your sites'); const [d, set] = useState(null);
   const load = () => get('/sites').then(set).catch(fail); useEffect(() => { load(); }, []);
   if (!d) return html`<${Top} /><${Spinner} />`;
-  if (!d.sites.length) return html`<${Top} /><main class="wrap empty"><h1>Start your first site</h1><p class="lede">Choose a design, swap in your work and publish when it is ready.</p><${A} href="/new" cls="b big">Choose a design<//></main>`;
+  if (!d.sites.length) return html`<${Top} /><main class="wrap empty"><h1>Start your first site</h1><p class="lede">Choose a design, swap in your work and publish when it is ready.</p><${A} href="/templates" cls="b big">Choose a design<//></main>`;
   const act = (f, msg) => async () => { try { await f(); if (msg) toast(msg); load(); } catch (e) { fail(e); } };
   const remove = async (s) => { if (await ask({ title: `Delete ${s.name}?`, text: LOCAL ? 'This deletes the draft and its files from this browser. A published copy stays on GitHub until you delete the repository there. Type the site name to confirm.' : 'The site, its files, messages and domains are deleted for good. Type the site name to confirm.', label: 'Site name', match: s.name, ok: 'Delete site', danger: true })) act(() => del('/sites/' + s.id), 'Site deleted')(); };
-  return html`<${Top} /><main class="wrap"><div class="hrow"><h1>Your sites</h1><${A} href="/new" cls="b"><${Icon} n="plus" s="16" /> New site<//></div>
+  return html`<${Top} /><main class="wrap"><div class="hrow"><h1>Your sites</h1><${A} href="/templates" cls="b"><${Icon} n="plus" s="16" /> New site<//></div>
     <div class="tgrid">${d.sites.map((s) => html`<figure key=${s.id} class="site"><${A} href=${'/site/' + s.id} cls="tlink" aria-label=${'Edit ' + s.name}><${Thumb} doc=${s.doc} media=${s.media} siteId=${s.id} negative=${!s.published} /><//><figcaption><div><strong>${s.name}</strong>${s.suspended ? html`<span class="red">Suspended by the administrator</span>` : s.published ? html`<a href=${s.url} target="_blank" rel="noopener">${s.url.replace(/^https?:\/\//, '')}</a>` : html`<span>Not published</span>`}${s.published && s.dirty && html`<span>Has unpublished changes</span>`}${s.unread > 0 && html`<${A} href=${`/site/${s.id}/inbox`}>${s.unread} new ${s.unread === 1 ? 'message' : 'messages'}<//>`}</div>
       <${Menu} label=${'Options for ' + s.name} items=${[{ label: 'Rename', run: async () => { const v = await ask({ title: 'Rename site', label: 'Name', value: s.name, ok: 'Rename', hint: 'Only you see this name. The name on the site itself is in Style.' }); if (v) act(() => patch('/sites/' + s.id, { name: v }))(); } }, { label: 'Settings', run: () => go(`/site/${s.id}/settings`) }, { label: 'Duplicate', run: act(() => post(`/sites/${s.id}/duplicate`), 'Site duplicated') }, { label: 'Delete', danger: true, run: () => remove(s) }]} /></figcaption></figure>`)}</div>
     ${LOCAL ? html`<p class="storage">Drafts are saved in this browser only. Clearing its data deletes them, so publish or export to keep a copy. ${size(d.usage)} used.</p>` : html`<p class="storage">${size(d.usage)} of ${size(d.quota)} storage used</p>`}</main>`;
 }
-function NewSite() {
-  title('Choose a design'); const [busy, set] = useState('');
-  const pick = async (t) => {
-    const name = await ask({ title: t.id === 'blank' ? 'Start from a blank page' : `Start with ${t.name}`, label: 'Name of your site', ok: 'Create site', hint: 'Your name or your studio. You can change it later.' }); if (!name) return;
-    set(t.id); try { const r = await post('/sites', { name, template: t.id, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }); go('/site/' + r.site.id); } catch (e) { fail(e); set(''); }
-  };
-  return html`<${Top} /><main class="wrap"><h1>Choose a design</h1><p class="lede">Each one is a starting point. Every color, typeface and layout can change later.</p><div class="tgrid">${TEMPLATES.map((t) => html`<figure key=${t.id}><button type="button" class="tlink" disabled=${!!busy} aria-label=${'Use ' + t.name} onClick=${() => pick(t)}>${t.id === 'blank' ? html`<div class="thumb blank" style="aspect-ratio:1.3889"><${Icon} n="plus" s="30" /></div>` : html`<${Thumb} doc=${t.doc} />`}</button><figcaption><div><strong>${t.name}</strong><span>${t.blurb}</span></div></figcaption></figure>`)}</div></main>`;
+// Someone without an account picks a design first and gets it after signing up.
+const begin = (t, theme) => { if (LOCAL || CFG.user) return start(t, theme); invited = '/templates/' + t.id; go(CFG.signups === 'closed' && !CFG.firstRun ? '/login' : '/signup'); };
+function TemplatesPage({ id }) {
+  title(id ? TEMPLATES.find((t) => t.id === id)?.name || 'Templates' : 'Templates');
+  if (id) return html`<${TemplatePreview} key=${id} id=${id} begin=${begin} />`;
+  return html`${LOCAL || CFG.user ? html`<${Top} />` : html`<header class="top"><${Logo} /><nav><${A} href="/login" cls="b ghost">Log in<//></nav></header>`}<${Templates} begin=${begin} />`;
 }
 function Account() {
   title('Account'); const u = CFG.user;
@@ -116,7 +117,7 @@ function Account() {
 function Site({ id, tab, sub }) {
   const [site, setSite] = useState(null); const [doc, setDoc] = useState(null); const [media, setMedia] = useState({}); const [locks, setLocks] = useState([]); const [store, setStore] = useState(null);
   const [status, setStatus] = useState('saved'); const [pageId, setPageId] = useState(null); const [sel, setSel] = useState(null); const [editPage, setEditPage] = useState(null); const [picker, setPicker] = useState(null); const [, bump] = useState(0); const [gone, setGone] = useState(''); const [connecting, setConnecting] = useState(false); const [note, setNote] = useState(''); const [imgEd, setImgEd] = useState(null); const [focus, setFocus] = useState(null);
-  const R = useRef({ past: [], next: [], key: '', at: 0, rev: 0, saving: null, dirty: false }).current; const scroll = useRef(null), resend = useRef(() => {});
+  const R = useRef({ past: [], next: [], key: '', at: 0, rev: 0, saving: null, dirty: false }).current; const scroll = useRef(null), resend = useRef(() => {}), where = useRef(() => {});
   const load = (s, l) => { setSite(s); setDoc(s.doc); R.doc = s.doc; R.rev = s.rev; R.past = []; R.next = []; R.dirty = false; setMedia(s.media); if (l) setLocks(l); setPageId(s.doc.home); setSel(null); setStatus('saved'); };
   useEffect(() => { get('/sites/' + id).then((r) => { load(r.site, r.locks); setStore({ usage: r.usage, quota: r.quota }); }).catch((e) => setGone(e.message)); }, [id]);
   useEffect(() => { const w = (e) => { if (R.dirty || R.saving) { e.preventDefault(); e.returnValue = ''; } }; addEventListener('beforeunload', w); return () => { removeEventListener('beforeunload', w); if (R.dirty) save(true); }; }, []);
@@ -151,7 +152,7 @@ function Site({ id, tab, sub }) {
   title(site.name);
   const findSection = (d, sid) => { for (const p of d.pages) { const s = allSections(p).find((x) => x.id === sid); if (s) return s; } };
   const S = {
-    siteId: id, site, doc, media, setMedia, locks, setLocks, pageId, sel, setSel, editPage, setEditPage, scroll, resend, save, update, findSection, undo: step('past', 'next'), redo: step('next', 'past'), canUndo: R.past.length > 0, canRedo: R.next.length > 0,
+    siteId: id, site, doc, media, setMedia, locks, setLocks, pageId, sel, setSel, editPage, setEditPage, scroll, resend, where, save, update, findSection, undo: step('past', 'next'), redo: step('next', 'past'), canUndo: R.past.length > 0, canRedo: R.next.length > 0,
     openPage: (p) => { setPageId(p); setSel(null); },
     sectionAction: (a, sid) => {
       if (a === 'del' && sel === sid) setSel(null);
@@ -292,18 +293,18 @@ function App() {
   useEffect(() => { refresh().then(() => setReady(true)).catch((e) => { fail(e); }); const f = () => tick((x) => x + 1); addEventListener('route', f); addEventListener('popstate', f); return () => { removeEventListener('route', f); removeEventListener('popstate', f); }; }, []);
   if (!ready) return html`<${Spinner} /><${Toasts} />`;
   const p = here(); const m = p.match(/^\/site\/(\w+)(?:\/(\w+))?(?:\/(\w+))?$/);
-  let view;
+  const tp = p.match(/^\/(?:new|templates)(?:\/(\w+))?$/); let view;
   if (LOCAL) {
-    view = m ? html`<${Site} key=${m[1]} id=${m[1]} tab=${['files', 'settings', 'selling', 'marketing'].includes(m[2]) ? m[2] : ''} sub=${m[3]} />` : p === '/new' ? html`<${NewSite} />` : p === '/sites' || (p === '/' && CFG.sites) ? html`<${Dashboard} />` : html`<${Landing} />`;
+    view = m ? html`<${Site} key=${m[1]} id=${m[1]} tab=${['files', 'settings', 'selling', 'marketing'].includes(m[2]) ? m[2] : ''} sub=${m[3]} />` : tp ? html`<${TemplatesPage} id=${tp[1]} />` : p === '/sites' || (p === '/' && CFG.sites) ? html`<${Dashboard} />` : html`<${Landing} />`;
     return html`${view}<${Toasts} />`;
   }
   const inv = p.match(/^\/invite\/([\w-]+)$/); if (inv && !CFG.user) invited = p;
   if (p === '/report') view = html`<${Report} />`;
   else if (p === '/reset') view = html`<${Reset} />`;
+  else if (tp) view = html`<${TemplatesPage} id=${tp[1]} />`;
   else if (!CFG.user) view = p === '/login' ? html`<${Login} />` : p === '/signup' ? html`<${Signup} />` : p === '/forgot' ? html`<${Forgot} />` : p === '/' ? (CFG.firstRun ? html`<${Signup} />` : html`<${Landing} />`) : html`<${Login} />`;
   else if (m) view = html`<${Site} key=${m[1]} id=${m[1]} tab=${m[2] || ''} sub=${m[3]} />`;
   else if (inv) view = html`<${Invite} token=${inv[1]} />`;
-  else if (p === '/new') view = html`<${NewSite} />`;
   else if (p === '/account') view = html`<${Account} />`;
   else if (p === '/admin') view = html`<${Admin} />`;
   else if (p === '/about') view = html`<${Landing} />`;

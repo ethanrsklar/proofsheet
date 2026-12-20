@@ -8,16 +8,16 @@ import { importProducts, importPosts, pickFile, csv, save } from './import.js';
 import { COLLECTIONS, itemsOf, isLive, coverOf, today } from '../shared/collections.js';
 import { newSection } from '../shared/sections.js';
 import { cleanFields } from '../shared/sections.js';
-import { copySection } from '../shared/grid.js';
+import { copySection, toGrid } from '../shared/grid.js';
 import { uid, slugify, fmtDate, zoned } from '../shared/util.js';
 
 const START = { blog: ['listing', { variant: 'list', filter: true, ratio: '3/2' }], store: ['listing', { variant: 'grid', ratio: '1/1', filter: true, showText: false }], events: ['listing', { variant: 'lines' }], portfolio: ['listing', { variant: 'grid', columns: 2, showText: false }], course: ['listing', { variant: 'chapters' }] };
 export async function addCollection(S, type, inNav) {
   const C = COLLECTIONS[type], t = await ask({ title: `Add a ${C.label.toLowerCase()}`, label: 'Page name', value: { blog: 'Journal', store: 'Shop', events: 'Events', portfolio: 'Work', course: 'Course' }[type], ok: 'Add page', hint: C.hint }); if (!t) return null; const id = uid();
-  S.update((d) => { d.pages.push({ id, kind: 'page', title: t, slug: freeSlug(d, t), inNav, coll: type, seoTitle: '', seoDesc: '', seoImage: '', hideIndex: false, hideChrome: false, sections: [newSection(START[type][0], { heading: t, count: 12, more: true, ...START[type][1] })] }); }); return id;
+  S.update((d) => { d.pages.push({ id, kind: 'page', title: t, slug: freeSlug(d, t), inNav, coll: type, seoTitle: '', seoDesc: '', seoImage: '', hideIndex: false, hideChrome: false, sections: [newSection(START[type][0], { heading: t, count: 12, more: true, ...START[type][1] })].map(toGrid) }); }); return id;
 }
 const slugIn = (d, parent, t, not) => { const b = slugify(t) || 'item'; let s = b; for (let n = 2; d.pages.some((p) => p.parent === parent && p.slug === s && p.id !== not); n++) s = `${b}-${n}`; return s; };
-export const makeItem = (d, parent, type, o = {}) => ({ id: uid(), kind: 'item', parent, status: 'draft', date: today(d.tz), seoTitle: '', seoDesc: '', seoImage: '', hideIndex: false, hideChrome: false, inNav: false, sections: [], ...o, title: o.title || 'Untitled', slug: slugIn(d, parent, o.title || 'Untitled'), data: cleanFields(COLLECTIONS[type].fields, o.data) });
+export const makeItem = (d, parent, type, o = {}) => ({ id: uid(), kind: 'item', parent, status: 'draft', date: today(d.tz), seoTitle: '', seoDesc: '', seoImage: '', hideIndex: false, hideChrome: false, inNav: false, ...o, sections: (o.sections || []).map(toGrid), title: o.title || 'Untitled', slug: slugIn(d, parent, o.title || 'Untitled'), data: cleanFields(COLLECTIONS[type].fields, o.data) });
 
 export function ItemsPanel({ S, c, id, back, settings, pageSettings }) {
   const { doc, update } = S, page = doc.pages.find((p) => p.id === id), C = COLLECTIONS[page.coll], [q, setQ] = useState(''); const all = itemsOf(doc, id, { all: true }), l = q ? all.filter((p) => (p.title + p.data.cats + p.data.tags).toLowerCase().includes(q.toLowerCase())) : all; const hand = C.sort === 'hand' && !q;

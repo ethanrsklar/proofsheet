@@ -51,7 +51,7 @@ test('create, edit, conflict, publish', async () => {
   site = (await A('POST', '/sites', { name: 'Ada Lumen', template: 'feature' })).json.site; siteB = (await B('POST', '/sites', { name: 'Bea', template: 'blank' })).json.site;
   assert.equal(site.slug, 'ada-lumen');
   assert.equal((await req('GET', '/', { host: 'ada-lumen.sites.test' })).status, 404);
-  site.doc.pages[0].sections[0].heading = 'Hello <world>';
+  site.doc.pages[0].sections[0].blocks.find((b) => b.kind === 'heading').words = 'Hello <world>';
   const r = await A('PUT', `/sites/${site.id}/draft`, { rev: site.rev, doc: site.doc }); assert.equal(r.status, 200);
   assert.equal((await A('PUT', `/sites/${site.id}/draft`, { rev: site.rev, doc: site.doc })).status, 409);
   await A('POST', `/sites/${site.id}/publish`);
@@ -90,7 +90,7 @@ test('SVG is served locked down, HTML is refused, quota holds', async () => {
   const part = await req('GET', `/media/${site.id}/${v.json.media.id}/file.mp4`, { headers: { range: 'bytes=0-99' } }); assert.equal(part.status, 206); assert.equal(part.buf.length, 100);
 });
 test('contact form', async () => {
-  const c = site.doc.pages.find((p) => p.title === 'Contact'), s = c.sections[0]; const host = 'lumen.sites.test'; const send = (b, i = 1) => req('POST', '/_ps/form', { host, body: { page: c.id, section: s.id, t: 5000, ...b }, headers: { 'x-forwarded-for': '9.9.9.' + i } });
+  const c = site.doc.pages.find((p) => p.title === 'Contact'), s = c.sections[0].blocks[0].sec; const host = 'lumen.sites.test'; const send = (b, i = 1) => req('POST', '/_ps/form', { host, body: { page: c.id, section: s.id, t: 5000, ...b }, headers: { 'x-forwarded-for': '9.9.9.' + i } });
   assert.equal((await send({ f0: 'Jo', f1: 'bad', f2: 'hi' })).status, 400); assert.equal((await send({ f0: 'Jo', f1: 'jo@x.co' })).status, 400);
   assert.equal((await send({ f0: 'Jo', f1: 'jo@x.co', f2: 'hi', extra: 'x' })).status, 200); assert.equal((await send({ f0: 'Bot', f1: 'jo@x.co', f2: 'spam', website: 'x' }, 2)).status, 200);
   const m = (await A('GET', `/sites/${site.id}/messages`)).json.messages; assert.equal(m.length, 1); assert.deepEqual(m[0].data.map((d) => d.value), ['Jo', 'jo@x.co', 'hi']);

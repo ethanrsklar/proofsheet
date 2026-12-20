@@ -111,7 +111,7 @@ export async function output(site, doc, opts) {
   doc = cleanDoc(doc); const rows = await tx('media', 'readonly', (m) => m.getAll(range(site.id)));
   // Published repositories are public, so drafts and scheduled items stay in this browser.
   const saved = opts.origin ? { ...doc, pages: doc.pages.filter((p) => isLive(doc, p)), store: { ...doc.store, discounts: [] } } : doc;
-  const { text, files } = buildStatic({ doc, media: Object.fromEntries(rows.map((r) => [r.id, r])), siteId: site.id, appUrl: location.origin + BASE + '/', ...opts });
+  const { text, files } = buildStatic({ doc, media: Object.fromEntries(rows.map((r) => [r.id, r])), siteId: site.id, appUrl: location.origin + BASE.replace(/\/v\/\w+$/, '') + '/', ...opts });
   const bin = {};
   for (const f of files) {
     const m = f.match(/^\/media\/(\w+)\/(\w+)\/([\w.]+)$/);

@@ -24,12 +24,13 @@ There are two ways to use it:
 ## What you can do with it
 
 - **Edit on the page.** Click text to change it. Hover a section to edit, move, duplicate, hide or delete it. A floating panel holds its content, layout, background and colors. Undo up to 100 steps.
-- **Start from a design.** Eighteen designs and a blank one, with 22 palettes, 20 font packs and 41 typefaces.
+- **Start from a design.** Thirty-four designs and a blank one, with 22 palettes, 20 font packs and 41 typefaces.
 - **Customize.** Glow, aurora, stage beam and halftone backgrounds. Slanted, curved, wavy and torn section edges. Two-color photos, film grain, hard shadows, tilted scrolling text, dropdown menus, six header layouts, scroll animations, plus custom CSS and HTML.
 - **Show any kind of work.** Galleries in nine layouts, tile walls, project indexes, YouTube, Vimeo and uploaded video, audio, before and after sliders, credits, testimonials, prices, steps, FAQs and contact forms.
-- **Every section is a grid.** Press "Add block" in any section to put a heading, image, button, quote, form, gallery, map or any other section type around the content or on top of it. The grid has 24 columns on computers and 8 on phones, with a separate phone layout. Select several blocks at once, line them up, change layers, copy and paste between pages, and run blocks out to the page edge. You can also split a section into separate blocks.
+- **Every section is a grid.** Press "Add block" in any section to put a heading, image, button, quote, form, gallery, map or any other section type around the content or on top of it. The grid has 24 columns on computers and 8 on phones, with a separate phone layout. Select several blocks at once, line them up, change layers, copy and paste between pages, and run blocks out to the page edge. Blocks can be grouped, and images can have a color over them. Templates and new sections are laid out on the same grid, and sites made with older versions move onto it by themselves.
 - **Shape the header and footer.** Width, height, spacing, link styles, see-through and scroll-back headers, phone logo and menu styles. The footer has columns, contact details, hours, small links and a newsletter form.
-- **The copyright year looks after itself.** It changes on January 1 without another publish, as one year or a range.
+- **34 templates on their own page.** Filter by type or topic, search, look around inside a design on a computer or phone screen, try other color palettes, then start from it.
+- **The copyright line is there from the start.** Its year changes on January 1 without another publish, as one year or a range.
 - **Publish a blog, events, a portfolio or a course.** Each item has its own page built from the same sections, with categories, tags, scheduling, search and feeds.
 - **Sell.** Products with options, digital downloads, gift cards, subscriptions and donations. Money goes to your own Stripe account and Proofsheet takes nothing.
 - **Take bookings, run memberships and send newsletters.** On your own server.
