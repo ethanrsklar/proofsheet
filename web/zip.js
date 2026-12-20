@@ -13,3 +13,11 @@ export async function zip(files) {
   const size = dir.reduce((a, x) => a + x.byteLength, 0), count = dir.length / 2;
   return new Blob([...out, ...dir, bytes(22, [[0, 0x06054b50], [8, count, 2], [10, count, 2], [12, size], [16, at]])], { type: 'application/zip' });
 }
+// Lets shared/bundle.js read a zip the person picked.
+export const source = (file) => ({
+  size: file.size, crc, read: async (at, n) => new Uint8Array(await file.slice(at, at + n).arrayBuffer()),
+  async inflate(b, max) {
+    const r = new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), out = new Uint8Array(max); let n = 0;
+    for (;;) { const { done, value } = await r.read(); if (done) break; if (n + value.length > max) { r.cancel().catch(() => {}); throw new Error('too long'); } out.set(value, n); n += value.length; } return out.subarray(0, n);
+  }
+});

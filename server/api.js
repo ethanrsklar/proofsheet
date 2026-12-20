@@ -9,6 +9,7 @@ import { canMail } from './mail.js';
 import { receive, listMedia, mediaMap, getMedia, removeMedia, siteDir, dirFor, usage, quota } from './media.js';
 import { addDomain, checkDomain, describe, siteUrl } from './domains.js';
 import { exportSite } from './export.js';
+import { importSite } from './import.js';
 import { cleanDoc } from '../shared/render.js';
 import { TEMPLATES } from '../shared/templates.js';
 import { slugify } from '../shared/util.js';
@@ -53,7 +54,7 @@ const gateRole = (req, _, next) => {
   throw new Err(403, 'Your role on this site does not include that.');
 };
 const card = (s, withDoc) => ({
-  id: s.id, name: s.name, slug: s.slug, rev: s.rev, url: siteUrl(s), published: !!s.published, publishedAt: s.published_at, dirty: s.rev !== s.published_rev, suspended: !!s.suspended, updated: s.updated,
+  id: s.id, name: s.name, slug: s.slug, rev: s.rev, url: siteUrl(s), published: !!s.published, publishedAt: s.published_at, dirty: s.rev !== s.published_rev, suspended: !!s.suspended, updated: s.updated, from: s.origin || s.id,
   unread: one('SELECT count(*) n FROM messages WHERE site_id=? AND read=0', s.id).n, ...(withDoc ? { doc: cleanDoc(JSON.parse(s.draft)), media: mediaMap(s.id) } : {})
 });
 const fresh = (id) => one('SELECT * FROM sites WHERE id=?', id);
@@ -84,6 +85,12 @@ api.post('/sites', auth, (req, res) => {
   run('INSERT INTO sites(id,user_id,name,slug,draft,created,updated) VALUES(?,?,?,?,?,?,?)', id, req.user.id, name, freeSlug(name), JSON.stringify(doc), now, now);
   res.json({ site: card(fresh(id), true) });
 });
+// The body is the zip itself. With ?into=, it updates one of your own sites instead of adding one.
+api.post('/import', auth, async (req, res) => {
+  limit('import:' + req.user.id, 20, 3600); const into = String(req.query.into || ''); const target = into && one('SELECT * FROM sites WHERE id=? AND user_id=?', into, req.user.id);
+  if (into && !target) throw new Err(404, 'That site does not exist.'); if (!into) roomForSite(req.user);
+  const r = await importSite(req, req.user, { target, makeSlug: freeSlug }); res.json({ ...r, site: card(fresh(r.id)) });
+});
 const S = express.Router({ mergeParams: true });
 api.use('/sites/:id', auth, own, gateRole, S);
 manage(S);
@@ -112,7 +119,7 @@ S.post('/publish', (req, res) => {
   res.json({ site: card(fresh(req.site.id)) });
 });
 S.post('/unpublish', (req, res) => { run('UPDATE sites SET published=NULL, published_rev=NULL WHERE id=?', req.site.id); res.json({ site: card(fresh(req.site.id)) }); });
-S.get('/versions', (req, res) => res.json({ versions: all('SELECT id, created FROM versions WHERE site_id=? ORDER BY id DESC', req.site.id) }));
+S.get('/versions', (req, res) => res.json({ versions: all('SELECT id, created, note FROM versions WHERE site_id=? ORDER BY id DESC', req.site.id) }));
 S.post('/versions/:v/restore', (req, res) => {
   const v = one('SELECT doc FROM versions WHERE site_id=? AND id=?', req.site.id, +req.params.v);
   if (!v) throw new Err(404, 'That version no longer exists.');

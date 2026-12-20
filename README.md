@@ -29,6 +29,7 @@ There are two ways to use it:
 - **Show any kind of work.** Galleries in nine layouts, tile walls, project indexes, YouTube, Vimeo and uploaded video, audio, before and after sliders, credits, testimonials, prices, steps, FAQs and contact forms.
 - **Every section is a grid.** Press "Add block" in any section to put a heading, image, button, quote, form, gallery, map or any other section type around the content or on top of it. The grid has 24 columns on computers and 8 on phones, with a separate phone layout. Select several blocks at once, line them up, change layers, copy and paste between pages, and run blocks out to the page edge. Blocks can be grouped, and images can have a color over them. Templates and new sections are laid out on the same grid, and sites made with older versions move onto it by themselves.
 - **Shape the header and footer.** Width, height, spacing, link styles, see-through and scroll-back headers, phone logo and menu styles. The footer has columns, contact details, hours, small links and a newsletter form.
+- **Take your site to any computer.** Export a zip, open Proofsheet somewhere else, choose "Open a site" and pick it. Pages, settings, drafts and files all come along, and it works between the browser version and the server version in both directions. Bring the zip back and it can update the copy you left behind, with the old draft kept in Version history.
 - **34 templates on their own page.** Filter by type or topic, search, look around inside a design on a computer or phone screen, try other color palettes, then start from it.
 - **The copyright line is there from the start.** Its year changes on January 1 without another publish, as one year or a range.
 - **Publish a blog, events, a portfolio or a course.** Each item has its own page built from the same sections, with categories, tags, scheduling, search and feeds.
@@ -38,7 +39,7 @@ There are two ways to use it:
 - **Move in.** Import posts from WordPress XML and products from CSV files.
 - **Connect a domain.** Add it in Settings, copy the DNS records, and HTTPS is set up automatically.
 - **Share privately.** Put a password on any page for client galleries.
-- **Keep control.** Restore any of the last 30 published versions, or export the whole site as plain HTML.
+- **Keep control.** Restore any of the last 30 published versions, or export the whole site as a zip that also runs on any web host.
 
 Photos are resized to WebP and location data is removed from the copies visitors see. Fonts are served from your own server. Page views are counted without cookies.
 

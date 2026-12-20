@@ -15,7 +15,7 @@ export const dirFor = (siteId, id) => path.join(siteDir(siteId), id);
 
 // Two images at a time keeps memory flat on a small server.
 let busy = 0; const queue = [];
-async function slot(f) {
+export async function slot(f) {
   if (busy >= 2) await new Promise((r) => queue.push(r));
   busy++;
   try { return await f(); } finally { busy--; queue.shift()?.(); }
@@ -24,7 +24,7 @@ async function slot(f) {
 export const usage = (userId) => one('SELECT coalesce(sum(m.bytes),0) b FROM media m JOIN sites s ON s.id=m.site_id WHERE s.user_id=?', userId).b;
 export const quota = (user) => (user.quota_mb ?? config.quotaMb) * 1048576;
 
-async function sniff(file) {
+export async function sniffFile(file) {
   const fh = await fsp.open(file);
   const b = Buffer.alloc(512);
   await fh.read(b, 0, 512, 0);
@@ -52,7 +52,7 @@ async function sniff(file) {
 async function ingest(tmp, name, siteId) {
   const id = newId(16);
   const dir = dirFor(siteId, id);
-  let [kind, ext, mime] = await sniff(tmp);
+  let [kind, ext, mime] = await sniffFile(tmp);
   const row = { site_id: siteId, id, kind, ext, mime, name: name.slice(0, 200), w: null, h: null, widths: [], color: null };
   await fsp.mkdir(dir, { recursive: true });
   try {

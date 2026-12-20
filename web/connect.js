@@ -37,7 +37,3 @@ export function GitHubAddress({ S, setSite, publish }) {
       <p>2. Publish. GitHub checks the records and sets up HTTPS, which can take up to a day.</p><button type="button" class="b" disabled=${!s.dirty} onClick=${publish}>Publish</button>
       <p>3. Publish once more after it says Connected, so GitHub sends every visitor to HTTPS.</p><p class="lede">To stop anyone else from claiming your domain on GitHub, also <a href="https://github.com/settings/pages" target="_blank" rel="noopener">verify it in your GitHub account</a>.</p></section>`}`;
 }
-export async function openSite() {
-  const repo = await ask({ title: 'Open a site from GitHub', label: 'Repository', ok: 'Open site', hint: 'A Proofsheet site you published, as yourname/portfolio. This makes a copy in this browser.' }); if (!repo) return null;
-  toast('Downloading the site'); return (await post('/open', { repo })).site;
-}

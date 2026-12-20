@@ -45,6 +45,9 @@ CREATE INDEX comments_item ON comments(site_id, item);
 CREATE TABLE team(site_id TEXT NOT NULL REFERENCES sites(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, role TEXT NOT NULL, PRIMARY KEY(site_id, user_id));
 CREATE TABLE team_invites(hash TEXT PRIMARY KEY, site_id TEXT NOT NULL REFERENCES sites(id) ON DELETE CASCADE, email TEXT NOT NULL, role TEXT NOT NULL, expires INTEGER NOT NULL);
 CREATE TABLE facts(site_id TEXT NOT NULL REFERENCES sites(id) ON DELETE CASCADE, day TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(site_id, day, kind, key));
+`, `
+ALTER TABLE sites ADD COLUMN origin TEXT NOT NULL DEFAULT '';
+ALTER TABLE versions ADD COLUMN note TEXT NOT NULL DEFAULT '';
 `];
 const at = db.pragma('user_version', { simple: true });
 for (let i = at; i < MIGRATIONS.length; i++) db.transaction(() => { db.exec(MIGRATIONS[i]); db.pragma(`user_version = ${i + 1}`); })();

@@ -5,8 +5,9 @@ import { cleanDoc, isLive } from '../shared/render.js';
 import { TEMPLATES } from '../shared/templates.js';
 import { buildStatic } from '../shared/static.js';
 import { slugify, uid } from '../shared/util.js';
-import { zip } from './zip.js';
+import { zip, source } from './zip.js';
 import * as gh from './github.js';
+import { openBundle, hasCode, pack, README, MANIFEST } from '../shared/bundle.js';
 
 const MAX_FILE = 25 * 1048576; // GitHub's API is unreliable with larger files.
 const fail = (m, extra) => { throw Object.assign(new Error(m), extra); };
@@ -47,7 +48,7 @@ async function storage() {
   return { usage: e?.usage || 0, quota: Math.max(1, (e?.quota || 1e9) - (e?.usage || 0)) };
 }
 const card = async (s, full) => ({
-  id: s.id, name: s.name, slug: s.slug, rev: s.rev, url: s.url || '', published: !!s.published, publishedAt: s.publishedAt, dirty: s.rev !== s.publishedRev, suspended: false, updated: s.updated, unread: 0,
+  id: s.id, name: s.name, slug: s.slug, rev: s.rev, url: s.url || '', published: !!s.published, publishedAt: s.publishedAt, dirty: s.rev !== s.publishedRev, suspended: false, updated: s.updated, from: s.from || s.id, unread: 0,
   repo: s.repo || '', domain: s.domain || '', connected: gh.hasKey(s.repo), ...(full ? { doc: cleanDoc(s.draft), media: await media(s.id) } : {})
 });
 const fresh = (name, doc, extra = {}) => { const now = Date.now(); return { id: uid() + uid(), name, slug: slugify(name) || 'portfolio', draft: doc, rev: 1, versions: [], created: now, updated: now, ...extra }; };
@@ -110,16 +111,21 @@ export async function upload(siteId, file, onProgress) {
 export async function output(site, doc, opts) {
   doc = cleanDoc(doc); const rows = await tx('media', 'readonly', (m) => m.getAll(range(site.id)));
   // Published repositories are public, so drafts and scheduled items stay in this browser.
-  const saved = opts.origin ? { ...doc, pages: doc.pages.filter((p) => isLive(doc, p)), store: { ...doc.store, discounts: [] } } : doc;
-  const { text, files } = buildStatic({ doc, media: Object.fromEntries(rows.map((r) => [r.id, r])), siteId: site.id, appUrl: location.origin + BASE.replace(/\/v\/\w+$/, '') + '/', ...opts });
-  const bin = {};
+  const locked = new Set(site.locked || []); const shut = (p) => locked.has(p.id) || locked.has(p.parent); // Pages that had a password on a server.
+  const saved = opts.origin ? { ...doc, pages: doc.pages.filter((p) => isLive(doc, p) && !shut(p)), store: { ...doc.store, discounts: [] } } : doc;
+  let built; try { built = buildStatic({ doc, locked, media: Object.fromEntries(rows.map((r) => [r.id, r])), siteId: site.id, appUrl: location.origin + BASE.replace(/\/v\/\w+$/, '') + '/', ...opts }); } catch (e) { if (opts.origin) throw e; built = { text: {}, files: [] }; }
+  const { text, files } = built, bin = {};
   for (const f of files) {
     const m = f.match(/^\/media\/(\w+)\/(\w+)\/([\w.]+)$/);
     const b = m ? await tx('files', 'readonly', (s) => s.get(`${m[1]}/${m[2]}/${m[3]}`)) : await fetch(BASE + f).then((r) => (r.ok ? r.blob() : fail('Part of Proofsheet did not load. Check your connection and try again.')));
     if (b) bin[f.slice(1)] = b;
   }
   // Enough to open the site again in another browser.
-  text['proofsheet-site.json'] = JSON.stringify({ proofsheet: 1, name: site.name, siteId: site.id, domain: site.domain || '', doc: saved, media: rows.filter((r) => Object.keys(bin).some((k) => k.includes(`/${r.id}/`))) }, null, 1);
+  if (opts.origin) { text[MANIFEST] = pack({ name: site.name, from: site.from || site.id, siteId: site.id, domain: site.domain || '', doc: saved, media: rows.filter((r) => Object.keys(bin).some((k) => k.includes(`/${r.id}/`))) }); return { text, bin }; }
+  // A zip stays with its owner, so it also holds what the web pages did not need.
+  const have = new Set(Object.keys(bin).map((k) => k.split('/').slice(-2).join('/'))), [keys, blobs] = await Promise.all([tx('files', 'readonly', (f) => f.getAllKeys(frange(site.id))), tx('files', 'readonly', (f) => f.getAll(frange(site.id)))]);
+  keys.forEach((k, i) => { const n = k.slice(site.id.length + 1); if (!have.has(n)) bin['proofsheet-files/' + n] = blobs[i]; });
+  text[MANIFEST] = pack({ name: site.name, from: site.from || site.id, siteId: site.id, updated: site.updated, repo: site.repo || '', domain: site.domain || '', locked: site.locked || [], doc, media: rows.map(({ site: _, ...r }) => r) }); text['README.txt'] = README;
   return { text, bin };
 }
 
@@ -135,7 +141,7 @@ async function publish(id, body) {
 
 async function openFromGitHub(input) {
   const repo = gh.parseRepo(input); const { data, files } = await gh.download(repo);
-  const site = fresh(String(data.name || 'Portfolio').slice(0, 80), cleanDoc(data.doc), { repo, owned: true, domain: gh.cleanDomain(data.domain, true) });
+  const site = fresh(String(data.name || 'Portfolio').slice(0, 80), cleanDoc(data.doc), { from: [data.from, data.siteId].find((x) => /^[a-z0-9]{16}$/.test(x)), repo, owned: true, domain: gh.cleanDomain(data.domain, true) });
   // Rebuild each media row from known fields, keeping only sizes that were published.
   const rows = [], blobs = [];
   for (const m of Array.isArray(data.media) ? data.media.slice(0, 5000) : []) {
@@ -153,22 +159,50 @@ async function openFromGitHub(input) {
   return { site: await card(site) };
 }
 
+// Opens an exported zip, as a new site or over one that is already here.
+async function importZip(file, into) {
+  const z = await openBundle(source(file)); let doc; try { doc = cleanDoc(z.doc); } catch { fail('The site in this zip could not be read.'); } const old = into && (await getSite(into));
+  const tidy = (f, v) => { try { return f(v) || ''; } catch { return ''; } };
+  const site = old || fresh(z.name.trim() || 'Portfolio', doc, { from: z.from || undefined, repo: z.repo ? tidy(gh.parseRepo, z.repo) : '', domain: z.domain ? tidy((d) => gh.cleanDomain(d, true), z.domain) : '' });
+  const here = new Set(old ? await tx('media', 'readonly', (m) => m.getAllKeys(range(site.id))).then((l) => l.map((k) => k[1])) : []); const rows = [], blobs = [], big = []; let lost = z.missing;
+  for (const m of z.media) {
+    const { row, files } = m; if (here.has(row.id)) { rows.push({ id: row.id, alt: row.alt, name: row.name, old: true }); continue; }
+    try {
+      if (!row.widths.length && files[0].size > MAX_FILE) { big.push(row.name); continue; } const mine = []; let kind = 'image';
+      for (const f of files) { const b = new Blob([await f.get(60e6)]), [k, ext, mime] = await sniff(b); if (!k || !mime || ext !== (row.widths.length ? row.fmt : row.ext) || (row.widths.length && k !== 'image')) throw new Error('mismatch'); kind = k; mine.push([f.name, new Blob([b], { type: mime })]); }
+      if (kind === 'image' && row.ext !== 'svg' && !(row.w && row.h)) { const i = await createImageBitmap(mine.at(-1)[1]); row.w = i.width; row.h = i.height; i.close(); }
+      rows.push({ site: site.id, ...row, kind, bytes: mine.reduce((n, [, b]) => n + b.size, 0) }); for (const [n, b] of mine) blobs.push([`${site.id}/${row.id}/${n}`, b]);
+    } catch (e) { if (/damaged/.test(e.message)) throw e; lost++; }
+  }
+  const ids = new Set(doc.pages.map((p) => p.id)), locked = z.locked.filter((p) => p === '*' || ids.has(p)); let done = site;
+  await tx(['sites', 'media', 'files'], 'readwrite', (s, m, f) => {
+    if (old) s.get(site.id).onsuccess = (e) => { done = e.target.result || site; done.versions = [{ id: Date.now(), created: Date.now(), doc: done.draft, note: 'zip' }, ...done.versions].slice(0, 30); Object.assign(done, { draft: doc, rev: done.rev + 1, updated: Date.now(), locked }); s.put(done); };
+    else { site.locked = locked; s.put(site); }
+    for (const r of rows) if (r.old) m.get([site.id, r.id]).onsuccess = (e) => { const x = e.target.result; if (x) m.put({ ...x, alt: r.alt, name: r.name }); }; else m.put(r);
+    for (const [k, b] of blobs) f.put(b, k);
+  });
+  navigator.storage?.persist?.().catch(() => {});
+  return { site: await card(done), lost, big, locked: locked.map((p) => (p === '*' ? '*' : doc.pages.find((x) => x.id === p).title)), code: hasCode(doc) };
+}
+
 /* ---------- the calls the interface makes ---------- */
 const R = [
   ['GET', '/config', async () => { const n = await tx('sites', 'readonly', (s) => s.count()).catch(() => 0); return { user: { id: 'local', name: '', email: '', admin: false }, local: true, sites: n, signups: 'closed', canMail: false, allowCode: true, maxUploadMb: 25 }; }],
   ['GET', '/sites', async () => { const l = await tx('sites', 'readonly', (s) => s.getAll()); return { sites: await Promise.all(l.sort((a, b) => b.updated - a.updated).map((s) => card(s, true))), ...(await storage()) }; }],
   ['POST', '/sites', async (_, b) => { const t = TEMPLATES.find((x) => x.id === b.template) || TEMPLATES.at(-1); const name = String(b.name || '').trim().slice(0, 80) || 'My portfolio'; const s = fresh(name, cleanDoc({ ...structuredClone(t.doc), title: name, ...(b.tz ? { tz: b.tz } : {}) })); await tx('sites', 'readwrite', (x) => { x.put(s); }); navigator.storage?.persist?.().catch(() => {}); return { site: await card(s, true) }; }],
   ['POST', '/open', async (_, b) => openFromGitHub(b.repo)],
-  ['GET', '/sites/:id', async ([id]) => ({ site: await card(await getSite(id), true), locks: [], ...(await storage()) })],
+  ['POST', '/import', async (_, b) => importZip(b.file, b.into)],
+  ['PUT', '/sites/:id/locks/:page', async ([id, page]) => ({ locks: (await change(id, (s) => { s.locked = (s.locked || []).filter((x) => x !== (page === 'site' ? '*' : page)); if (s.published) s.publishedRev = null; })).locked })], // Passwords cannot be set here, only taken off.
+  ['GET', '/sites/:id', async ([id]) => { const s = await getSite(id); return { site: await card(s, true), locks: s.locked || [], ...(await storage()) }; }],
   ['PUT', '/sites/:id/draft', async ([id], b) => { const doc = cleanDoc(b.doc); const s = await change(id, (s) => { if (s.rev !== b.rev) fail('This site was changed in another window.', { conflict: true }); s.draft = doc; s.rev++; s.updated = Date.now(); }); return { rev: s.rev }; }],
   ['PATCH', '/sites/:id', async ([id], b) => ({ site: await card(await change(id, (s) => { if (b.name != null) s.name = String(b.name).trim().slice(0, 80) || 'Untitled'; if (b.domain != null) { s.domain = gh.cleanDomain(b.domain); if (s.published) s.publishedRev = null; } })) })],
   ['POST', '/sites/:id/publish', async ([id], b) => publish(id, b)],
   ['POST', '/sites/:id/unpublish', async ([id]) => { const s = await getSite(id); await gh.unpublish(s); return { site: await card(await change(id, (x) => { x.published = false; x.publishedRev = null; x.url = ''; })) }; }],
   ['GET', '/sites/:id/status', async ([id]) => gh.status(await getSite(id))],
-  ['GET', '/sites/:id/versions', async ([id]) => ({ versions: (await getSite(id)).versions.map(({ id: v, created }) => ({ id: v, created })) })],
+  ['GET', '/sites/:id/versions', async ([id]) => ({ versions: (await getSite(id)).versions.map(({ id: v, created, note }) => ({ id: v, created, note })) })],
   ['POST', '/sites/:id/versions/:v/restore', async ([id, v]) => ({ site: await card(await change(id, (s) => { const x = s.versions.find((y) => y.id === +v) || fail('That version no longer exists.'); s.draft = x.doc; s.rev++; s.updated = Date.now(); }), true) })],
   ['POST', '/sites/:id/duplicate', async ([id]) => {
-    const o = await getSite(id); const n = fresh((o.name + ' copy').slice(0, 80), o.draft);
+    const o = await getSite(id); const n = fresh((o.name + ' copy').slice(0, 80), o.draft, { locked: o.locked });
     const [rows, keys, blobs] = await Promise.all([tx('media', 'readonly', (m) => m.getAll(range(id))), tx('files', 'readonly', (f) => f.getAllKeys(frange(id))), tx('files', 'readonly', (f) => f.getAll(frange(id)))]);
     await tx(['sites', 'media', 'files'], 'readwrite', (s, m, f) => { s.put(n); rows.forEach((r) => m.put({ ...r, site: n.id })); keys.forEach((k, i) => f.put(blobs[i], n.id + k.slice(id.length))); });
     return { site: await card(n, true) };
