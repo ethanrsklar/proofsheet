@@ -33,7 +33,7 @@ export function setPath(o, p, v) {
 export function embedInfo(url) {
   const u = safeUrl(url);
   let m;
-  if ((m = u.match(/^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/i))) {
+  if ((m = u.match(/^https?:\/\/(?:www\.|m\.|music\.)?(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/i))) {
     return { type: 'youtube', src: `https://www.youtube-nocookie.com/embed/${m[1]}`, poster: `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` };
   }
   if ((m = u.match(/^https?:\/\/(?:www\.|player\.)?vimeo\.com\/(?:video\/|channels\/\w+\/)?(\d+)(?:\/(\w+)|\?h=(\w+))?/i))) {
@@ -48,6 +48,20 @@ export function embedInfo(url) {
   }
   if (/^https:\/\/www\.google\.com\/maps\/embed\?/i.test(u)) return { type: 'maps', src: u, height: 420 };
   return null;
+}
+
+// A picture or video slot can hold a YouTube or Vimeo video in place of an uploaded file. It is kept as a short id:
+// yt:<id>, ys:<id> for an upright Short, or vm:<number> with :<key> for an unlisted Vimeo video.
+export const WEB_ID = /^(?:y[ts]:[\w-]{11}|vm:\d{1,14}(?::\w{1,24})?)$/;
+export function webId(url) {
+  const e = embedInfo(url), m = e && /\/(?:embed|video)\/([\w-]+)(?:\?h=(\w+))?/.exec(e.src); if (!m) return '';
+  return e.type === 'youtube' ? (/\/shorts\//i.test(url) ? 'ys:' : 'yt:') + m[1] : e.type === 'vimeo' ? `vm:${m[1]}${m[2] ? ':' + m[2] : ''}` : '';
+}
+export function webVideo(id) {
+  if (!WEB_ID.test(id || '')) return null; const [k, v, h] = id.split(':'), tall = k === 'ys', base = { id, kind: 'video', widths: [], alt: '', tall, w: tall ? 9 : 16, h: tall ? 16 : 9 };
+  if (k === 'vm') { const src = `https://player.vimeo.com/video/${v}?${h ? `h=${h}&` : ''}`; return { ...base, web: 'vimeo', name: 'Vimeo video', poster: '', page: `https://vimeo.com/${v}${h ? '/' + h : ''}`, embed: `https://player.vimeo.com/video/${v}${h ? `?h=${h}` : ''}`, loop: src + 'background=1&dnt=1', src: () => `https://vimeo.com/${v}${h ? '/' + h : ''}` }; }
+  const page = tall ? `https://www.youtube.com/shorts/${v}` : `https://www.youtube.com/watch?v=${v}`, embed = `https://www.youtube-nocookie.com/embed/${v}`;
+  return { ...base, web: 'youtube', name: 'YouTube video', poster: `https://i.ytimg.com/vi/${v}/hqdefault.jpg`, page, embed, loop: `${embed}?autoplay=1&mute=1&controls=0&loop=1&playlist=${v}&playsinline=1&rel=0&disablekb=1&fs=0&iv_load_policy=3&enablejsapi=1`, src: () => page };
 }
 
 /* ---------- dates and money ---------- */

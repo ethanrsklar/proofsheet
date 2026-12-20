@@ -24,6 +24,7 @@
     return reply(400, { error: /_ps\/(quote|checkout)$/.test(p.pathname) ? 'Checkout opens on your published site.' : 'This part works on your published site.' });
   };
 
+  w.PS_STILL = true;
   function wire() {
     w.addEventListener('click', function (e) {
       if (e.defaultPrevented) return;
@@ -37,11 +38,12 @@
       var path = /^([a-z]+:|\/)/i.test(raw) ? u.pathname.replace(/^\/~(?=\/|$)/, '') : '/' + raw.split(/[?#]/)[0];
       post({ type: 'go', path: path, hash: u.hash });
     });
+    d.addEventListener('DOMContentLoaded', function () { if (d.querySelector('.wv[data-src]')) post({ type: 'still' }); });
     w.addEventListener('submit', function (e) { if (e.defaultPrevented) return; e.preventDefault(); note('This is a preview, so nothing was sent.'); });
-    // Video players need more access than this frame has, so they open in a tab.
+    // YouTube and Vimeo need more access than this frame has, so Preview plays their videos on top of it.
     d.addEventListener('click', function (e) {
       var y = e.target.closest('.yt'); if (!y) return; e.stopPropagation(); e.preventDefault();
-      w.open(y.dataset.src, '_blank', 'noopener'); note('The video opened in a new tab. On your published site it plays right here.');
+      post({ type: 'watch', src: y.dataset.src });
     }, true);
     w.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !e.defaultPrevented && !d.querySelector('dialog[open]') && !d.body.classList.contains('menu-open')) post({ type: 'esc' }); }, true);
   }

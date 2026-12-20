@@ -12,6 +12,7 @@ export function liveDoc(doc, from) {
   const pages = doc.pages.filter((p) => p.id === from || isLive(doc, p));
   return { ...doc, pages: pages.filter((p) => p.kind !== 'folder' || pages.some((x) => x.folder === p.id)) };
 }
+const WATCH = /^https:\/\/(www\.youtube-nocookie\.com\/embed\/[\w-]{11}|player\.vimeo\.com\/video\/\d+(\?h=\w+)?)$/;
 const clean = (p) => { let x = p; try { x = decodeURIComponent(p); } catch { /* keep it as it is */ } return x.replace(/^\/+|\/+$/g, '').replace(/(^|\/)index\.html$/, ''); };
 // Finds the page at an address, following the redirects in Settings.
 export function findPage(doc, path, hops = 0) {
@@ -30,7 +31,7 @@ export function livePage(doc, id, { media, siteId, allowCode, path = '' }) {
 
 export function Live({ S, allowCode, onClose }) {
   const doc = useRef(); doc.current ||= liveDoc(S.doc, S.pageId); const d = doc.current;
-  const [trail, setTrail] = useState([{ id: S.pageId, hash: '' }]), [i, setI] = useState(0), [n, setN] = useState(0); const [dev, setDev] = useState(innerWidth < 821 ? 'phone' : 'desktop'); const [dim, setDim] = useState({ w: 0, h: 0 }); const [say, setSay] = useState('');
+  const [trail, setTrail] = useState([{ id: S.pageId, hash: '' }]), [i, setI] = useState(0), [n, setN] = useState(0); const [dev, setDev] = useState(innerWidth < 821 ? 'phone' : 'desktop'); const [dim, setDim] = useState({ w: 0, h: 0 }); const [say, setSay] = useState(''), [watch, setWatch] = useState(''); const told = useRef(false);
   const dlg = useRef(), box = useRef(), frame = useRef(), keep = useRef({ localStorage: {}, sessionStorage: {} }); const now = trail[i]; const st = useRef(); st.current = { now, trail, i };
   const visit = (x) => { const { trail, i } = st.current; setTrail([...trail.slice(0, i + 1), x]); setI(i + 1); };
   const close = () => { const p = st.current.now.id; if (p && p !== S.pageId && S.doc.pages.some((x) => x.id === p)) S.openPage(p); onClose(); };
@@ -47,6 +48,8 @@ export function Live({ S, allowCode, onClose }) {
       }
       if (m.type === 'store' && Object.hasOwn(keep.current, m.name) && m.data && typeof m.data === 'object') keep.current[m.name] = m.data;
       if (m.type === 'note') setSay(String(m.text).slice(0, 200));
+      if (m.type === 'watch' && WATCH.test(m.src)) setWatch(m.src);
+      if (m.type === 'still' && !told.current) { told.current = true; setSay('YouTube and Vimeo backgrounds hold still here. They play on your published site.'); }
       if (m.type === 'esc') shut.current();
       if (m.type === 'go') { const to = findPage(d, String(m.path)); if (to.out) return setSay(`This address forwards to ${to.out}`); visit({ ...to, hash: /^#[\w%-]+$/.test(m.hash) ? m.hash : '' }); }
     };
@@ -54,9 +57,10 @@ export function Live({ S, allowCode, onClose }) {
   }, []);
   const page = d.pages.find((p) => p.id === now.id), pages = d.pages.filter((p) => p.kind === 'page'), small = innerWidth < 821;
   const want = dev === 'desktop' ? Math.max(dim.w, small ? 1200 : 0) : Math.min(dev === 'phone' ? 390 : 820, small && dev === 'phone' ? dim.w : 9999), k = Math.min(1, dim.w / want || 1), h = dev === 'desktop' ? dim.h / k : Math.min(dim.h / k, dev === 'phone' ? (small ? 9999 : 844) : 1180);
-  return html`<dialog class="lvp" ref=${dlg} aria-label="Preview" onCancel=${(e) => { e.preventDefault(); close(); }}><header><div class="ql"><button type="button" class="tx" onClick=${close}>Back to editing</button><${IconBtn} n="back" label="Previous page" disabled=${!i} onClick=${() => setI(i - 1)} /><${IconBtn} n="next" label="Next page" disabled=${i >= trail.length - 1} onClick=${() => setI(i + 1)} /></div>
+  return html`<dialog class="lvp" ref=${dlg} aria-label="Preview" onCancel=${(e) => { e.preventDefault(); if (watch) setWatch(''); else close(); }}><header><div class="ql"><button type="button" class="tx" onClick=${close}>Back to editing</button><${IconBtn} n="back" label="Previous page" disabled=${!i} onClick=${() => setI(i - 1)} /><${IconBtn} n="next" label="Next page" disabled=${i >= trail.length - 1} onClick=${() => setI(i + 1)} /></div>
       <div class="lva"><select aria-label="Page" value=${pages.some((p) => p.id === now.id) ? now.id : ''} onChange=${(e) => e.target.value && visit({ id: e.target.value, hash: '' })}>${!pages.some((p) => p.id === now.id) && html`<option value="">${page ? page.title : 'Page not found'}</option>`}${pages.map((p) => html`<option value=${p.id}>${p.title}</option>`)}</select></div>
       <div class="qr"><span class="devs">${['desktop', 'tablet', 'phone'].map((x) => html`<${IconBtn} n=${x} label=${x[0].toUpperCase() + x.slice(1) + ' view'} active=${dev === x} onClick=${() => setDev(x)} />`)}</span><button type="button" class="tx" onClick=${() => { keep.current = { localStorage: {}, sessionStorage: {} }; setN(n + 1); }}>Restart</button></div></header>
     <div class=${'lvs d-' + dev} ref=${box}>${dim.w > 0 && html`<iframe key=${`${i}-${n}-${now.id}`} ref=${frame} src=${FRAME + now.hash} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-modals" allow="autoplay; fullscreen" title=${`Preview of ${page?.title || 'a missing page'}`} style=${`width:${want}px;height:${h}px;transform:translateX(${Math.max(0, (dim.w - want * k) / 2)}px) scale(${k})`}></iframe>`}</div>
+    ${watch && html`<div class="lvw" onClick=${() => setWatch('')}><iframe src=${watch + (watch.includes('?') ? '&' : '?') + 'autoplay=1'} title="Video" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe><button type="button" class="b" onClick=${() => setWatch('')}>Close video</button></div>`}
     <p class=${'lvn' + (say ? ' on' : '')} role="status">${say}</p></dialog>`;
 }

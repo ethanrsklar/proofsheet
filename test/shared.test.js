@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanRich } from '../shared/sanitize.js';
-import { safeUrl, embedInfo, setPath } from '../shared/util.js';
+import { safeUrl, embedInfo, setPath, webId, webVideo } from '../shared/util.js';
 import { cleanDoc, makeCtx, renderPage } from '../shared/render.js';
 import { TEMPLATES } from '../shared/templates.js';
 import { SECTIONS, newSection } from '../shared/sections.js';
@@ -77,4 +77,15 @@ test('header effects reach the page, and opening animations stay out of the edit
   const h = renderPage(makeCtx({ doc: d, page })), e = renderPage(makeCtx({ doc: d, page, edit: true }));
   assert.match(h, /class="hd hd-left sticky[^"]* ha-roll hc-bold shr in-down/); assert.match(h, /--vc:#ff0000;--vt:#\w+;--vs:400ms/); assert.match(h, /<span class="rl"><span data-t="/); assert.match(h, /<i class="sp" aria-hidden="true">\/<\/i>/);
   assert.doesNotMatch(e, /in-down/); assert.doesNotMatch(h, /bf-/); assert.equal(h.match(/<footer[\s\S]*/)?.[0].includes('class="nk"'), false);
+});
+
+test('a YouTube or Vimeo link works wherever a picture or video does', () => {
+  const id = 'aqz-KE-bpKQ'; assert.equal(webId(`https://youtu.be/${id}?si=abc&t=4`), 'yt:' + id); assert.equal(webId(`https://www.youtube.com/watch?app=desktop&v=${id}`), 'yt:' + id); assert.equal(webId(`https://youtube.com/shorts/${id}`), 'ys:' + id);
+  assert.equal(webId('https://vimeo.com/76979871'), 'vm:76979871'); assert.equal(webId('https://vimeo.com/76979871/8272103f6e?share=copy'), 'vm:76979871:8272103f6e'); assert.equal(webId('https://player.vimeo.com/video/76979871?h=8272103f6e'), 'vm:76979871:8272103f6e');
+  for (const bad of ['', 'https://vimeo.com/', 'https://example.com/watch?v=' + id, 'javascript:alert(1)', 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC']) assert.equal(webId(bad), '', bad);
+  for (const bad of ['yt:"onload="x', 'vm:1:"><script>', 'yt:short', '__proto__']) assert.equal(webVideo(bad), null);
+  const yt = 'yt:' + id, d = cleanDoc({ title: 'T', pages: [{ id: 'homehome', kind: 'page', title: 'Home', slug: 'home', sections: [newSection('hero', { media: yt }), { ...newSection('text'), style: { image: 'vm:76979871:abc' } }, newSection('gallery', { images: [{ id: 'a', media: yt }] }), newSection('tiles', { items: [{ title: 'x', media: yt }] }), newSection('projects', { items: [{ title: 'x', media: yt }] }), newSection('video', { items: [{ url: 'https://youtu.be/' + id }, { url: 'https://youtu.be/' + id, loop: true }] }), newSection('hero', { media: 'yt:"><script>' })] }] });
+  const h = renderPage(makeCtx({ doc: d, page: d.pages[0] }));
+  assert.equal(h.match(/class="wv"/g).length, 5); assert.equal(h.match(/class="yt"/g).length, 2); assert.doesNotMatch(h, /<video|"><script>"/); assert.match(h, /data-wv="vimeo" data-src="https:\/\/player\.vimeo\.com\/video\/76979871\?h=abc&amp;background=1/);
+  assert.doesNotMatch(h, /wvt/); assert.match(renderPage(makeCtx({ doc: d, page: d.pages[0], edit: true })), /wvt/); assert.deepEqual(cleanDoc(d), d);
 });

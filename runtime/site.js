@@ -76,10 +76,44 @@
     if (yt) {
       var f = d.createElement('iframe');
       f.src = yt.dataset.src + (yt.dataset.src.indexOf('?') < 0 ? '?' : '&') + 'autoplay=1'; f.title = yt.getAttribute('aria-label').slice(5);
-      f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; f.style.cssText = yt.style.cssText + ';width:100%;height:auto;border:0;display:block';
+      f.referrerPolicy = 'strict-origin-when-cross-origin'; f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; f.style.cssText = yt.style.cssText + ';width:100%;height:auto;border:0;display:block';
       yt.replaceWith(f); f.focus();
     }
   });
+
+  // YouTube and Vimeo videos in the background. The still stays until the player says that it is playing, so nothing flashes
+  // and a phone that blocks autoplay keeps the still.
+  // YouTube covers the first three seconds of every start with a title and buttons. Those stay out of sight: near the end a
+  // second player starts behind the first, and takes over once its own cover has cleared.
+  function film(w) {
+    var yt = w.dataset.wv === 'youtube', home = new URL(w.dataset.src).origin, front = null, pair = [], due = false;
+    function player() {
+      var f = d.createElement('iframe'), p = { f: f }, poll, wait;
+      p.say = function (m) { if (f.contentWindow) f.contentWindow.postMessage(yt ? JSON.stringify(m) : m, home); };
+      p.run = function (fn, a) { p.say({ event: 'command', func: fn, args: a || [], id: 1, channel: 'widget' }); };
+      var show = function () { var was = front; if (was === p) return; front = p; due = false; f.style.zIndex = 1; f.classList.add('on'); if (was) { was.f.style.zIndex = 0; setTimeout(function () { was.f.classList.remove('on'); was.run('pauseVideo'); }, 900); } };
+      f.src = w.dataset.src; f.allow = 'autoplay'; f.title = 'Background video'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true'); f.referrerPolicy = 'strict-origin-when-cross-origin';
+      if (yt) f.addEventListener('load', function () { var n = 0; poll = setInterval(function () { if (n++ > 40) clearInterval(poll); p.say({ event: 'listening', id: 1, channel: 'widget' }); }, 250); });
+      addEventListener('message', function (e) {
+        if (e.source !== f.contentWindow || e.origin !== home) return; var m = e.data; try { if (typeof m === 'string') m = JSON.parse(m); } catch (x) { return; } if (!m) return;
+        if (yt) {
+          clearInterval(poll); if (m.event === 'onError') return f.remove(); var i = m.info; if (!i || typeof i !== 'object') return;
+          if (i.duration) p.len = i.duration; if (i.playerState !== undefined) { clearTimeout(wait); if (i.playerState === 1) wait = setTimeout(show, 3600); }
+          if (front === p && !due && p.len > 8 && i.currentTime > p.len - 5.5) { due = true; var q = pair[0] === p ? pair[1] : pair[0]; if (q) { q.run('seekTo', [0, true]); q.run('playVideo'); } else player(); }
+          return;
+        }
+        if (m.event === 'ready') { ['play', 'timeupdate', 'error'].forEach(function (v) { p.say({ method: 'addEventListener', value: v }); }); p.say({ method: 'getVideoWidth' }); p.say({ method: 'getVideoHeight' }); }
+        if (m.method === 'getVideoWidth' && m.value > 0) w.vw = m.value; if (m.method === 'getVideoHeight' && m.value > 0) w.vh = m.value; if (w.vw && w.vh) w.style.setProperty('--r', w.vw / w.vh);
+        if (m.event === 'play' || m.event === 'timeupdate') show(); if (m.event === 'error') f.remove();
+      });
+      pair.push(p); w.appendChild(f);
+    }
+    player();
+  }
+  if (!calm && !window.PS_STILL) {
+    var films = $$('.wv[data-src]'), fo = 'IntersectionObserver' in window && new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { fo.unobserve(e.target); film(e.target); } }); }, { rootMargin: '200px' });
+    films.forEach(function (w) { if (fo) fo.observe(w); else film(w); });
+  }
 
   // slideshow
   $$('.g-slideshow').forEach(function (g) {

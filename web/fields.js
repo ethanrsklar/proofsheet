@@ -5,12 +5,13 @@ import { FONTS, fontStack } from '../shared/fonts.js';
 import { cleanFields } from '../shared/sections.js';
 import { mediaFrom } from '../shared/render.js';
 import { DEMO } from '../shared/demo.js';
-import { uid } from '../shared/util.js';
+import { uid, webId, webVideo } from '../shared/util.js';
 import { variantsOf, COLLECTIONS } from '../shared/collections.js';
 
 export function thumbUrl(id, media, siteId) {
   if (!id) return null;
   if (id.startsWith('demo:')) { const d = DEMO[id.slice(5)]; return d && `${BASE}/_ps/demo/${id.slice(5)}-${d.widths[0]}.webp`; }
+  const w = webVideo(id); if (w) return w.poster || null;
   const m = media[id]; return m && m.kind === 'image' ? mediaFrom(m, siteId).src(480) : null;
 }
 
@@ -40,10 +41,15 @@ const POSN = ['Top left', 'Top center', 'Top right', 'Middle left', 'Middle', 'M
 const Position = ({ f, v, set }) => html`<${Wrap} f=${f} group><div class="pos">${POS.map((p, i) => html`<button type="button" aria-label=${POSN[i]} title=${POSN[i]} aria-pressed=${v === p} onClick=${() => set(p)}></button>`)}</div><//>`;
 const Scheme = ({ f, v, set, c }) => { const t = c.doc.theme; const bg = { base: t.bg, tint: t.tint, inverse: t.fg, accent: t.accent }; const fg = { base: t.fg, tint: t.fg, inverse: t.bg, accent: t.bg }; return html`<${Wrap} f=${f} group><div class="sch">${f.options.map(([o, l]) => html`<button type="button" aria-pressed=${v === o} onClick=${() => set(o)}><i style=${`background:${bg[o]};color:${fg[o]}`}>Aa</i>${l}</button>`)}</div><//>`; };
 
+// Takes a YouTube or Vimeo link in place of a file.
+export function VideoLink({ onAdd }) {
+  const [t, setT] = useState(''); const id = webId(t.trim()), bad = t.trim().length > 8 && !id;
+  return html`<div class="vlk"><input type="text" inputmode="url" aria-label="YouTube or Vimeo link" placeholder="Or paste a YouTube or Vimeo link" value=${t} onInput=${(e) => { const x = e.target.value, i = webId(x.trim()); if (i && e.inputType === 'insertFromPaste') { setT(''); onAdd(i); } else setT(x); }} onKeyDown=${(e) => { if (e.key === 'Enter' && id) { e.preventDefault(); setT(''); onAdd(id); } }} />${id && html`<button type="button" class="b sm" onClick=${() => { setT(''); onAdd(id); }}>Use video</button>`}${bad && html`<small>That is not a link to one YouTube or Vimeo video.</small>`}</div>`;
+}
 export function MediaField({ f, v, set, c }) {
-  const u = thumbUrl(v, c.media, c.siteId), m = c.media[v];
+  const web = webVideo(v), u = thumbUrl(v, c.media, c.siteId), m = web || c.media[v], films = f.accept === 'visual' || !f.accept;
   const pick = () => c.pickMedia({ accept: f.accept || 'visual' }).then((r) => r && set(r[0]));
-  return html`<${Wrap} f=${f} group><div class="med">${v ? html`<button type="button" class="mth" onClick=${pick} aria-label=${'Change ' + f.label.toLowerCase()}>${u ? html`<img src=${u} alt="" />` : html`<span>${m ? m.name : 'File removed'}</span>`}</button><div><button type="button" class="b ghost sm" onClick=${pick}>Change</button><button type="button" class="b ghost sm" onClick=${() => set('')}>Remove</button>${u && c.setFocus && html`<button type="button" class="b ghost sm" onClick=${() => c.setFocus(v, u)}>Focal point</button>`}${m?.kind === 'image' && c.editImage && m.ext !== 'svg' && html`<button type="button" class="b ghost sm" onClick=${() => c.editImage(m).then((id) => id && set(id))}>Edit image</button>`}</div>` : html`<button type="button" class="b ghost full" onClick=${pick}>Choose ${f.accept === 'audio' ? 'audio' : f.accept === 'video' ? 'a video' : 'a file'}</button>`}</div><//>`;
+  return html`<${Wrap} f=${f} group><div class="med">${v ? html`<button type="button" class="mth" onClick=${pick} aria-label=${'Change ' + f.label.toLowerCase()}>${u ? html`<img src=${u} alt="" />` : html`<span>${m ? m.name : 'File removed'}</span>`}</button><div><button type="button" class="b ghost sm" onClick=${pick}>Change</button><button type="button" class="b ghost sm" onClick=${() => set('')}>Remove</button>${web && html`<a class="b ghost sm" href=${web.page} target="_blank" rel="noopener">Watch</a>`}${u && !web && c.setFocus && html`<button type="button" class="b ghost sm" onClick=${() => c.setFocus(v, u)}>Focal point</button>`}${m?.kind === 'image' && c.editImage && m.ext !== 'svg' && html`<button type="button" class="b ghost sm" onClick=${() => c.editImage(m).then((id) => id && set(id))}>Edit image</button>`}</div>` : html`<button type="button" class="b ghost full" onClick=${pick}>Choose ${f.accept === 'audio' ? 'audio' : f.accept === 'video' ? 'a video' : 'a file'}</button>`}</div>${films && !v && html`<${VideoLink} onAdd=${set} />`}<//>`;
 }
 export function LinkField({ f, v, set, c }) {
   const isPage = /^page:/.test(v || ''), isFile = /^media:/.test(v || ''); const [web, setWeb] = useState(!!v && !isPage && !isFile);
@@ -65,8 +71,8 @@ export function Gallery({ f, v = [], set, c }) {
   const [sel, setSel] = useState(null); const it = v.find((x) => x.id === sel);
   const add = () => c.pickMedia({ accept: 'visual', multi: true }).then((r) => r && set([...v, ...r.map((m) => ({ id: uid(), media: m, caption: '', href: '' }))]));
   return html`<div class="f" role="group" aria-label=${f.label}><span>${f.label} <em>${v.length || ''}</em></span><button type="button" class="b full" onClick=${add}><${Icon} n="plus" s="16" /> Add images</button>
-    <${Sortable} items=${v} cls="tiles" onMove=${(a, b) => set(move([...v], a, b))}>${(x, i, h) => { const u = thumbUrl(x.media, c.media, c.siteId); return html`<button type="button" ...${h} class=${'tile' + (sel === x.id ? ' on' : '')} aria-label=${`Image ${i + 1}${x.caption ? ', ' + x.caption : ''}`} onClick=${() => setSel(sel === x.id ? null : x.id)}>${u ? html`<img src=${u} alt="" loading="lazy" draggable=${false} />` : html`<span>${c.media[x.media]?.name || 'Removed'}</span>`}</button>`; }}<//>
-    ${it && html`<div class="sub"><${Fields} fields=${[{ key: 'caption', type: 'text', label: 'Caption' }, { key: 'href', type: 'link', label: 'Link instead of opening full screen' }]} value=${it} onChange=${(k, x, live) => set(v.map((y) => (y.id === sel ? { ...y, [k]: x } : y)), live)} c=${c} /><div class="row">${!it.media.startsWith('demo:') && html`<button type="button" class="b ghost sm" onClick=${() => c.editAlt(it.media)}>Describe image</button>`}<button type="button" class="b ghost sm" onClick=${() => { set(v.filter((y) => y.id !== sel)); setSel(null); }}>Remove from gallery</button></div></div>`}</div>`;
+    <${Sortable} items=${v} cls="tiles" onMove=${(a, b) => set(move([...v], a, b))}>${(x, i, h) => { const u = thumbUrl(x.media, c.media, c.siteId); return html`<button type="button" ...${h} class=${'tile' + (sel === x.id ? ' on' : '')} aria-label=${`Image ${i + 1}${x.caption ? ', ' + x.caption : ''}`} onClick=${() => setSel(sel === x.id ? null : x.id)}>${u ? html`<img src=${u} alt="" loading="lazy" draggable=${false} />` : html`<span>${webVideo(x.media)?.name || c.media[x.media]?.name || 'Removed'}</span>`}</button>`; }}<//>
+    ${it && html`<div class="sub"><${Fields} fields=${[{ key: 'caption', type: 'text', label: 'Caption' }, { key: 'href', type: 'link', label: 'Link instead of opening full screen' }]} value=${it} onChange=${(k, x, live) => set(v.map((y) => (y.id === sel ? { ...y, [k]: x } : y)), live)} c=${c} /><div class="row">${!it.media.includes(':') && html`<button type="button" class="b ghost sm" onClick=${() => c.editAlt(it.media)}>Describe image</button>`}<button type="button" class="b ghost sm" onClick=${() => { set(v.filter((y) => y.id !== sel)); setSel(null); }}>Remove from gallery</button></div></div>`}</div>`;
 }
 // Variants are worked out from the options. This fills in a row for each so prices and codes can be set.
 const Variants = (p) => { const all = variantsOf(p.value || {}); return html`${all.length > 0 && html`<p class="lede">${all.length} ${all.length === 1 ? 'combination' : 'combinations'} from your options. Add a row for any that needs its own price, SKU or photo.</p>`}<${Items} ...${p} />${all.length > (p.v?.length || 0) && html`<button type="button" class="b ghost full vfill" onClick=${() => p.set(all.map((x) => p.v.find((y) => y.name.toLowerCase().replace(/\s*\/\s*/g, '/') === x.name.toLowerCase().replace(/\s*\/\s*/g, '/')) || { id: uid(), name: x.name, sku: '', price: 0, image: '', sold: false }))}>Add a row for each</button>`}`; };

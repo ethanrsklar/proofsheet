@@ -94,7 +94,7 @@ export async function upload(siteId, file, onProgress) {
   const [kind, ext, mime] = await sniff(file);
   if (kind === 'heic') fail('iPhone HEIC photos are not supported here. Export it as JPG and retry.');
   if (!kind) fail('This file type is not supported. Use JPG, PNG, WebP, AVIF, GIF or SVG images, MP4 or WebM video, MP3, M4A, WAV, OGG or FLAC audio, or PDF.');
-  if ((kind !== 'image' || ext === 'gif' || ext === 'svg') && file.size > MAX_FILE) fail('Files can be up to 25 MB here. Put longer videos on YouTube or Vimeo and paste the link.');
+  if ((kind !== 'image' || ext === 'gif' || ext === 'svg') && file.size > MAX_FILE) fail('Files can be up to 25 MB here. For a longer video, put it on YouTube or Vimeo and paste its link instead.');
   onProgress(1);
   let r = { w: null, h: null, widths: [], color: null, out: { [`file.${ext}`]: new Blob([file], { type: mime }) } };
   if (ext === 'svg') { const u = URL.createObjectURL(r.out['file.svg']); const i = new Image(); i.src = u; await i.decode().catch(() => {}); r.w = i.naturalWidth || 300; r.h = i.naturalHeight || 150; URL.revokeObjectURL(u); }

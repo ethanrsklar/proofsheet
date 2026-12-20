@@ -1,7 +1,7 @@
 import { html, useState, useRef, useEffect } from '../vendor/preact.js';
 import { Icon, IconBtn, Modal, Menu, upload, del, patch, ask, toast, fail, size } from './ui.js';
 import { LOCAL } from './env.js';
-import { thumbUrl } from './fields.js';
+import { thumbUrl, VideoLink } from './fields.js';
 import { DEMO } from '../shared/demo.js';
 
 const FITS = { visual: ['image', 'video'], image: ['image'], video: ['video'], audio: ['audio'], any: ['file', 'image', 'audio', 'video', 'font'], font: ['font'] };
@@ -45,6 +45,7 @@ export function Library({ siteId, media, setMedia, storage, setUsage, accept = '
       ${onPick && (accept === 'visual' || accept === 'image') && html`<button type="button" class="b ghost" aria-pressed=${demo} onClick=${() => setDemo(!demo)}>${demo ? 'Your files' : 'Placeholder images'}</button>`}
       ${storage && html`<span class="stor"><i style=${`width:${Math.min(100, (storage.usage / storage.quota) * 100)}%`}></i></span><small>${LOCAL ? `${size(storage.usage)} used, ${size(storage.quota)} free in this browser` : `${size(storage.usage)} of ${size(storage.quota)} used`}</small>`}
       ${onPick && html`<button type="button" class="b push" disabled=${!sel.length} onClick=${() => onPick(sel)}>${multi && sel.length > 1 ? `Use ${sel.length} files` : 'Use this file'}</button>`}</div>
+    ${onPick && (accept === 'visual' || accept === 'video') && html`<${VideoLink} onAdd=${(id) => onPick([...(multi ? sel : []), id])} />`}
     ${jobs.length > 0 && html`<ul class="jobs">${jobs.map((j) => html`<li key=${j.id} class=${j.err ? 'bad' : ''}><span>${j.file.name}</span>${j.err ? html`<em>${j.err}</em><${IconBtn} n="x" label="Dismiss" onClick=${() => setJobs(jobs.filter((x) => x !== j))} />` : html`<progress max="1" value=${j.p}></progress><em>${j.p >= 1 ? 'Processing' : Math.round(j.p * 100) + '%'}</em>`}</li>`)}</ul>`}
     ${demo ? html`<div class="mgrid">${Object.keys(DEMO).map((k) => cell({ id: 'demo:' + k, name: k, kind: 'image', demo: true }, thumbUrl('demo:' + k)))}</div>`
       : list.length ? html`<div class="mgrid">${list.map((m) => cell(m, thumbUrl(m.id, media, siteId)))}</div>`

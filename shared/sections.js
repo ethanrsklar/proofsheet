@@ -1,7 +1,7 @@
 // Section types. Each one declares its editable fields (the editor builds its form from
 // these) and a render function that returns HTML. Rendering runs in Node for published
 // sites and in the browser for the live preview, so nothing here may touch the DOM.
-import { esc, uid, clamp, safeUrl, embedInfo, isHex } from './util.js';
+import { esc, uid, clamp, safeUrl, embedInfo, isHex, webId, webVideo, WEB_ID } from './util.js';
 import { cleanRich } from './sanitize.js';
 import { cleanField } from './theme.js';
 import { more } from './blocks.js';
@@ -24,11 +24,24 @@ const buttons = (c, list) => {
 };
 const empty = (c, what) => (c.edit ? `<div class="ph"><span>${esc(what)}</span></div>` : '');
 
+// A silent, looping video that stands in for a picture. Videos on YouTube and Vimeo start from a still; site.js adds the player.
+// crop is the shape to take in running text. Without one it fills the box around it.
+export function clip(c, m, crop) {
+  if (!m.web) return `<video src="${esc(m.src())}" autoplay muted loop playsinline${crop ? ratio(crop) : ''}></video>`;
+  const st = crop ? ` style="aspect-ratio:${crop === 'auto' ? `${m.w}/${m.h}` : crop};height:auto"` : '', still = m.still ? c.img(m.still, { sizes: '100vw', r: '' }) : m.poster ? `<img src="${m.poster}" alt="" loading="lazy">` : '';
+  return `<div class="wv${m.tall ? ' tall' : ''}${m.still ? ' own' : ''}" data-wv="${m.web}" data-src="${esc(m.loop)}"${st}>${still}${c.edit ? `<span class="wvt">${m.name}, plays on your site</span>` : ''}</div>`;
+}
+// A still with a play button. The player loads after a click.
+export function playBtn(c, m, title, crop, poster) {
+  return `<button type="button" class="yt" data-src="${esc(m.embed)}" aria-label="${esc(`Play ${title || 'video'}`)}" style="aspect-ratio:${crop}">${poster ? c.img(poster, { sizes: '100vw', r: '' }) : m.poster ? `<img src="${m.poster}" alt="" loading="lazy">` : ''}${PLAY}</button>`;
+}
+
 /* ---------- gallery ---------- */
 function galleryItem(c, s, it, i, { sizes, r, style = '', eager } = {}) {
   const m = c.media(it.media);
   if (!m) return c.edit ? `<figure class="gi"${style}><div class="ph"${ratio(r === 'auto' ? '3/2' : r)}><span>Missing image</span></div></figure>` : '';
   const cap = it.caption ? `<figcaption>${esc(it.caption)}</figcaption>` : '';
+  if (m.web) return `<figure class="gi"${style}><div class="im">${playBtn(c, m, it.caption, r === 'auto' ? `${m.w}/${m.h}` : r)}</div>${s.captions !== 'off' ? cap : ''}</figure>`;
   const pic = m.kind === 'video'
     ? `<video src="${m.src()}" muted loop playsinline autoplay preload="metadata"${ratio(r)}></video>`
     : c.img(m, { sizes, r, alt: it.caption, eager });
@@ -79,23 +92,19 @@ const ARROW_R = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="tr
 const PLAY = '<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="rgba(0,0,0,.45)" stroke="#fff" stroke-width="1.5"/><path d="M26 20l20 12-20 12z" fill="#fff"/></svg>';
 
 /* ---------- video ---------- */
-function videoItem(c, it, r) {
+export function videoItem(c, it, r) {
   const m = c.media(it.media);
   const poster = c.media(it.poster);
   const cap = (it.title ? `<strong>${esc(it.title)}</strong>` : '') + (it.caption ? `<span>${esc(it.caption)}</span>` : '');
   const fc = cap ? `<figcaption>${cap}</figcaption>` : '';
   const st = ` style="aspect-ratio:${r === 'auto' ? '16/9' : r}"`;
-  if (m && m.kind === 'video') {
+  const w = m?.web ? m : webVideo(webId(it.url));
+  if (m && m.kind === 'video' && !m.web) {
     const p = poster ? ` poster="${esc(poster.src(1600))}"` : '';
     const attrs = it.loop ? 'autoplay muted loop playsinline' : `controls playsinline preload="${poster ? 'none' : 'metadata'}"`;
     return `<figure class="vi"><div class="im"><video src="${m.src()}" ${attrs}${p}${st}></video></div>${fc}</figure>`;
   }
-  const e = embedInfo(it.url);
-  if (e && (e.type === 'youtube' || e.type === 'vimeo')) {
-    const bg = poster ? c.img(poster, { sizes: '100vw', r: '' }) : e.poster ? `<img src="${e.poster}" alt="" loading="lazy">` : '';
-    const label = esc(`Play ${it.title || 'video'}`);
-    return `<figure class="vi"><div class="im"><button type="button" class="yt" data-src="${esc(e.src)}" aria-label="${label}"${st}>${bg}${PLAY}</button></div>${fc}</figure>`;
-  }
+  if (w) return `<figure class="vi"><div class="im">${it.loop ? clip(c, { ...w, still: poster }, r === 'auto' ? '16/9' : r) : playBtn(c, w, it.title, r === 'auto' ? '16/9' : r, poster)}</div>${fc}</figure>`;
   if (poster) return `<figure class="vi"><div class="im">${c.img(poster, { sizes: '100vw', r: r === 'auto' ? '16/9' : r })}</div>${fc}</figure>`;
   return c.edit ? `<figure class="vi"><div class="ph"${st}><span>Paste a YouTube or Vimeo link, or upload a video</span></div>${fc}</figure>` : '';
 }
@@ -122,12 +131,12 @@ export const SECTIONS = {
     preset: { heading: 'Your name here', text: '<p>Say what you make in one line.</p>' },
     render(c, s) {
       const m = c.media(s.media);
-      const vis = m ? (m.kind === 'video' ? `<video src="${m.src()}" autoplay muted loop playsinline></video>` : c.img(m, { sizes: s.variant === 'split' ? '(max-width:800px) 100vw, 50vw' : '100vw', r: '', eager: true })) : empty(c, 'Add an image or video');
+      const vis = m ? (m.kind === 'video' ? clip(c, m) : c.img(m, { sizes: s.variant === 'split' ? '(max-width:800px) 100vw, 50vw' : '100vw', r: '', eager: true })) : empty(c, 'Add an image or video');
       const len = Math.max(4, Math.max(...(s.heading || 'x').split('\n').map((l) => l.length)));
       const txt = `<div class="ht">${c.text(s, 'heading', c.first ? 'h1' : 'h2', `h1 sz-${s.size}`, 'Heading', s.size === 'fit' ? ` style="--len:${len}"` : '')}${c.rich(s, 'text', 'lead', 'Text')}${buttons(c, s.buttons)}</div>`;
       const st = `style="--h:${s.height}"`;
       if (s.variant === 'statement') return `<div class="hero h-statement p-${s.pos}" ${st}>${txt}</div>`;
-      if (s.variant === 'collage') return `<div class="hero h-collage" ${st}>${txt}<div class="clg n${Math.min(5, s.images.length)}">${s.images.length ? s.images.slice(0, 5).map((x) => { const k = c.media(x.media); return k ? `<div class="im">${k.kind === 'video' ? `<video src="${k.src()}" autoplay muted loop playsinline></video>` : c.img(k, { sizes: '(max-width:800px) 60vw, 34vw', r: '', eager: true })}</div>` : ''; }).join('') : empty(c, 'Choose up to five images')}</div></div>`;
+      if (s.variant === 'collage') return `<div class="hero h-collage" ${st}>${txt}<div class="clg n${Math.min(5, s.images.length)}">${s.images.length ? s.images.slice(0, 5).map((x) => { const k = c.media(x.media); return k ? `<div class="im">${k.kind === 'video' ? clip(c, k) : c.img(k, { sizes: '(max-width:800px) 60vw, 34vw', r: '', eager: true })}</div>` : ''; }).join('') : empty(c, 'Choose up to five images')}</div></div>`;
       if (s.variant === 'split') return `<div class="hero h-split${s.flip ? ' flip' : ''} tr-${s.treat}" ${st}>${txt}<div class="hv">${vis}</div></div>`;
       if (s.variant === 'below') return `<div class="hero h-below tr-${s.treat}" ${st}><div class="hv">${vis}</div>${txt}</div>`;
       return `<div class="hero h-cover p-${s.pos} tr-${s.treat}${s.zoom ? ' kb' : ''}${m ? ' has-m' : ''}" ${st}><div class="hv">${vis}${m ? `<i style="opacity:${s.overlay / 100}"></i>` : ''}</div>${txt}</div>`;
@@ -167,7 +176,7 @@ export const SECTIONS = {
     render(c, s) {
       const it = s.items.map((p, i) => {
         const m = c.media(p.media);
-        const vis = m ? (m.kind === 'video' ? `<video src="${m.src()}" autoplay muted loop playsinline${ratio(s.ratio)}></video>` : c.img(m, { sizes: '(max-width:640px) 100vw, 60vw', r: s.variant === 'list' ? 'auto' : s.ratio })) : c.edit ? `<div class="ph"${ratio(s.ratio === 'auto' ? '4/3' : s.ratio)}><span>Add a cover</span></div>` : '';
+        const vis = m ? (m.kind === 'video' ? clip(c, m, s.ratio) : c.img(m, { sizes: '(max-width:640px) 100vw, 60vw', r: s.variant === 'list' ? 'auto' : s.ratio })) : c.edit ? `<div class="ph"${ratio(s.ratio === 'auto' ? '4/3' : s.ratio)}><span>Add a cover</span></div>` : '';
         const t = `<span class="pt">${c.text(s, `items.${i}.title`, 'span', 'h3', 'Title')}${c.text(s, `items.${i}.meta`, 'span', 'meta', 'Detail')}</span>`;
         return `<a class="pj" ${c.href(p.href)}>${vis ? `<span class="im">${vis}</span>` : ''}${t}</a>`;
       }).join('');
@@ -183,7 +192,7 @@ export const SECTIONS = {
       { key: 'gap', type: 'range', label: 'Gap', min: 0, max: 40, step: 2, unit: 'px', def: 14 }],
     preset: { items: [{ title: 'What you do best', body: 'One line about it.', size: 'l', tone: 'glow' }, { title: 'Something else', size: 'w', tone: 'accent' }, { title: 'A fact', tone: 'tint' }, { title: 'Another', tone: 'deep' }] },
     render: (c, s) => `${heading(c, s)}${c.rich(s, 'text', 'intro', '')}<div class="tls" style="--gap:${s.gap}px">${s.items.map((q, i) => {
-      const m = c.media(q.media); const vis = m ? (m.kind === 'video' ? `<video src="${m.src()}" autoplay muted loop playsinline></video>` : c.img(m, { sizes: '(max-width:720px) 100vw, 50vw', r: '' })) : '';
+      const m = c.media(q.media); const vis = m ? (m.kind === 'video' ? clip(c, m) : c.img(m, { sizes: '(max-width:720px) 100vw, 50vw', r: '' })) : '';
       const tag = q.href ? 'a' : 'div';
       return `<${tag} class="tl z-${q.size} tn-${q.tone}${m ? ' has-i' : ''}"${q.href ? ' ' + c.href(q.href) : ''}>${vis}<span class="tt">${c.text(s, `items.${i}.title`, 'strong', 'h3', 'Title')}${c.text(s, `items.${i}.body`, 'span', 'pre', m ? '' : 'Text')}</span></${tag}>`;
     }).join('')}</div>`
@@ -224,7 +233,7 @@ export const SECTIONS = {
     preset: { heading: 'About', body: '<p>Who you are, where you work and what you like to make.</p>' },
     render(c, s) {
       const m = c.media(s.media);
-      const vis = m ? (m.kind === 'video' ? `<video src="${m.src()}" autoplay muted loop playsinline${ratio(s.ratio)}></video>` : c.img(m, { sizes: `(max-width:800px) 100vw, ${s.split}vw`, r: s.ratio })) : empty(c, 'Add an image');
+      const vis = m ? (m.kind === 'video' ? clip(c, m, s.ratio) : c.img(m, { sizes: `(max-width:800px) 100vw, ${s.split}vw`, r: s.ratio })) : empty(c, 'Add an image');
       return `<div class="it it-${s.variant}" style="--w:${s.split}%;align-items:${s.valign}"><div class="itv im sh-${s.shape}">${vis}</div><div class="itt">${heading(c, s)}${c.rich(s, 'body', 'prose', 'Text')}${buttons(c, s.buttons)}</div></div>`;
     }
   },
@@ -234,7 +243,7 @@ export const SECTIONS = {
     style: { width: 'wide' },
     fields: [HEAD, { key: 'items', type: 'items', label: 'Videos', max: 60, title: 'title', fields: [
       { key: 'url', type: 'text', label: 'YouTube or Vimeo link' }, { key: 'media', type: 'media', label: 'Or an uploaded video', accept: 'video' }, { key: 'poster', type: 'media', label: 'Cover image', accept: 'image' },
-      { key: 'title', type: 'text', label: 'Title' }, { key: 'caption', type: 'text', label: 'Caption' }, { key: 'loop', type: 'toggle', label: 'Play silently on a loop', hint: 'Uploaded videos only' }] },
+      { key: 'title', type: 'text', label: 'Title' }, { key: 'caption', type: 'text', label: 'Caption' }, { key: 'loop', type: 'toggle', label: 'Play silently on a loop', hint: 'Good for showreels and moving stills' }] },
       { key: 'columns', type: 'range', label: 'Columns', min: 1, max: 4, step: 1, def: 1 }, { key: 'gap', type: 'range', label: 'Gap', min: 0, max: 80, step: 2, unit: 'px', def: 28 }, { key: 'ratio', type: 'select', label: 'Shape', options: RATIOS.slice(1), def: '16/9' }],
     preset: { items: [{}] },
     render: (c, s) => `${heading(c, s)}<div class="vids v-${s.variant}" style="--n:${s.columns};--gap:${s.gap}px">${s.items.map((i) => videoItem(c, i, s.ratio)).join('')}</div>`
@@ -338,7 +347,7 @@ export const SECTIONS = {
     label: 'Embed', group: 'More', hint: 'Spotify, SoundCloud, YouTube, Vimeo, Google Maps', style: { width: 'content' },
     fields: [HEAD, { key: 'url', type: 'text', label: 'Link', ph: 'Paste a share link' }, { key: 'height', type: 'range', label: 'Height', min: 0, max: 900, step: 10, unit: 'px', def: 0, hint: '0 uses the standard height' }],
     render(c, s) {
-      const e = embedInfo(s.url);
+      const e = embedInfo(s.url), film = webVideo(webId(s.url)); if (film) return `${heading(c, s)}<div class="im">${playBtn(c, film, s.heading, `${film.w}/${film.h}`)}</div>`;
       if (!e) return heading(c, s) + empty(c, s.url ? 'That link is not supported. Try Spotify, SoundCloud, YouTube, Vimeo or a Google Maps embed link.' : 'Paste a link in the panel');
       if (c.edit) return `${heading(c, s)}<div class="ph" style="${e.height || s.height ? `height:${s.height || e.height}px` : 'aspect-ratio:16/9'}"><span>${esc(e.type[0].toUpperCase() + e.type.slice(1))} appears here on your site</span></div>`;
       return `${heading(c, s)}<iframe class="emb" src="${esc(e.src)}" title="${esc(s.heading || e.type)}" loading="lazy" allow="encrypted-media; fullscreen; picture-in-picture" style="${e.height || s.height ? `height:${s.height || e.height}px` : 'aspect-ratio:16/9'}"></iframe>`;
@@ -356,7 +365,7 @@ export const SECTIONS = {
   }
 };
 
-Object.assign(SECTIONS, more({ opt, HEAD, BTN, RATIOS, heading, button, buttons, empty, videoItem, SECTIONS }));
+Object.assign(SECTIONS, more({ opt, HEAD, BTN, RATIOS, heading, button, buttons, empty, videoItem, clip, playBtn, SECTIONS }));
 
 const PAD = opt(['none', 'None'], ['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']);
 export const STYLE_FIELDS = [
@@ -381,7 +390,7 @@ export const STYLE_FIELDS = [
 
 /* ---------- cleaning ---------- */
 const str = (v, n) => String(v ?? '').replace(/\u0000/g, '').slice(0, n);
-const mediaId = (v) => (typeof v === 'string' && /^(demo:)?[\w-]{1,40}$/.test(v) ? v : '');
+const mediaId = (v) => (typeof v === 'string' && (/^(demo:)?[\w-]{1,40}$/.test(v) || WEB_ID.test(v)) ? v : '');
 const arr = (v, n) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === 'object').slice(0, n);
 export function cleanValue(f, v) {
   switch (f.type) {

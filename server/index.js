@@ -60,7 +60,7 @@ server.get('/robots.txt', (_, res) => res.type('text').send('User-agent: *\nDisa
 server.use((req, res, next) => {
   if (req.method !== 'GET' || /\.\w+$/.test(req.path)) return next();
   res.set({
-    'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i.ytimg.com; media-src 'self' blob:; font-src 'self'; connect-src 'self'; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
     'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'Cache-Control': 'no-cache', ...(config.scheme === 'https' ? { 'Strict-Transport-Security': 'max-age=31536000' } : {})
   }).type('html').send(html);
 });

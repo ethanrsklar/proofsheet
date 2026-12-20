@@ -1,8 +1,8 @@
 // Turns a site document into HTML. Used for published pages, the live preview and exports.
-import { esc, safeUrl, slugify, uid, isHex, getPath, isTz, allSections, wordsOf } from './util.js';
+import { esc, safeUrl, slugify, uid, isHex, getPath, isTz, allSections, wordsOf, webVideo, WEB_ID } from './util.js';
 import { cleanRich, plain } from './sanitize.js';
 import { cleanTheme, cleanField, themeCss, readableOn, contrast, scheme, mix } from './theme.js';
-import { SECTIONS, cleanSection, cleanFields } from './sections.js';
+import { SECTIONS, cleanSection, cleanFields, clip } from './sections.js';
 import { wrap } from './grid.js';
 import { COLLECTIONS, GROUPS, itemTop, itemEnd, isLive, accessOf, pathOf, parentOf, usesStore, jsonLd } from './collections.js';
 import { DEMO } from './demo.js';
@@ -66,7 +66,7 @@ export const SOCIAL = ['Instagram', 'YouTube', 'Vimeo', 'TikTok', 'Behance', 'Li
 
 const str = (v, n) => String(v ?? '').replace(/\u0000/g, '').slice(0, n);
 const clean = cleanFields;
-const mediaId = (v) => (typeof v === 'string' && /^(demo:)?[\w-]{1,40}$/.test(v) ? v : '');
+const mediaId = (v) => (typeof v === 'string' && (/^(demo:)?[\w-]{1,40}$/.test(v) || WEB_ID.test(v)) ? v : '');
 
 // Accepts anything and returns a complete, well-formed document.
 export function cleanDoc(d) {
@@ -130,7 +130,7 @@ export function makeCtx({ doc, page, media = {}, siteId = '', edit = false, isSt
   const c = {
     doc, page, edit, static: isStatic, allowCode, appUrl, base, first: false, live: !!live, ...(live || {}), // `live` carries what only a server knows: stock, comments, totals raised.
     socials: () => socials(c), video: (d) => (d.video || d.media ? SECTIONS.video.render(c, { variant: 'grid', columns: 1, gap: 0, ratio: '16/9', items: [{ url: d.video, media: d.media, poster: d.image, title: '', caption: '' }] }) : ''),
-    media(id) { if (!id) return null; return (cache[id] ??= id.startsWith('demo:') ? demoMedia(id, base) : Object.hasOwn(media, id) ? mediaFrom(media[id], siteId) : null); },
+    media(id) { if (!id) return null; return (cache[id] ??= id.startsWith('demo:') ? demoMedia(id, base) : webVideo(id) || ( Object.hasOwn(media, id) ? mediaFrom(media[id], siteId) : null)); },
     img(m, { sizes = '100vw', r = 'auto', alt, eager } = {}) {
       const set = m.widths.length > 1 ? ` srcset="${m.widths.map((w) => `${esc(m.src(w))} ${w}w`).join(', ')}" sizes="${sizes}"` : '';
       const st = [`background-color:${isHex(m.color) ? m.color : 'transparent'}`];
@@ -181,7 +181,7 @@ export function renderSection(s, c, i) {
   const cls = ['s', 's-' + s.type, st.scheme !== 'base' ? 'sc-' + st.scheme : '', 'w-' + st.width, 'al-' + st.align, 'pt-' + st.padTop, 'pb-' + st.padBottom, st.line ? 'ln' : '', st.edge !== 'none' ? 'eg eg-' + st.edge : '', pic ? `has-bg ink-${st.ink}${st.still ? ' still' : ''} lk-${st.look}${st.kb && !st.still ? ' bkb' : ''}` : '', st.show !== 'all' ? 'on-' + st.show : '', s.hidden ? 'is-hidden' : ''].filter(Boolean).join(' ');
   if (st.edge !== 'none') css = css ? css.replace('style="', `style="z-index:${120 - i};`) : ` style="z-index:${120 - i}"`;
   const fx = st.fx && st.fx !== 'none' ? `<div class="fx fx-${st.fx}" aria-hidden="true"><i></i><b></b></div>` : '';
-  return `<section class="${cls}"${st.anchor ? ` id="${esc(st.anchor)}"` : ''}${c.edit ? ` data-s="${s.id}" data-label="${esc(d.label)}"` : ''}${css}>${pic ? `<div class="bgi">${pic.kind === 'video' ? `<video src="${esc(pic.src())}" autoplay muted loop playsinline></video>` : c.img(pic, { r: '', eager: i === 0 })}${st.dim ? `<i style="opacity:${st.dim / 100}"></i>` : ''}</div>` : ''}${fx}<div class="in">${inner || `<div class="ph"><span>${esc(d.label)}</span></div>`}</div></section>`;
+  return `<section class="${cls}"${st.anchor ? ` id="${esc(st.anchor)}"` : ''}${c.edit ? ` data-s="${s.id}" data-label="${esc(d.label)}"` : ''}${css}>${pic ? `<div class="bgi">${pic.kind === 'video' ? clip(c, pic) : c.img(pic, { r: '', eager: i === 0 })}${st.dim ? `<i style="opacity:${st.dim / 100}"></i>` : ''}</div>` : ''}${fx}<div class="in">${inner || `<div class="ph"><span>${esc(d.label)}</span></div>`}</div></section>`;
 }
 
 const socials = (c) => {
@@ -273,10 +273,12 @@ export const bodyClass = (doc) => ['ps', 'hv-' + doc.theme.hover, 'b-' + doc.the
 const safeCss = (s) => String(s || '').replace(/<\/?(style|script)/gi, '').replace(/<!--/g, '');
 
 const customFonts = (c) => c.doc.fonts.map((f) => { const m = c.media(f.media); return m ? `@font-face{font-family:"c-${f.media}";src:url("${esc(m.src())}");font-display:swap;font-weight:100 900}` : ''; }).join('');
+// Under an announcement bar, a header that sits on the cover image gets a holder, so that it starts below the bar.
+const head = (c) => { const b = renderBar(c), h = renderHeader(c); return b + (b && / over\b/.test(/class="([^"]*)"/.exec(h)?.[1] || '') ? `<div class="hw">${h}</div>` : h); };
 export function renderParts(c) {
   const item = c.page.kind === 'item', pre = item ? [{ id: 'itop', html: itemTop(c) }] : [], post = item ? [{ id: 'iend', html: itemEnd(c) }].filter((x) => x.html) : [];
   return {
-    css: customFonts(c) + themeCss(c.doc.theme, `${c.base}/_ps/fonts`) + '\n' + safeCss(c.doc.css), bodyClass: bodyClass(c.doc), header: renderBar(c) + renderHeader(c),
+    css: customFonts(c) + themeCss(c.doc.theme, `${c.base}/_ps/fonts`) + '\n' + safeCss(c.doc.css), bodyClass: bodyClass(c.doc), header: head(c),
     sections: [...pre, ...c.page.sections.map((s, i) => ({ id: s.id, html: renderSection(s, c, item ? i + 1 : i) })), ...post], footer: renderFooter(c)
   };
 }

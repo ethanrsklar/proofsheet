@@ -17,7 +17,7 @@ cp('node_modules/htm/preact/standalone.module.js', 'vendor/preact.js');
 const rel = (s) => s.replace(/(href|src)="\//g, '$1="');
 edit('runtime/preview.html', 'preview.html', rel); edit('runtime/live.html', 'live.html', rel);
 // Scripts may only come from this site and may only talk to GitHub, so a flaw elsewhere could not send an access key away.
-const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; frame-src 'self'; base-uri 'none'; form-action 'none'";
+const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i.ytimg.com; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; base-uri 'none'; form-action 'none'";
 const page = (s) => rel(s).replace('<html lang="en">', '<html lang="en" data-local>').replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${csp}">\n<meta name="referrer" content="no-referrer">`)
   .replace(/Build a portfolio website and host it here, free\.[^"]*/, 'Build a portfolio website in your browser and publish it free with GitHub Pages. Open source, with your own domain and no ads.');
 fs.writeFileSync(path.join(dist, 'index.html'), page(fs.readFileSync(path.join(root, 'web/index.html'), 'utf8')).replace(/(href|src)="(web|_ps)\//g, `$1="${ver}/$2/`));
