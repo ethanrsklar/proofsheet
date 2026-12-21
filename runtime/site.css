@@ -346,7 +346,9 @@ main:has(>.eg:last-child)+.ft,main:has(>.eg:last-child)+div>.ft{padding-top:calc
 .hd:not(.hd-overlay):not(.hd-side) .drop::before{content:"";position:absolute;inset:-12px 0 auto;height:12px}
 .fold:hover .drop,.fold>button[aria-expanded=true]+.drop{opacity:1!important;visibility:visible!important;translate:0 0!important}.drop a{width:max-content}
 .hd nav>.fold:last-of-type .drop{left:auto;right:-18px}}
-.hd .drop{color:var(--tx)}
+/* A folder menu sits on the page's own background, so it takes the page's colors too, whatever color the header has. */
+@media(min-width:861px){.hd:not(.hd-overlay):not(.hd-side) .drop{--bg:var(--pg);--fg:var(--tx);--link:var(--tx);--muted:color-mix(in srgb,var(--tx) 70%,var(--pg));--line:color-mix(in srgb,var(--tx) 18%,var(--pg));color:var(--tx)}.hd:not(.hd-overlay):not(.hd-side) .drop a{color:inherit}}
+.hd.dl-accent:not(.hd-overlay):not(.hd-side) .drop{--fg:var(--on-accent);--link:var(--on-accent)}
 .hd-side .drop,.hd-overlay .drop{display:none;padding:4px 0 8px 16px}.hd-side .fold>button[aria-expanded=true]+.drop,.hd-overlay .fold>button[aria-expanded=true]+.drop{display:grid;gap:4px}
 @media(max-width:860px){.hd .drop{display:none;padding:8px 0 8px 18px;font-size:.8em;color:inherit}.hd .fold>button[aria-expanded=true]+.drop{display:grid;gap:8px}}
 
