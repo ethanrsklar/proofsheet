@@ -16,7 +16,7 @@ export const STEPS = [
   { title: 'Welcome to your new site', text: 'Here is a quick look around the editor. It takes about a minute, and you can leave at any time.' },
   { sel: '.qrows.big', title: 'Your site menu', text: 'Pages holds every page and the order of your menu. Styles sets fonts, colors and buttons for the whole site. Settings has your address, search engines and more.' },
   { sel: '.qtop .ql .tx', title: 'Edit this page', text: 'Choose Edit to change what is on the page you are looking at. Everything saves as you go.' },
-  { sel: '.stage', edit: true, title: 'Click anything to change it', text: 'Click a section to change its layout and background. Click a block to choose it, then drag it, or its blue Move handle, to move it. Pull the dots to resize it. Click its text again to type. Press G to show the grid.', pad: -24 },
+  { sel: '.stage', edit: true, title: 'Click anything to change it', text: 'Click a section to change its layout and background. Click a block to choose it, then drag it, or its blue Move handle, to move it. Pull the dots to resize it. Click its text again to type. The grid shows on the section you are working in, and dashed lines appear when something is centered.', pad: -24 },
   { sel: '.qtop .tadd', edit: true, title: 'Add blocks', text: 'Text, images, buttons, video, forms and more. Every block snaps to the same grid, so things line up on their own.' },
   { sel: '.qtop [aria-label="Styles"]', edit: true, title: 'Styles', text: 'Fonts, colors, spacing and buttons, for the whole site at once.' },
   { sel: '.qtop .devs', edit: true, title: 'Check phones and tablets', text: 'See the page at each size. Blocks stack on phones by themselves, or you can arrange them yourself.' },

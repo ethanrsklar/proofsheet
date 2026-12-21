@@ -130,11 +130,19 @@
   }
   function room() { var f = $('.hd.flo'); if (f) d.documentElement.style.setProperty('--hh', f.offsetHeight + 'px'); }
   function choose(ids, sid, o) { blk = ids; sel = sid; outline(); frame(); post(Object.assign({ type: 'select', id: sid, block: ids.length === 1 ? ids[0] : '', blocks: ids }, o)); }
+  // The grid is drawn as separate cells, like a contact sheet, whenever its section is chosen, while a block moves, and on
+  // hover with G pressed. Dashed lines mark the middle of the section when what is being moved or resized is centered on it.
   function cells() {
-    var g = drag && drag.G ? drag.G.g : null, s; if (!g && !opts.thumb && !opts.browse) { if (gridOn) { s = bySid(sel) || bySid(hov); g = s && $('.fg', s); } else { s = bySid(hov); g = s && $('.fg.guide', s); } }
+    var g = drag && drag.G ? drag.G.g : null, s; if (!g && !opts.thumb && !opts.browse) { s = bySid(sel); g = s && $('.fg', s); if (!g && gridOn) { s = bySid(hov); g = s && $('.fg', s); } if (!g) { s = bySid(hov); g = s && $('.fg.guide', s); } }
     if (!g || (onPhone() && g.classList.contains('ph-auto') && !drag)) { gl.style.display = 'none'; return; }
-    var G = drag && drag.G ? drag.G : geo(g), r = g.getBoundingClientRect(); at(gl, r); var h = r.height, o = ''; G.X.forEach(function (x, i) { if (i && i <= G.n) o += '<i style="left:' + x[0] + 'px;width:' + (x[1] - x[0]) + 'px;top:0;bottom:0"></i>'; });
-    var l = G.X[1][0], w = G.X[G.n][1] - l; for (var i = 1; i < G.Y.length && G.Y[i][0] < h - 2; i++) o += '<b style="top:' + (G.Y[i - 1][1] + G.Y[i][0]) / 2 + 'px;left:' + l + 'px;width:' + w + 'px"></b>'; gl.innerHTML = o; gl.classList.toggle('strong', gridOn || !!(drag && drag.on));
+    var G = drag && drag.G ? drag.G : geo(g), r = g.getBoundingClientRect(), h = r.height, o = '';
+    // Inside the grid, ahead of the blocks, so the cells sit behind what is on the page.
+    if (gl.parentNode !== g) g.insertBefore(gl, g.firstChild); gl.style.cssText = 'display:block;left:0;top:0;width:' + r.width + 'px;height:' + h + 'px';
+    var j = 0; for (; j < G.Y.length && G.Y[j][1] <= h + 1; j++) for (var i = 1; i <= G.n; i++) o += '<i style="left:' + G.X[i][0] + 'px;top:' + G.Y[j][0] + 'px;width:' + (G.X[i][1] - G.X[i][0]) + 'px;height:' + (G.Y[j][1] - G.Y[j][0]) + 'px"></i>';
+    var z = drag && drag.on && drag.z; if (z) { var cx = (G.X[1][0] + G.X[G.n][1]) / 2, cy = j ? (G.Y[0][0] + G.Y[j - 1][1]) / 2 : h / 2;
+      if (Math.abs((z.l + z.r) / 2 - cx) < 1.5) o += '<u class="cv" style="left:' + cx + 'px"></u>';
+      if (Math.abs((z.t + z.b) / 2 - cy) < 1.5) o += '<u class="ch" style="top:' + cy + 'px"></u>'; }
+    gl.innerHTML = o; gl.classList.toggle('strong', !!(drag && drag.on));
   }
   function grab(e, b, h) { var G = geo(b.closest('.fg')); drag = { G: G, h: h, b: b, px: e.pageX, py: e.pageY, list: (h ? [b] : els()).map(function (n) { return { b: n, c: cell(n, G) }; }), c: cell(b, G), min: h ? least(b, G) : 1 }; }
   d.addEventListener('pointerdown', function (e) {
@@ -161,6 +169,8 @@
       if (/s/.test(q.h)) c.h = Math.max(q.min, near(G.Y, 1, r.b + dy) - G.o - c.y + 1); if (/n/.test(q.h)) { c.y = Math.min(y1 - q.min, near(G.Y, 0, r.t + dy) - G.o); c.h = y1 - c.y; } q.to = c;
     }
     var z = box(G, c); if (!q.h) q.list.forEach(function (n) { n.b.style.translate = z.l - r.l + 'px ' + (z.t - r.t) + 'px'; });
+    // The outline of everything being moved, for the center guides.
+    q.z = z; if (!q.h && q.list.length > 1) q.list.forEach(function (n) { var k = box(G, { x: n.c.x + c.x - q.c.x, y: n.c.y + c.y - q.c.y, w: n.c.w, h: n.c.h }); q.z = { l: Math.min(q.z.l, k.l), t: Math.min(q.z.t, k.t), r: Math.max(q.z.r, k.r), b: Math.max(q.z.b, k.b) }; });
     if (q.list.length < 2) { var s = fx.style; s.left = G.l + z.l + 'px'; s.top = G.t + z.t + 'px'; s.width = z.r - z.l + 'px'; s.height = z.b - z.t + 'px'; tag.textContent = c.w + ' x ' + c.h; } else frame();
     cells();
   }, { passive: false });
