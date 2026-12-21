@@ -45,7 +45,7 @@ export const HEADER_FIELDS = [
     { key: 'intro', type: 'select', label: 'When a page opens', hint: 'Choose Preview in the top bar to see it', options: o2(['none', 'Already there'], ['fade', 'Fades in'], ['down', 'Drops in'], ['links', 'Links arrive one by one']), def: 'none' }]),
   ...tabbed('Phones', [
     { key: 'menuFx', type: 'select', label: 'Menu opens', options: o2(['fade', 'Fade in'], ['right', 'From the right'], ['down', 'From the top'], ['circle', 'Spreading circle'], ['rise', 'Links rise one by one']), def: 'fade' },
-    { key: 'logoPhone', type: 'media', accept: 'image', label: 'Logo for phones', hint: 'Empty uses the main logo' }, { key: 'logoPhoneHeight', type: 'range', label: 'Logo height on phones', min: 16, max: 120, step: 2, unit: 'px', def: 32 }, { key: 'burger', type: 'select', label: 'Menu button', options: o2(['word', 'The word Menu'], ['icon', 'Lines'], ['both', 'Lines and word']), def: 'word' },
+    { key: 'logoPhone', type: 'media', accept: 'image', label: 'Logo for phones', hint: 'Empty uses the main logo' }, { key: 'logoPhoneHeight', type: 'range', label: 'Logo height on phones', min: 16, max: 120, step: 2, unit: 'px', def: 32 }, { key: 'burger', type: 'select', label: 'Menu button', options: o2(['word', 'The word Menu'], ['icon', 'Lines'], ['both', 'Lines and word']), def: 'icon' },
     { key: 'menuAlign', type: 'select', label: 'Open menu', options: o2(['left', 'Left'], ['center', 'Centered']), def: 'left' }, { key: 'menuSize', type: 'select', label: 'Open menu text', options: o2(['m', 'Standard'], ['l', 'Large'], ['xl', 'Huge']), def: 'm' }, { key: 'ctaPhone', type: 'toggle', label: 'Keep the button outside the menu', def: false, when: (h) => !!h.cta }])
 ];
 const rights = (f) => f.rights;
