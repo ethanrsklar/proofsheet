@@ -1,5 +1,6 @@
 // A short guided tour of the editor. It runs once, right after someone creates their first site.
 import { html, useState, useEffect, useRef, useLayoutEffect } from '../vendor/preact.js';
+import { LOCAL } from './env.js';
 
 const SEEN = 'ps-tour-seen', NEXT = 'ps-tour-site';
 const store = (s, k, v) => { try { return v === undefined ? s.getItem(k) : v === null ? s.removeItem(k) : s.setItem(k, v); } catch { return null; } };
@@ -22,8 +23,9 @@ export const STEPS = [
   { sel: '.qtop [aria-label="Undo"]', edit: true, title: 'Undo and redo', text: 'Made a change you do not like? Step back, or press Ctrl Z (Command Z on a Mac).' },
   { sel: '.qtop .ql .tx', edit: true, title: 'Done editing', text: 'Exit takes you back to the site menu. Your changes are already saved.' },
   { sel: '.qtop [aria-label="Preview"]', title: 'Preview', text: 'Try your site the way visitors will see it, with every link and menu working.' },
+  { sel: '.qtop [aria-label="Export"]', title: 'Export: the best way to save your site', text: 'Export downloads your whole site as one zip file: every page, image and setting. Open it in Proofsheet on any computer to keep working, or put its plain web pages on any web host.', tip: LOCAL ? 'Your drafts live only in this browser, and clearing its data deletes them. Export after each session and keep the zip somewhere safe, like a cloud drive.' : 'Export after big changes and keep the zip somewhere safe, like a cloud drive. It is your copy, and it goes wherever you go.' },
   { sel: '.qtop .qr > .b', title: 'Publish', text: 'Nobody sees your changes until you publish. Publish whenever you are ready, as often as you like.' },
-  { title: 'You are all set', text: 'Start with Edit, click anything on the page, and make it yours. You can replay this tour from Settings at any time.', last: true }
+  { title: 'You are all set', text: 'Start with Edit, click anything on the page, and make it yours. Remember to export a copy when you finish. You can replay this tour from Settings at any time.', last: true }
 ];
 
 export function Tour({ setEdit, onClose }) {
@@ -55,7 +57,7 @@ export function Tour({ setEdit, onClose }) {
   return html`<div class="tour" role="dialog" aria-modal="true" aria-labelledby="tour-t" aria-describedby="tour-x">
     <div class=${'tspot' + (r ? '' : ' none')} style=${r ? `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px` : ''}></div>
     <div class="tcard" ref=${card} style=${`left:${pos.left}px;top:${pos.top}px`}>
-      <p class="tstep">${i + 1} of ${STEPS.length}</p><h2 id="tour-t">${s.title}</h2><p id="tour-x">${s.text}</p>
+      <p class="tstep">${i + 1} of ${STEPS.length}</p><h2 id="tour-t">${s.title}</h2><p id="tour-x">${s.text}</p>${s.tip && html`<p class="ttip"><strong>Save often.</strong> ${s.tip}</p>`}
       <div class="tbtns">${!s.last && html`<button type="button" class="tskip" onClick=${close}>Skip tour</button>`}<span>${i > 0 && html`<button type="button" class="b ghost" onClick=${() => setI(i - 1)}>Back</button>`}<button type="button" class="b" ref=${next} onClick=${() => (s.last ? close() : setI(i + 1))}>${s.last ? 'Start editing' : i ? 'Next' : 'Show me around'}</button></span></div>
       <div class="tdots" aria-hidden="true">${STEPS.map((_, k) => html`<i class=${k === i ? 'on' : ''}></i>`)}</div></div></div>`;
 }
