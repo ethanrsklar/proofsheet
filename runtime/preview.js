@@ -330,5 +330,6 @@
     editing = range.n; range = null; send();
   }
   d.addEventListener('change', function (e) { if (e.target.closest('.cmp')) e.target.parentNode.style.setProperty('--x', e.target.value + '%'); });
-  post({ type: 'ready' });
+  // The editor can miss the first hello if this frame loads before it listens, so say it again until the page arrives.
+  var hi = 0; (function hello() { if (opts.bodyClass !== undefined || hi++ > 40) return; post({ type: 'ready' }); setTimeout(hello, 250); })();
 })();

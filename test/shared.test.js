@@ -104,3 +104,12 @@ test('grids share one cell size, and the header and social links render as chose
   assert.match(h, /class="hd [^"]*flo hg-adaptive/); assert.match(h, /<a class="si" href="https:\/\/instagram\.com\/x"[^>]*aria-label="Instagram"[^>]*><svg/); assert.match(h, /href="mailto:a@b\.co"[^>]*aria-label="Email"/); assert.doesNotMatch(h, /--g:\d/);
   page.sections[0].style.room = false; assert.match(renderPage(makeCtx({ doc: cleanDoc(d), page: cleanDoc(d).pages.find((p) => p.id === d.home) })), /class="s [^"]*tight/);
 });
+test('pages move within the menu, into dropdowns and out of the menu', async () => {
+  const { placePage, pageRows } = await import('../shared/pages-order.js');
+  const mk = () => ({ pages: [{ id: 'h', kind: 'page', inNav: true }, { id: 'a', kind: 'page', inNav: true }, { id: 'F', kind: 'folder', inNav: true }, { id: 'k', kind: 'page', inNav: true, folder: 'F' }, { id: 'x', kind: 'page', inNav: false }, { id: 'i', kind: 'item', parent: 'h' }] });
+  const show = (d) => pageRows(d).map((p) => (p.folder ? '>' : '') + p.id + (p.inNav ? '' : '*')).join(' ');
+  let d = mk(); placePage(d, 'x', 'h', 'before'); assert.equal(show(d), 'x h a F >k');
+  d = mk(); placePage(d, 'a', 'F', 'into'); assert.equal(show(d), 'h F >k >a x*');
+  d = mk(); placePage(d, 'k', 'rest', 'end'); assert.equal(show(d), 'h a F x* k*'); assert.equal(d.pages.find((p) => p.id === 'k').folder, undefined);
+  d = mk(); assert.equal(placePage(d, 'F', 'rest', 'end'), false); assert.equal(placePage(d, 'i', 'h', 'before'), false); assert.equal(d.pages.length, 6);
+});
