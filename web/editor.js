@@ -29,8 +29,8 @@ function Canvas({ S, device, edit, add, onEvent, covered, blocks }) {
       const { S, add, onEvent } = live.current, m = e.data;
       if (m.type === 'ready') { ready.current = true; resetFrame(frame.current); return S.resend.current(); }
       if (['select', 'header', 'footer', 'enter', 'bar'].includes(m.type)) onEvent(m);
-      if (m.type === 'blocks') S.update((d) => { const s = S.findSection(d, m.id); if (!s) return; if (m.phone) s.phone = 'custom'; for (const b of s.blocks) { const p = m.pos[b.id]; if (p) Object.assign(b, m.phone ? { mx: p.x, my: p.y, mw: p.w, mh: p.h } : p); } }, '', m.quiet);
-      if (m.type === 'blockset' && ['size', 'align'].includes(m.key)) S.update((d) => { const b = S.findSection(d, m.id)?.blocks?.find((x) => x.id === m.block); if (b && ['heading', 'quote'].includes(b.kind) && (m.key === 'align' ? ['left', 'center', 'right'] : ['s', 'm', 'l', 'xl', 'xxl']).includes(m.value)) b[m.key] = m.value; });
+      if (m.type === 'blocks') S.update((d) => { const s = S.findSection(d, m.id); if (!s) return; if (m.phone) s.phone = 'custom'; if (m.top) s.vpos = 'start'; for (const b of s.blocks) { const p = m.pos[b.id]; if (p) Object.assign(b, m.phone ? { mx: p.x, my: p.y, mw: p.w, mh: p.h } : p); } }, '', m.quiet);
+      if (m.type === 'blockset' && ['size', 'align', 'va'].includes(m.key)) S.update((d) => { const b = S.findSection(d, m.id)?.blocks?.find((x) => x.id === m.block); const ok = { align: ['left', 'center', 'right'], size: ['s', 'm', 'l', 'xl', 'xxl'], va: ['top', 'mid', 'end'] }[m.key]; if (b && (m.key === 'va' ? !['shape', 'line', 'image'].includes(b.kind) : ['heading', 'quote'].includes(b.kind)) && ok.includes(m.value)) b[m.key] = m.value; });
       if (m.type === 'rows') S.update((d) => { const s = S.findSection(d, m.id); if (s) s.rows = Math.max(1, Math.min(120, m.rows)); });
       if (m.type === 'blockcmd') onEvent(m);
       if (m.type === 'page') S.openPage(m.id);
