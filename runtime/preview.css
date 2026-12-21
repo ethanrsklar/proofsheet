@@ -27,7 +27,7 @@ button.ps-add.top{bottom:auto;top:-19px}button.ps-add:hover{background:#0b55d4}b
 .ps-fx{position:absolute;display:none;z-index:75;pointer-events:none;outline:2px solid #1a6dff}.ps-fx.many{outline:1px dashed #1a6dff}.ps-fx.many>i{display:none}.ps-sel{outline:2px solid #1a6dff!important}
 .ps-fx>i{position:absolute;width:13px;height:13px;border-radius:50%;background:#fff;border:2px solid #1a6dff;pointer-events:auto;touch-action:none;margin:-7px}.ps-fx>i[data-h=nw]{left:0;top:0;cursor:nwse-resize}.ps-fx>i[data-h=ne]{left:100%;top:0;cursor:nesw-resize}.ps-fx>i[data-h=sw]{left:0;top:100%;cursor:nesw-resize}.ps-fx>i[data-h=se]{left:100%;top:100%;cursor:nwse-resize}
 .ps-fx>i[data-h=n],.ps-fx>i[data-h=s]{left:50%;width:26px;height:9px;border-radius:5px;margin:-5px -13px;cursor:ns-resize}.ps-fx>i[data-h=n]{top:0}.ps-fx>i[data-h=s]{top:100%}.ps-fx>i[data-h=w],.ps-fx>i[data-h=e]{top:50%;width:9px;height:26px;border-radius:5px;margin:-13px -5px;cursor:ew-resize}.ps-fx>i[data-h=w]{left:0}.ps-fx>i[data-h=e]{left:100%}
-.ps-fx>span:not(:empty){position:absolute;left:8px;top:8px;background:#1a6dff;color:#fff;font:600 11px/20px system-ui,sans-serif;padding:0 7px;border-radius:4px}
+.ps-fx>span:not(:empty){position:absolute;left:8px;top:8px;z-index:2;background:#1a6dff;color:#fff;font:600 11px/20px system-ui,sans-serif;padding:0 7px;border-radius:4px}
 .ps-bb{position:absolute;left:-2px;top:-52px;display:flex;pointer-events:auto;background:#fff;border-radius:8px;box-shadow:0 4px 22px rgba(0,0,0,.28);overflow:hidden}.low .ps-bb{top:auto;bottom:-54px}.lft .ps-bb{left:auto;right:-2px}.ps-bb .ps-t{min-width:36px;height:38px}.ps-bb [data-bb=up],.ps-bb [data-bb=down],.many [data-bb=edit],.st [data-bb=fwd],.st [data-bb=bwd]{display:none}.st:not(.many) :is([data-bb=up],[data-bb=down]){display:flex}.typing .ps-bb,.dragging .ps-bb,.dragging .ps-bar,.dragging .ps-add{display:none}
 .ps-grid{position:absolute;display:none;z-index:68;pointer-events:none}.ps-grid i{position:absolute;background:rgba(26,109,255,.07)}.ps-grid b{position:absolute;height:0;border-top:1px solid rgba(26,109,255,.13)}.ps-grid.strong i{background:rgba(26,109,255,.13)}.ps-grid.strong b{border-color:rgba(26,109,255,.32)}
 .ps-mq{position:absolute;display:none;z-index:76;pointer-events:none;background:rgba(26,109,255,.12);border:1px solid #1a6dff}
@@ -36,3 +36,26 @@ button.ps-t.ps-blk{padding:0 16px 0 12px;border-right:1px solid #e6e6e6;white-sp
 body:not(.browse):not(.thumb) [data-b]{touch-action:none}body:not(.browse):not(.thumb) [data-b]:hover{outline:1px solid rgba(26,109,255,.5)}.dragging *{user-select:none!important;cursor:grabbing!important}
 @media(max-width:720px){.has-blk .ps-bar{display:none}button.ps-t.ps-edit,button.ps-t.ps-blk{font-size:0;gap:0;padding:0 12px}}
 .ps dialog:not([open]){display:none}
+
+/* Every row of a grid is the same height while editing. Blocks get more rows when their content needs them. */
+@media(min-width:721px){body:not(.thumb):not(.browse) .fg{grid-template-rows:repeat(var(--rows),var(--rh));grid-auto-rows:var(--rh)}}
+@media(max-width:720px){body:not(.thumb):not(.browse) .fg.ph-custom{grid-auto-rows:var(--rh)}}
+/* Nothing gets highlighted by accident: only text being typed can be selected. */
+body.ps{-webkit-user-select:none;user-select:none}body.ps [contenteditable=true],body.ps [contenteditable=true] *{-webkit-user-select:text;user-select:text}body.ps img,body.ps svg,body.ps video{-webkit-user-drag:none;user-drag:none}
+/* Blocks move; text is typed only after the block is chosen. */
+body:not(.browse):not(.thumb) [data-b],body:not(.browse):not(.thumb) [data-b] *{cursor:move}
+body:not(.browse):not(.thumb) .ps-on .ps-tx,body:not(.browse):not(.thumb) .ps-on .ps-tx *{cursor:text}
+body:not(.browse):not(.thumb) [contenteditable=true],body:not(.browse):not(.thumb) [contenteditable=true] *{cursor:text}
+.ps-on .ps-tx:not([contenteditable]):hover{box-shadow:0 0 0 1px rgba(26,109,255,.55)}
+.ps-tx:empty::before{content:attr(data-ph);opacity:.4}
+.ps-fx>.ps-mv{position:absolute;left:50%;top:calc(100% + 12px);translate:-50% 0;display:flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 9px;border-radius:15px;background:#1a6dff;color:#fff;font:600 12px/1 system-ui,sans-serif;letter-spacing:.02em;pointer-events:auto;cursor:grab;box-shadow:0 3px 12px rgba(0,0,0,.25);white-space:nowrap;z-index:3}
+.ps-fx>.ps-mv svg{width:15px;height:15px}.ps-fx.many>.ps-mv{display:flex}.low .ps-mv{top:auto;bottom:calc(100% + 12px)}.dragging .ps-mv{display:none}
+.ps-fx>i{width:15px;height:15px;margin:-8px;box-shadow:0 1px 4px rgba(0,0,0,.3)}.ps-fx>i:hover{background:#1a6dff}
+/* The text toolbar */
+.ps-fmt{display:none;border-radius:10px;overflow:visible;box-shadow:0 6px 24px rgba(0,0,0,.3);-webkit-user-select:none;user-select:none}
+.ps-fmt>div{display:none;align-items:center;padding:3px}.ps-fmt.rich .ps-rich,.ps-fmt.plain .ps-plain{display:flex}
+.ps-fmt button{display:flex;align-items:center;justify-content:center;min-width:32px;height:34px;padding:0 6px;border-radius:6px;box-sizing:border-box;font:500 15px/1 Georgia,serif}
+.ps-fmt button.on{background:#1a6dff}.ps-fmt>div>i{width:1px;height:20px;background:#444;margin:0 4px}
+.ps-fmt select{all:unset;cursor:pointer;color:#fff;font:500 13px/34px system-ui,sans-serif;padding:0 26px 0 10px;border-radius:6px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23fff' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center}.ps-fmt select:hover{background-color:#3a3a3a}.ps-fmt option{color:#111}
+.ps-col{position:relative}.ps-sw{display:none}.ps-pal{display:none;position:absolute;left:50%;top:calc(100% + 6px);translate:-50% 0;background:#0e0e0e;border-radius:8px;padding:6px;gap:6px;box-shadow:0 6px 24px rgba(0,0,0,.3)}.ps-fmt.pal .ps-pal{display:flex}
+.ps-pal .tcb{min-width:24px;width:24px;height:24px;border-radius:50%;padding:0;border:2px solid #555;background:currentColor;color:#fff;font:15px/1 system-ui}.ps-pal .tcb:not([class*=tc-]){background:#0e0e0e}

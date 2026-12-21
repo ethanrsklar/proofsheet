@@ -452,10 +452,10 @@ header.hd-center.over+main>.s:first-child .ht,div:has(>.hd-center.over,>.hw>.hd-
 .talk ul{list-style:none;padding:0;margin:1.4em 0}.talk li{padding:1.1em 0;border-top:1px solid var(--line)}.talk li ul{margin:1em 0 0;padding-left:1.6em}.talk li .alt2{font-size:.88em;margin-top:.5em}.talk form{margin-top:1.6em}
 
 /* ===== free layout ===== */
-.s-free{overflow-x:clip}.s-free>.in{max-width:none;padding-inline:0}.fgw{container-type:inline-size;--cw:var(--pw)}.w-narrow .fgw{--cw:680px}.w-wide .fgw{--cw:99999px}
+.s-free{overflow-x:clip}.s-free>.in{max-width:none;padding-inline:0}.fgw{container-type:inline-size;--cw:var(--pw)}
 /* --u is one percent of the content width. The outer columns are the margins, so a block can reach the edge of the page. */
-.fg{--u:calc(min(var(--cw),100cqw - 2*var(--gut))/100);--rh:max(6px,calc(2.5*var(--u) - var(--g)));display:grid;gap:var(--g);grid-template-columns:minmax(0,1fr) repeat(24,calc((100*var(--u) - 23*var(--g))/24)) minmax(0,1fr);grid-auto-rows:minmax(var(--rh),auto);grid-template-rows:repeat(var(--rows),minmax(var(--rh),auto));position:relative;min-height:calc(var(--fill,0)*1vh);min-height:calc(var(--fill,0)*1svh)}
-.w-full .fg{--u:1cqw;margin-inline:calc(-1*var(--g))}
+.fg{--g:12px;--u:calc(min(var(--cw),100cqw - 2*var(--gut))/100);--rh:max(6px,calc(2.5*var(--u) - var(--g)));display:grid;gap:var(--g);grid-template-columns:minmax(0,1fr) repeat(24,calc((100*var(--u) - 23*var(--g))/24)) minmax(0,1fr);grid-auto-rows:minmax(var(--rh),auto);grid-template-rows:repeat(var(--rows),minmax(var(--rh),auto));position:relative;min-height:calc(var(--fill,0)*1vh);min-height:calc(var(--fill,0)*1svh)}
+
 .fb{grid-area:var(--y)/var(--x)/span var(--h)/span var(--w);min-width:0;min-height:0;position:relative;isolation:isolate;display:flex;flex-direction:column}.fb>*{min-width:0}.va-mid{justify-content:center}.va-end{justify-content:flex-end}.rim{border:1px solid var(--line)}.lift{box-shadow:0 14px 44px -10px rgba(0,0,0,.3)}.fb.rnd{overflow:hidden}
 .fb-image>.im,.fb-image>.im>a,.fb-shape>svg,.fb-shape>a,.fb-shape>a>svg{flex:1;width:100%;min-height:0;height:100%;display:block}.fb-image{contain:size}.fb-image img,.fb-image video,.fb-image .ph{width:100%;height:100%!important}.fb-image .fit-contain img{object-fit:contain;background:none!important}.fb-image .fit-contain{background:none}.im>a>img{object-fit:cover}.rnd>.im{border-radius:0}
 .fb-shape{contain:size}.fb-shape svg{overflow:visible}.fb-line{justify-content:center}.fb-line hr{width:100%;border:0;border-top:1px solid;margin:0}.fb-button{justify-content:center}.fbtn .btn{width:100%;text-align:center}.fb-button .fbtn{width:100%}.fbtn.own .btn{width:auto}.fb-video>figure,.fb-embed>iframe,.fb-embed>.ph,.fb-code>.ph{width:100%}.fb-embed>iframe{flex:1}.pin{position:sticky;top:100px;align-self:start;height:min-content}
@@ -537,7 +537,26 @@ html:has(.hd.shr){overflow-anchor:none}.hd.shr{transition:padding .25s,translate
 .acct h3,.acct .h3{margin-bottom:.8em!important}.acct p+p,.acct form+p{margin-top:1em!important}.gate>*+*{margin-top:.9em!important}
 @media(max-width:860px){.hd .mb{order:4}.hd .tools~nav,.hd nav{order:5}}
 /* YouTube and Vimeo videos used as pictures: a still first, then the player, sized to cover the box */
-.wv{--r:1.7778;position:relative;width:100%;height:100%;overflow:hidden;container-type:size;background:#15171a;pointer-events:none}.wv.tall{--r:.5625}.wv>img{position:absolute;inset:0;width:100%;height:100%!important;max-width:none;object-fit:cover;scale:1.36}.wv.own>img{scale:1}
+.wv{--r:1.7778;position:relative;width:100%;height:100%;overflow:hidden;container-type:size;background:#000;pointer-events:none}.wv.tall{--r:.5625}.wv>img{position:absolute;inset:0;width:100%;height:100%!important;max-width:none;object-fit:cover;scale:1.36}.wv.own>img{scale:1}
 @container (min-aspect-ratio:1/1){.tall>img{scale:2.4}}
 .ps .wv>iframe{position:absolute;left:50%;top:50%;translate:-50% -50%;width:max(100cqw,100cqh*var(--r));height:max(100cqh,100cqw/var(--r));max-width:none;border:0;opacity:0;transition:opacity .7s}.ps .wv>iframe.on{opacity:1}
 .wvt{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.62);color:#fff;font:500 12px/1.3 system-ui,sans-serif;letter-spacing:0;text-transform:none;padding:5px 9px;border-radius:4px;z-index:1}.fb-image .im>.wv{height:100%}
+/* Text styles from the text toolbar */
+.ps .rt h1{font-family:var(--font-h);font-weight:var(--hw);letter-spacing:var(--ht);text-transform:var(--hc);line-height:1.04;font-size:calc(clamp(2.2rem,1.2rem + 3.6vw,4.6rem)*var(--hs));margin-top:1.2em}.ps .rt h4{font-family:var(--font-h);font-weight:var(--hw);text-transform:var(--hc);font-size:1rem;line-height:1.35;margin-top:1.4em}.ps .rt>:first-child{margin-top:0!important}
+.ta-c{text-align:center}.ta-r{text-align:right}.ta-j{text-align:justify}.rt .p1{font-size:1.22em;line-height:1.5}.rt .p3{font-size:.86em}
+.tc-accent{color:var(--accent)}.tc-accent2{color:var(--a2)}.tc-muted{color:var(--muted)}.tc-dark{color:var(--deep)}.tc-light{color:var(--lite)}
+.rt mark{background:color-mix(in srgb,var(--accent) 28%,transparent);color:inherit;padding:0 .12em}.rt code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
+/* Fill screen off: no space around the section */
+.s.tight{--gut:0px;padding-top:0;padding-bottom:0}
+/* Social links are the platforms' own logos */
+.soc{align-items:center;gap:10px 18px}.soc .si{display:inline-flex;padding:4px;margin:-4px;color:inherit;text-decoration:none!important;transition:opacity .2s,translate .2s}.soc .si svg{width:var(--sis,20px);height:var(--sis,20px);display:block}.soc .si:hover{opacity:.7}.soc .si::after,.soc .si::before{display:none!important}
+.hd-side .soc{flex-direction:row;gap:12px 16px}.fb-social .soc{--sis:24px}
+/* Header background: Gradient and Adaptive float over the page. --hh is the header's height, set by the page script. */
+.hd.flo{position:absolute;inset:0 0 auto;background:none;box-shadow:none}.hd.flo.sticky{position:fixed}.hw>.hd.flo{position:absolute}.hw>.hd.flo.sticky{position:fixed}
+.hd.hg-gradient{background:linear-gradient(to bottom,var(--bg) 0%,color-mix(in srgb,var(--bg) 82%,transparent) 45%,transparent 100%);padding-bottom:calc(22px + 2.2em)}
+.hd.hg-adaptive{transition:color .3s}.hd.ondark{color:#fff}
+div:has(>.hd.flo,>.hw>.hd.flo)+main>.s:first-child>.in{padding-top:var(--hh,96px)}
+.hd.flo.ht-s,.hd.flo.ht-m,.hd.flo.ht-l{background-color:transparent}
+.js .menu-open .hd.flo{color:var(--fg)}
+/* Links in the middle sit in the middle of the page, whatever the width of the name or the tools beside them */
+@media(min-width:861px){.hd.np-center:not(.hd-side){display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);column-gap:24px}.hd.np-center>.brand{grid-area:1/1;justify-self:start}.hd.np-center>nav{grid-area:1/2;margin:0!important;justify-content:center}.hd.np-center>.tools{grid-area:1/3;justify-self:end}.hd.np-center>.mb{grid-area:1/3;justify-self:end}}

@@ -28,7 +28,9 @@ const empty = (c, what) => (c.edit ? `<div class="ph"><span>${esc(what)}</span><
 // crop is the shape to take in running text. Without one it fills the box around it.
 export function clip(c, m, crop) {
   if (!m.web) return `<video src="${esc(m.src())}" autoplay muted loop playsinline${crop ? ratio(crop) : ''}></video>`;
-  const st = crop ? ` style="aspect-ratio:${crop === 'auto' ? `${m.w}/${m.h}` : crop};height:auto"` : '', still = m.still ? c.img(m.still, { sizes: '100vw', r: '' }) : m.poster ? `<img src="${m.poster}" alt="" loading="lazy">` : '';
+  // On the site the box shows the section's chosen color until the video plays. Only the editor shows the video's still.
+  const col = isHex(c.vcol) ? c.vcol : '#000000', st = ` style="background:${col}${crop ? `;aspect-ratio:${crop === 'auto' ? `${m.w}/${m.h}` : crop};height:auto` : ''}"`;
+  const still = m.still ? c.img(m.still, { sizes: '100vw', r: '' }) : c.edit && m.poster ? `<img src="${m.poster}" alt="" loading="lazy">` : '';
   return `<div class="wv${m.tall ? ' tall' : ''}${m.still ? ' own' : ''}" data-wv="${m.web}" data-src="${esc(m.loop)}"${st}>${still}${c.edit ? `<span class="wvt">${m.name}, plays on your site</span>` : ''}</div>`;
 }
 // A still with a play button. The player loads after a click.
@@ -381,8 +383,10 @@ export const STYLE_FIELDS = [
   { key: 'edge', type: 'select', label: 'Bottom edge', options: opt(['none', 'Straight'], ['slant', 'Slant'], ['slant2', 'Slant the other way'], ['curve', 'Curve'], ['dip', 'Dip'], ['wave', 'Wave'], ['zig', 'Zigzag'], ['torn', 'Torn paper']), def: 'none' },
   { key: 'width', type: 'select', label: 'Width', options: opt(['narrow', 'Narrow'], ['content', 'Content'], ['wide', 'Wide'], ['full', 'Edge to edge']), def: 'content' },
   { key: 'align', type: 'select', label: 'Alignment', options: opt(['left', 'Left'], ['center', 'Center'], ['right', 'Right']), def: 'left' },
-  { key: 'padTop', type: 'select', label: 'Space above', options: PAD, def: 'm' },
-  { key: 'padBottom', type: 'select', label: 'Space below', options: PAD, def: 'm' },
+  { key: 'room', type: 'toggle', label: 'Fill screen', hint: 'Turn off to remove the space above, below and beside this section', def: true },
+  { key: 'padTop', type: 'select', label: 'Space above', options: PAD, def: 'm', when: (s) => s.room },
+  { key: 'padBottom', type: 'select', label: 'Space below', options: PAD, def: 'm', when: (s) => s.room },
+  { key: 'vcol', type: 'color', label: 'Color before the video plays', hint: 'Shown until a YouTube or Vimeo video starts', def: '', clear: true },
   { key: 'line', type: 'toggle', label: 'Line above' },
   { key: 'show', type: 'select', label: 'Show on', options: opt(['all', 'All screens'], ['desktop', 'Desktop only'], ['mobile', 'Phones only']), def: 'all' },
   { key: 'anchor', type: 'text', label: 'Anchor name', ph: 'contact', hint: 'Lets links jump here with #contact' }
@@ -423,7 +427,18 @@ export function cleanSection(s, inside) {
   if (s.type === 'free') { out.blocks = out.blocks.filter((b) => b.kind !== 'section' || b.sec); for (const b of out.blocks) { if (b.kind !== 'section') delete b.sec; if (!isHex(b.bg)) b.bg = ''; if (!isHex(b.ov)) b.ov = ''; b.grp = b.grp.replace(/\W/g, ''); } }
   out.style = cleanFields(STYLE_FIELDS, { ...d.style, ...(s.style || {}) });
   out.style.anchor = out.style.anchor.toLowerCase().replace(/[^\w-]/g, '');
-  if (!isHex(out.style.bg)) out.style.bg = '';
+  if (!isHex(out.style.bg)) out.style.bg = ''; if (!isHex(out.style.vcol)) out.style.vcol = '';
+  if (s.type === 'free' && out.style.width !== 'content') regrid(out);
   return out;
+}
+// Every grid has the same cells, set by the site's content width. Grids that used to be narrower or wider are redrawn on it:
+// a narrow one keeps its shape in the middle, and in an edge-to-edge one, pictures that touched the sides still reach them.
+const EDGY = new Set(['image', 'shape', 'section', 'video']), SLIM = 680 / 1280;
+function regrid(s) {
+  const w = s.style.width; s.style.width = 'content';
+  for (const b of s.blocks) {
+    if (w === 'narrow') { const x = Math.round(b.x * SLIM + 12 * (1 - SLIM)); Object.assign(b, { x, w: Math.max(1, Math.min(25 - x, Math.round(b.w * SLIM))), y: Math.round(b.y * SLIM), h: Math.max(1, Math.round(b.h * SLIM)) }); }
+    if (w === 'full' && EDGY.has(b.kind)) { const end = b.x + b.w; if (b.x <= 0) b.x = -1; b.w = (end >= 24 ? 25 : end) - b.x; }
+  }
 }
 export const newSection = (type, extra = {}) => cleanSection({ type, ...structuredClone(SECTIONS[type].preset || {}), ...extra });

@@ -140,8 +140,10 @@ function Site({ id, tab, sub }) {
   }, [id]);
   const commit = (d) => { R.doc = d; R.dirty = true; setDoc(d); setStatus('saving'); save(); };
   // Edits with the same key within a second and a half count as one undo step.
-  const update = (f, key) => {
+  // quiet changes are fixes the editor makes by itself, such as fitting rows to text. They do not get an undo step.
+  const update = (f, key, quiet) => {
     const d = structuredClone(R.doc); f(d);
+    if (quiet) { if (JSON.stringify(d) !== JSON.stringify(R.doc)) commit(d); return; }
     const same = key && R.key === key && Date.now() - R.at < 1500;
     if (!same) { R.past.push(R.doc); if (R.past.length > 100) R.past.shift(); }
     R.next = []; R.key = key || ''; R.at = Date.now(); commit(d);

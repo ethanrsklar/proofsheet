@@ -28,6 +28,15 @@
   // a header that hides going down and returns going up
   var bk = d.querySelector('.hd.back');
   if (bk) { var ly = scrollY; addEventListener('scroll', function () { var y = Math.max(0, scrollY); if (Math.abs(y - ly) < 6) return; bk.classList.toggle('away', y > ly && y > 140 && !bk.contains(d.activeElement)); ly = y; }, { passive: true }); }
+  // Floating headers: room for them at the top of the page, and an adaptive one takes the colors of the section under it.
+  var flo = d.querySelector('.hd.flo');
+  if (flo) {
+    var room = function () { d.documentElement.style.setProperty('--hh', flo.offsetHeight + 'px'); }; room(); addEventListener('resize', room);
+    if (flo.classList.contains('hg-adaptive')) {
+      var tint = function () { if (d.body.classList.contains('menu-open')) return; var y = flo.getBoundingClientRect().bottom - 2, s = null; d.querySelectorAll('main > .s').forEach(function (x) { var r = x.getBoundingClientRect(); if (r.top <= y && r.bottom > y) s = x; }); if (!s) return; var i = s.querySelector(':scope > .in') || s; flo.style.color = getComputedStyle(i).color; };
+      addEventListener('scroll', tint, { passive: true }); addEventListener('resize', tint); tint();
+    }
+  }
   var over = d.querySelector('.hd.over.sticky,.hd.shr');
   if (over) { var shr = over.classList.contains('shr'), sc = function () { over.classList.toggle('scrolled', scrollY > (shr && over.classList.contains('scrolled') ? 8 : 60)); }; addEventListener('scroll', sc, { passive: true }); sc(); }
 

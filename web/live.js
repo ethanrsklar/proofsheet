@@ -49,7 +49,7 @@ export function Live({ S, allowCode, onClose }) {
       if (m.type === 'store' && Object.hasOwn(keep.current, m.name) && m.data && typeof m.data === 'object') keep.current[m.name] = m.data;
       if (m.type === 'note') setSay(String(m.text).slice(0, 200));
       if (m.type === 'watch' && WATCH.test(m.src)) setWatch(m.src);
-      if (m.type === 'still' && !told.current) { told.current = true; setSay('YouTube and Vimeo backgrounds hold still here. They play on your published site.'); }
+      if (m.type === 'still' && !told.current) { told.current = true; setSay('YouTube and Vimeo backgrounds show their color here. They play on your published site.'); }
       if (m.type === 'esc') shut.current();
       if (m.type === 'go') { const to = findPage(d, String(m.path)); if (to.out) return setSay(`This address forwards to ${to.out}`); visit({ ...to, hash: /^#[\w%-]+$/.test(m.hash) ? m.hash : '' }); }
     };

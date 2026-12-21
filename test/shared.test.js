@@ -89,3 +89,18 @@ test('a YouTube or Vimeo link works wherever a picture or video does', () => {
   assert.equal(h.match(/class="wv"/g).length, 5); assert.equal(h.match(/class="yt"/g).length, 2); assert.doesNotMatch(h, /<video|"><script>"/); assert.match(h, /data-wv="vimeo" data-src="https:\/\/player\.vimeo\.com\/video\/76979871\?h=abc&amp;background=1/);
   assert.doesNotMatch(h, /wvt/); assert.match(renderPage(makeCtx({ doc: d, page: d.pages[0], edit: true })), /wvt/); assert.deepEqual(cleanDoc(d), d);
 });
+
+test('text styles survive saving and nothing else does', async () => {
+  const { cleanRich } = await import('../shared/sanitize.js');
+  assert.equal(cleanRich('<p style="text-align: center;" class="p1 x" onclick="y">a<span class="tc-accent z" style="color:red">b</span><span style="color:red">c</span></p><h1>d</h1><h4>e</h4><mark>f</mark><code>g</code>'), '<p class="ta-c p1">a<span class="tc-accent">b</span>c</p><h1>d</h1><h4>e</h4><mark>f</mark><code>g</code>');
+  assert.equal(cleanRich('<span class="tc-x">q</span><span>r</span>'), 'qr');
+});
+test('grids share one cell size, and the header and social links render as chosen', async () => {
+  const { cleanSection } = await import('../shared/sections.js');
+  const n = cleanSection({ type: 'free', style: { width: 'narrow' }, blocks: [{ kind: 'text', x: 0, y: 0, w: 24, h: 6 }] }), f = cleanSection({ type: 'free', style: { width: 'full' }, blocks: [{ kind: 'image', x: 0, y: 0, w: 24, h: 6 }, { kind: 'text', x: 0, y: 0, w: 24, h: 2 }] });
+  assert.equal(n.style.width, 'content'); assert.deepEqual([n.blocks[0].x, n.blocks[0].w, n.blocks[0].h], [6, 13, 3]); assert.deepEqual([f.blocks[0].x, f.blocks[0].w, f.blocks[1].x, f.blocks[1].w], [-1, 26, 0, 24]); assert.deepEqual(cleanSection(n), n);
+  const d = cleanDoc({ ...structuredClone(TEMPLATES[1].doc), social: [{ type: 'Instagram', url: 'https://instagram.com/x' }, { type: 'Email', url: 'a@b.co' }], header: { social: true, look: 'adaptive' } }), page = d.pages.find((p) => p.id === d.home);
+  const h = renderPage(makeCtx({ doc: d, page }));
+  assert.match(h, /class="hd [^"]*flo hg-adaptive/); assert.match(h, /<a class="si" href="https:\/\/instagram\.com\/x"[^>]*aria-label="Instagram"[^>]*><svg/); assert.match(h, /href="mailto:a@b\.co"[^>]*aria-label="Email"/); assert.doesNotMatch(h, /--g:\d/);
+  page.sections[0].style.room = false; assert.match(renderPage(makeCtx({ doc: cleanDoc(d), page: cleanDoc(d).pages.find((p) => p.id === d.home) })), /class="s [^"]*tight/);
+});

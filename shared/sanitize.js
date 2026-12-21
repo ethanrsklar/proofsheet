@@ -3,8 +3,23 @@
 // everything else is escaped text.
 import { esc, safeUrl } from './util.js';
 
-const ALLOWED = new Set(['p', 'br', 'strong', 'em', 'u', 's', 'a', 'h2', 'h3', 'ul', 'ol', 'li', 'blockquote']);
-const ALIAS = { b: 'strong', i: 'em', div: 'p', h1: 'h2', h4: 'h3', strike: 's', del: 's' };
+const ALLOWED = new Set(['p', 'br', 'strong', 'em', 'u', 's', 'a', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'blockquote', 'span', 'mark', 'code']);
+const ALIAS = { b: 'strong', i: 'em', div: 'p', strike: 's', del: 's', font: 'span', pre: 'code' };
+// The only formatting kept from the toolbar: alignment on paragraphs and headings, two extra paragraph sizes, and theme colors.
+const BLOCK = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'li', 'blockquote']);
+const ALIGN = { center: 'ta-c', right: 'ta-r', justify: 'ta-j' };
+const COLORS = new Set(['tc-accent', 'tc-accent2', 'tc-muted', 'tc-dark', 'tc-light']);
+function classes(tag, attrs) {
+  const cl = (/\bclass\s*=\s*("([^"]*)"|'([^']*)')/i.exec(attrs) || [])[2] ?? (/\bclass\s*=\s*'([^']*)'/i.exec(attrs) || [])[1] ?? '';
+  const have = cl.split(/\s+/), out = [];
+  if (BLOCK.has(tag)) {
+    const st = (/\bstyle\s*=\s*("([^"]*)"|'([^']*)')/i.exec(attrs) || [])[2] || '', a = /text-align\s*:\s*(center|right|justify)/i.exec(st);
+    const al = a ? ALIGN[a[1].toLowerCase()] : have.find((x) => /^ta-[crj]$/.test(x)); if (al) out.push(al);
+    if (tag === 'p') { const z = have.find((x) => x === 'p1' || x === 'p3'); if (z) out.push(z); }
+  }
+  if (tag === 'span') { const t = have.find((x) => COLORS.has(x)); if (t) out.push(t); }
+  return out.join(' ');
+}
 const DROP = /<(script|style|template|noscript|iframe|object|svg|math|title|textarea)\b[^>]*>[\s\S]*?(<\/\1\s*>|$)/gi;
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
 
@@ -46,7 +61,11 @@ export function cleanRich(input, max = 20000) {
       const href = /^page:\w+$/.test(raw) ? raw : safeUrl(raw);
       if (!href || stack.includes('a')) continue;
       out.push(`<a href="${esc(href)}">`);
-    } else out.push(`<${tag}>`);
+    } else {
+      const k = classes(tag, m[3]);
+      if (tag === 'span' && !k) continue; // A span is only kept for a color.
+      out.push(k ? `<${tag} class="${k}">` : `<${tag}>`);
+    }
     stack.push(tag);
   }
   text(src.slice(at));

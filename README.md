@@ -29,6 +29,9 @@ There are two ways to use it:
 - **Show any kind of work.** Galleries in nine layouts, tile walls, project indexes, YouTube, Vimeo and uploaded video, audio, before and after sliders, credits, testimonials, prices, steps, FAQs and contact forms.
 - **Every section is a grid.** Press "Add block" in any section to put a heading, image, button, quote, form, gallery, map or any other section type around the content or on top of it. The grid has 24 columns on computers and 8 on phones, with a separate phone layout. Select several blocks at once, line them up, change layers, copy and paste between pages, and run blocks out to the page edge. Blocks can be grouped, and images can have a color over them. Templates and new sections are laid out on the same grid, and sites made with older versions move onto it by themselves.
 - **Use YouTube and Vimeo videos anywhere.** Paste a link wherever a picture or video goes: section backgrounds, covers, tiles, galleries and project cards. Backgrounds play silently on a loop, count nothing toward your storage, and hold a still for visitors who ask for less motion.
+- **An even grid.** Every grid uses the same cells, every row is the same height, and blocks grow by whole rows when their text needs more room. Choose a block once to move it (or use its Move handle), then click its text to type. A Fill screen switch on each section removes the space around it.
+- **Real text styles.** Headings 1 to 4, three paragraph sizes, monospace, bold, italic, underline, strikethrough, alignment, theme colors, highlight, lists and links, from a toolbar over the text.
+- **Solid, Gradient or Adaptive header.** Adaptive has no background and takes its colors from whichever section is under it.
 - **Preview it live.** The Preview button opens your draft the way visitors will get it. Links, menus, carts, galleries and animations all work, at computer, tablet or phone size, and forms and orders are never sent.
 - **Shape the header and footer.** Nineteen hover effects for links, plus effects for the logo, button, folder menus, phone menu and page opening. Width, height, spacing, link styles, see-through and scroll-back headers, phone logo and menu styles. The footer has columns, contact details, hours, small links and a newsletter form.
 - **Take your site to any computer.** Export a zip, open Proofsheet somewhere else, choose "Open a site" and pick it. Pages, settings, drafts and files all come along, and it works between the browser version and the server version in both directions. Bring the zip back and it can update the copy you left behind, with the old draft kept in Version history.
@@ -132,3 +135,5 @@ To add a section type, add one entry to `shared/sections.js`. The editor builds 
 [AGPL-3.0](LICENSE). You can use, change and host it, including commercially. If you run a changed version for other people, you must share your changes. Sites made with Proofsheet belong to the people who made them.
 
 Typefaces are under the SIL Open Font License, included next to each font. Placeholder images are CC0.
+
+Third-party icons are listed in [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md).

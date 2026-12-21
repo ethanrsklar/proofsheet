@@ -6,6 +6,7 @@ import { SECTIONS, cleanSection, cleanFields, clip } from './sections.js';
 import { wrap } from './grid.js';
 import { COLLECTIONS, GROUPS, itemTop, itemEnd, isLive, accessOf, pathOf, parentOf, usesStore, jsonLd } from './collections.js';
 import { DEMO } from './demo.js';
+import { SOCIAL_ICONS, OUTLINE } from './social-icons.js';
 
 export const MAX_PAGES = 2000; // Pages, posts, products and events together.
 const o2 = (...a) => a, tabbed = (tab, l) => l.map((f) => ({ ...f, tab }));
@@ -24,9 +25,10 @@ export const HEADER_FIELDS = [
     { key: 'tall', type: 'select', label: 'Height', options: o2(['auto', 'Standard'], ['s', 'Slim'], ['l', 'Roomy'], ['xl', 'Tall']), def: 'auto', when: (h) => !side(h) },
     { key: 'space', type: 'range', label: 'Space between links', min: 6, max: 80, step: 1, unit: 'px', def: 26 },
     { key: 'sticky', type: 'toggle', label: 'Stay at the top while scrolling', def: false, when: (h) => !side(h) }, { key: 'stick', type: 'select', label: 'While scrolling', options: o2(['always', 'Always in view'], ['back', 'Hide going down, return going up']), def: 'always', when: (h) => h.sticky && !side(h) }, { key: 'shrink', type: 'toggle', label: 'Get smaller while scrolling', def: false, when: (h) => h.sticky && !side(h) },
-    { key: 'transparent', type: 'toggle', label: 'Sit on top of the first cover image', hint: 'Applies when a page opens with a cover or a background image', def: true, when: (h) => !side(h) }]),
+    { key: 'transparent', type: 'toggle', label: 'Sit on top of the first cover image', hint: 'Applies when a page opens with a cover or a background image', def: true, when: (h) => !side(h) && h.look === 'solid' }]),
   ...tabbed('Style', [
-    { key: 'scheme', type: 'scheme', label: 'Color', options: TONES, def: 'base' }, { key: 'bg', type: 'color', label: 'Custom background', def: '', clear: true }, { key: 'glass', type: 'toggle', label: 'See-through with blur', def: false, when: (h) => !side(h) && h.layout !== 'float' }, { key: 'shadow', type: 'toggle', label: 'Shadow', def: false, when: (h) => !side(h) },
+    { key: 'look', type: 'select', view: 'looks', label: 'Background', options: o2(['solid', 'Solid'], ['gradient', 'Gradient'], ['adaptive', 'Adaptive']), def: 'solid', hint: 'Gradient fades into the page. Adaptive has no background and takes its colors from the section underneath.', when: (h) => !side(h) && h.layout !== 'float' },
+    { key: 'scheme', type: 'scheme', label: 'Color', options: TONES, def: 'base' }, { key: 'bg', type: 'color', label: 'Custom background', def: '', clear: true, when: (h) => h.look !== 'adaptive' || side(h) || h.layout === 'float' }, { key: 'glass', type: 'toggle', label: 'See-through with blur', def: false, when: (h) => !side(h) && h.layout !== 'float' && h.look === 'solid' }, { key: 'shadow', type: 'toggle', label: 'Shadow', def: false, when: (h) => !side(h) && h.look === 'solid' },
     { key: 'line', type: 'toggle', label: 'Line underneath', def: false }, { key: 'lineW', type: 'range', label: 'Line thickness', min: 1, max: 10, step: 1, unit: 'px', def: 1, when: (h) => h.line },
     { key: 'logoHeight', type: 'range', label: 'Logo height', min: 16, max: 160, step: 2, unit: 'px', def: 36 }, { key: 'nameSize', type: 'range', label: 'Name size', min: 14, max: 64, step: 1, unit: 'px', def: 20 },
     { key: 'sep', type: 'select', label: 'Between links', options: o2(['none', 'Nothing'], ['line', 'Line'], ['slash', 'Slash'], ['dot', 'Dot']), def: 'none', when: (h) => !side(h) && h.layout !== 'overlay' }, { key: 'navFont', type: 'select', label: 'Link font', options: o2(['body', 'Body font'], ['heading', 'Heading font']), def: 'body' }, { key: 'navSize', type: 'range', label: 'Link size', min: 70, max: 160, step: 5, unit: '%', def: 100 }, { key: 'navWeight', type: 'select', label: 'Link weight', options: o2(['inherit', 'Standard'], ['400', 'Regular'], ['500', 'Medium'], ['700', 'Bold']), def: 'inherit' },
@@ -168,7 +170,7 @@ export function makeCtx({ doc, page, media = {}, siteId = '', edit = false, isSt
 export function renderSection(s, c, i) {
   const d = SECTIONS[s.type];
   const st = s.style;
-  c.first = i === 0;
+  c.first = i === 0; c.vcol = st.vcol;
   if (s.hidden && !c.edit) return '';
   const inner = d.render(c, s);
   if (!inner && !c.edit) return '';
@@ -178,7 +180,7 @@ export function renderSection(s, c, i) {
     const fg = readableOn(st.bg, t.fg, t.bg);
     css = ` style="${scheme(st.bg, fg, contrast(t.accent, st.bg) >= 3 ? t.accent : fg, mix(st.bg, fg, 0.08))}"`;
   }
-  const cls = ['s', 's-' + s.type, st.scheme !== 'base' ? 'sc-' + st.scheme : '', 'w-' + st.width, 'al-' + st.align, 'pt-' + st.padTop, 'pb-' + st.padBottom, st.line ? 'ln' : '', st.edge !== 'none' ? 'eg eg-' + st.edge : '', pic ? `has-bg ink-${st.ink}${st.still ? ' still' : ''} lk-${st.look}${st.kb && !st.still ? ' bkb' : ''}` : '', st.show !== 'all' ? 'on-' + st.show : '', s.hidden ? 'is-hidden' : ''].filter(Boolean).join(' ');
+  const cls = ['s', 's-' + s.type, st.scheme !== 'base' ? 'sc-' + st.scheme : '', 'w-' + st.width, 'al-' + st.align, st.room ? 'pt-' + st.padTop : 'tight', st.room ? 'pb-' + st.padBottom : '', st.line ? 'ln' : '', st.edge !== 'none' ? 'eg eg-' + st.edge : '', pic ? `has-bg ink-${st.ink}${st.still ? ' still' : ''} lk-${st.look}${st.kb && !st.still ? ' bkb' : ''}` : '', st.show !== 'all' ? 'on-' + st.show : '', s.hidden ? 'is-hidden' : ''].filter(Boolean).join(' ');
   if (st.edge !== 'none') css = css ? css.replace('style="', `style="z-index:${120 - i};`) : ` style="z-index:${120 - i}"`;
   const fx = st.fx && st.fx !== 'none' ? `<div class="fx fx-${st.fx}" aria-hidden="true"><i></i><b></b></div>` : '';
   return `<section class="${cls}"${st.anchor ? ` id="${esc(st.anchor)}"` : ''}${c.edit ? ` data-s="${s.id}" data-label="${esc(d.label)}"` : ''}${css}>${pic ? `<div class="bgi">${pic.kind === 'video' ? clip(c, pic) : c.img(pic, { r: '', eager: i === 0 })}${st.dim ? `<i style="opacity:${st.dim / 100}"></i>` : ''}</div>` : ''}${fx}<div class="in">${inner || `<div class="ph"><span>${esc(d.label)}</span></div>`}</div></section>`;
@@ -187,7 +189,8 @@ export function renderSection(s, c, i) {
 const socials = (c) => {
   const l = c.doc.social.filter((s) => s.url).map((s) => {
     const u = s.type === 'Email' && !/^mailto:/i.test(s.url) ? 'mailto:' + s.url : s.url;
-    return `<a ${c.href(u)}>${esc(s.label || s.type)}</a>`;
+    const name = s.label || (s.type === 'Other' ? 'Link' : s.type), out = OUTLINE.has(s.type);
+    return `<a class="si" ${c.href(u)} aria-label="${esc(name)}" title="${esc(name)}"><svg viewBox="0 0 24 24" aria-hidden="true" ${out ? 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"' : 'fill="currentColor"'}>${SOCIAL_ICONS[s.type] || SOCIAL_ICONS.Other}</svg></a>`;
   }).join('');
   return l ? `<div class="soc">${l}</div>` : '';
 };
@@ -226,7 +229,9 @@ export function renderHeader(c) {
   const logo = c.media(doc.logo), small = c.media(h.logoPhone);
   const open = c.page?.sections?.find((s) => !s.hidden), lead = open?.type === 'free' && open.blocks.find((b) => b.sec?.type === 'hero' && b.y === 0), first = lead ? { ...lead.sec, style: open.style } : open, back = !!first && !!c.media(first.style.image);
   const tallFx = open?.type === 'free' && open.fill > 0 && open.style.fx !== 'none';
-  const over = h.transparent && h.layout !== 'side' && (back || tallFx || (first?.type === 'hero' && ((first.variant === 'cover' && !!c.media(first.media)) || (first.variant === 'statement' && first.style.fx !== 'none'))));
+  // Gradient and Adaptive headers float over the top of every page. Adaptive starts in the colors of the first section.
+  const flo = h.look !== 'solid' && h.layout !== 'side' && h.layout !== 'float' ? h.look : '';
+  const over = !flo && h.transparent && h.layout !== 'side' && (back || tallFx || (first?.type === 'hero' && ((first.variant === 'cover' && !!c.media(first.media)) || (first.variant === 'statement' && first.style.fx !== 'none'))));
   const plainOver = over && (back ? first.style.ink !== 'light' : tallFx || first.variant === 'statement' || first.treat === 'fade');
   const pic = (m, cls, px) => `<img${cls ? ` class="${cls}"` : ''} src="${esc(m.src(960))}" alt="${esc(m.alt || doc.title)}" style="height:${px}px">`;
   const mark = logo || small ? (small && logo ? pic(logo, 'lg-d', h.logoHeight) + pic(small, 'lg-m', h.logoPhoneHeight) : small ? `<span class="lg-d">${esc(doc.title)}</span>` + pic(small, 'lg-m', h.logoPhoneHeight) : pic(logo, '', h.logoHeight)) : '';
@@ -236,9 +241,10 @@ export function renderHeader(c) {
   const soc = h.social ? socials(c) : '';
   const cta = h.cta ? `<a class="btn hcta" ${c.href(h.ctaHref)}>${esc(h.cta)}</a>${h.cta2 ? `<a class="btn hcta two" ${c.href(h.cta2Href)}>${esc(h.cta2)}</a>` : ''}` : '';
   const tools = (cta && h.ctaPhone ? `<a class="btn hcta mob" ${c.href(h.ctaHref)}>${esc(h.cta)}</a>` : '') + (h.search ? `<button type="button" data-find aria-label="Search">${ICON.find}</button>` : '') + (h.account && !c.static && doc.members.on ? `<a href="/account" aria-label="Your account">${ICON.user}</a>` : '') + (hasCart(c) ? `<button type="button" data-cart aria-label="Cart">${h.cart === 'word' ? 'Cart' : ICON.bag}<b hidden></b></button>` : '');
-  const own = plainOver && first.style.scheme !== 'base' ? ' sc-' + first.style.scheme : '', tone = own || (plainOver || h.scheme === 'base' ? '' : ' sc-' + h.scheme);
-  const cls = [`hd hd-${h.layout}`, h.sticky && 'sticky', h.sticky && h.stick === 'back' && 'back', over && 'over', plainOver && 'own', h.line && 'hl', h.width === 'inset' && 'inset', h.tall !== 'auto' && 'ht-' + h.tall, h.place !== 'right' && 'np-' + h.place, h.glass && h.layout !== 'float' && h.layout !== 'side' && 'glass', h.shadow && 'hsh', h.active !== 'line' && 'ha-' + h.active, h.ctaLook !== 'theme' && 'hb-' + h.ctaLook, h.menuAlign === 'center' && 'mc', h.menuSize !== 'm' && 'ms-' + h.menuSize, h.navFont === 'heading' && 'nf', h.cur === 'same' ? 'hcs' : 'hc-' + h.cur, isHex(h.hovT) && 'hvt', h.brandFx !== 'none' && 'bf-' + h.brandFx, h.cta && h.ctaFx !== 'theme' && 'cf-' + h.ctaFx, h.dropFx !== 'slide' && 'df-' + h.dropFx, h.dropLook !== 'card' && 'dl-' + h.dropLook, h.menuFx !== 'fade' && 'mf-' + h.menuFx, h.sticky && h.shrink && h.layout !== 'side' && 'shr', h.intro !== 'none' && !c.edit && 'in-' + h.intro].filter(Boolean).join(' ') + tone;
-  const vars = `${isHex(h.bg) && !plainOver ? toneOf(c, h.bg) : ''}--nc:${h.navCase};--ns:${h.nameSize}px${h.space !== 26 ? `;--ng:${h.space}px` : ''}${h.navSize !== 100 ? `;--nz:${h.navSize / 100}` : ''}${h.navWeight !== 'inherit' ? `;--nw:${h.navWeight}` : ''}${h.navTrack ? `;--nt:${h.navTrack / 100}em` : ''}${h.lineW !== 1 ? `;--lw:${h.lineW}px` : ''}${isHex(h.hovC) ? `;--vc:${h.hovC};--vt:${readableOn(h.hovC, doc.theme.fg, doc.theme.bg)}` : ''}${isHex(h.hovT) ? `;--vx:${h.hovT}` : ''}${h.hovW !== 2 ? `;--vw:${h.hovW}px` : ''}${h.hovMs !== 250 ? `;--vs:${h.hovMs}ms` : ''}`;
+  const ad = flo === 'adaptive', dark = ad && back && first.style.ink === 'light';
+  const own = (plainOver || (ad && !dark)) && first && first.style.scheme !== 'base' ? ' sc-' + first.style.scheme : '', tone = own || (plainOver || ad || h.scheme === 'base' ? '' : ' sc-' + h.scheme);
+  const cls = [`hd hd-${h.layout}`, h.sticky && 'sticky', h.sticky && h.stick === 'back' && 'back', over && 'over', plainOver && 'own', flo && 'flo hg-' + flo, dark && 'ondark', h.line && 'hl', h.width === 'inset' && 'inset', h.tall !== 'auto' && 'ht-' + h.tall, h.place !== 'right' && 'np-' + h.place, h.glass && h.layout !== 'float' && h.layout !== 'side' && 'glass', h.shadow && 'hsh', h.active !== 'line' && 'ha-' + h.active, h.ctaLook !== 'theme' && 'hb-' + h.ctaLook, h.menuAlign === 'center' && 'mc', h.menuSize !== 'm' && 'ms-' + h.menuSize, h.navFont === 'heading' && 'nf', h.cur === 'same' ? 'hcs' : 'hc-' + h.cur, isHex(h.hovT) && 'hvt', h.brandFx !== 'none' && 'bf-' + h.brandFx, h.cta && h.ctaFx !== 'theme' && 'cf-' + h.ctaFx, h.dropFx !== 'slide' && 'df-' + h.dropFx, h.dropLook !== 'card' && 'dl-' + h.dropLook, h.menuFx !== 'fade' && 'mf-' + h.menuFx, h.sticky && h.shrink && h.layout !== 'side' && 'shr', h.intro !== 'none' && !c.edit && 'in-' + h.intro].filter(Boolean).join(' ') + tone;
+  const vars = `${isHex(h.bg) && !plainOver && !ad ? toneOf(c, h.bg) : ''}--nc:${h.navCase};--ns:${h.nameSize}px${h.space !== 26 ? `;--ng:${h.space}px` : ''}${h.navSize !== 100 ? `;--nz:${h.navSize / 100}` : ''}${h.navWeight !== 'inherit' ? `;--nw:${h.navWeight}` : ''}${h.navTrack ? `;--nt:${h.navTrack / 100}em` : ''}${h.lineW !== 1 ? `;--lw:${h.lineW}px` : ''}${isHex(h.hovC) ? `;--vc:${h.hovC};--vt:${readableOn(h.hovC, doc.theme.fg, doc.theme.bg)}` : ''}${isHex(h.hovT) ? `;--vx:${h.hovT}` : ''}${h.hovW !== 2 ? `;--vw:${h.hovW}px` : ''}${h.hovMs !== 250 ? `;--vs:${h.hovMs}ms` : ''}`;
   return `<header class="${cls}" style="${vars}">${brand}${links ? `<button class="mb${burger[h.burger]}" type="button" aria-expanded="false" aria-controls="nav"><span>Menu</span></button>` : ''}<nav id="nav" aria-label="Main">${links}${soc}${cta}</nav>${tools ? `<div class="tools">${tools}</div>` : ''}</header>`;
 }
 // The year is right when the page is made. site.js moves it forward after that, so it never needs a new publish.
@@ -274,7 +280,7 @@ const safeCss = (s) => String(s || '').replace(/<\/?(style|script)/gi, '').repla
 
 const customFonts = (c) => c.doc.fonts.map((f) => { const m = c.media(f.media); return m ? `@font-face{font-family:"c-${f.media}";src:url("${esc(m.src())}");font-display:swap;font-weight:100 900}` : ''; }).join('');
 // Under an announcement bar, a header that sits on the cover image gets a holder, so that it starts below the bar.
-const head = (c) => { const b = renderBar(c), h = renderHeader(c); return b + (b && / over\b/.test(/class="([^"]*)"/.exec(h)?.[1] || '') ? `<div class="hw">${h}</div>` : h); };
+const head = (c) => { const b = renderBar(c), h = renderHeader(c); return b + (b && / (over|flo)\b/.test(/class="([^"]*)"/.exec(h)?.[1] || '') ? `<div class="hw">${h}</div>` : h); };
 export function renderParts(c) {
   const item = c.page.kind === 'item', pre = item ? [{ id: 'itop', html: itemTop(c) }] : [], post = item ? [{ id: 'iend', html: itemEnd(c) }].filter((x) => x.html) : [];
   return {

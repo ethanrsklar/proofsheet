@@ -23,7 +23,7 @@ export function wrap(s, rows = 1) {
   /* The same section always gets the same ids, so opening a site twice gives the same page. */ return cleanSection({ id: 'g' + s.id.slice(0, 18), type: 'free', hidden: s.hidden, style: structuredClone(s.style), rows: 1, gap: 0, guide: true, blocks: [{ ...newBlock('section', { sec: inner, w: 24, h: Math.max(1, Math.min(200, Math.round(rows))) }), id: 'b' + s.id.slice(0, 18), mh: 8 }] });
 }
 // The opposite, for a grid that only holds one section.
-export const unwrap = (s) => { const b = s.type === 'free' && s.blocks.length === 1 && s.blocks[0]; return b && b.kind === 'section' ? { ...structuredClone(b.sec), style: structuredClone(s.style), hidden: s.hidden } : null; };
+export const unwrap = (s) => { const b = s.type === 'free' && s.blocks.length === 1 && s.blocks[0]; return b && b.kind === 'section' ? { ...structuredClone(b.sec), style: { ...structuredClone(s.style), width: b.sec.style.width }, hidden: s.hidden } : null; };
 // Adds blocks below the others, or over the middle of a cover.
 export function addBlocks(s, list, at) {
   const over = s.blocks.find((b) => b.sec?.type === 'hero'), y = at ?? (over ? over.y + Math.max(0, Math.round(over.h / 2) - 2) : bottom(s.blocks, 'y', 'h')), my = bottom(s.blocks, 'my', 'mh'); const top = Math.min(...list.map((b) => b.y)), mtop = Math.min(...list.map((b) => b.my));
