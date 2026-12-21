@@ -1,6 +1,7 @@
 // The templates page: browse by kind or subject, look around inside a design, try other colors, then start a site from it.
 import { html, useState, useEffect, useRef } from '../vendor/preact.js';
-import { A, Icon, IconBtn, ask, fail, go, post, put } from './ui.js';
+import { A, Icon, IconBtn, ask, fail, go, get, post, put } from './ui.js';
+import { tourFor, planTour } from './tour.js';
 import { Thumb, FRAME, show, parts, resetFrame } from './preview.js';
 import { TEMPLATES, TYPES, TOPICS } from '../shared/templates.js';
 import { PALETTES } from '../shared/theme.js';
@@ -12,7 +13,8 @@ const has = (t, k) => !k || t.type.includes(k) || t.topic.includes(k);
 // Names the site and creates it, with the colors picked in the preview when there are any.
 export async function start(t, theme) {
   const name = await ask({ title: t.id === 'blank' ? 'Start from a blank page' : `Start with ${t.name}`, label: 'Name of your site', ok: 'Create site', hint: 'Your name or your studio. You can change it later.' }); if (!name) return false;
-  try { const { site } = await post('/sites', { name, template: t.id, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }); if (theme) await put(`/sites/${site.id}/draft`, { rev: site.rev, doc: { ...site.doc, theme: { ...site.doc.theme, ...theme } } }); go('/site/' + site.id); return true; } catch (e) { fail(e); return false; }
+  try { let first = false; try { first = !(await get('/sites')).sites?.length; } catch { /* the tour is a nicety, never a reason to stop */ }
+    const { site } = await post('/sites', { name, template: t.id, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }); if (theme) await put(`/sites/${site.id}/draft`, { rev: site.rev, doc: { ...site.doc, theme: { ...site.doc.theme, ...theme } } }); if (tourFor(first)) planTour(site.id); go('/site/' + site.id); return true; } catch (e) { fail(e); return false; }
 }
 
 export function Templates({ begin }) {

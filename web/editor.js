@@ -4,6 +4,7 @@ import { Icon, IconBtn, Modal, Sortable, Menu, A, move, ask, fail, go, toast, pu
 import { Fields, Items } from './fields.js';
 import { parts, show, resetFrame, FRAME, Thumb } from './preview.js';
 import { Live } from './live.js';
+import { Tour, takeTour } from './tour.js';
 import { placePage, pageRows } from '../shared/pages-order.js';
 import { ItemsPanel, ItemSettings, addCollection } from './items.js';
 import { COLLECTIONS, GROUPS } from '../shared/collections.js';
@@ -264,7 +265,7 @@ function Float({ title, onClose, children, menu, back, low }) {
 
 /* ---------- the workspace ---------- */
 export function Workspace({ S, c, tab, sub, tabs, settings, allowCode, publish, dirty, note, status, children }) {
-  const [panel, setPanel] = useState('home'); const [view, setView] = useState(''); const [edit, setEdit] = useState(false); const [float, setFloat] = useState(''); const [side, setSide] = useState(false); const [device, setDevice] = useState(innerWidth < 821 ? 'phone' : 'desktop'); const [adding, setAdding] = useState(null); const [pset, setPset] = useState(null); const [coll, setColl] = useState(''); const [iset, setIset] = useState(null); const [blocks, setBlocks] = useState([]); const [into, setInto] = useState(null); const [live, setLive] = useState(false);
+  const [panel, setPanel] = useState('home'); const [view, setView] = useState(''); const [edit, setEdit] = useState(false); const [float, setFloat] = useState(''); const [side, setSide] = useState(false); const [device, setDevice] = useState(innerWidth < 821 ? 'phone' : 'desktop'); const [adding, setAdding] = useState(null); const [pset, setPset] = useState(null); const [coll, setColl] = useState(''); const [iset, setIset] = useState(null); const [blocks, setBlocks] = useState([]); const [into, setInto] = useState(null); const [live, setLive] = useState(false); const [tour, setTour] = useState(() => takeTour(S.siteId));
   const { site, doc } = S; c = { ...c, page: doc.pages.find((p) => p.id === S.pageId), allowCode }; const base = `/site/${S.siteId}`; const page = doc.pages.find((p) => p.id === S.pageId);
   useEffect(() => {
     const k = (e) => { if (e.key === 'Escape' && float && !document.querySelector('dialog[open]')) { setFloat(''); return; } if (!(e.metaKey || e.ctrlKey)) return; const t = /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !['range', 'checkbox'].includes(e.target.type); const key = e.key.toLowerCase(); if (key === 's') { e.preventDefault(); S.save(true); } if (t || document.querySelector('dialog[open]')) return; if (key === 'z') { e.preventDefault(); e.shiftKey ? S.redo() : S.undo(); } if (key === 'y') { e.preventDefault(); S.redo(); } };
@@ -292,7 +293,7 @@ export function Workspace({ S, c, tab, sub, tabs, settings, allowCode, publish, 
   const insert = (t, v) => { const s = toGrid(newSection(t, v ? { variant: v } : {})); S.update((d) => { d.pages.find((p) => p.id === S.pageId).sections.splice(adding, 0, s); }); S.scroll.current = s.id; S.setSel(s.id); setBlocks([]); setFloat('section'); setAdding(null); };
   const s = page?.sections?.find((x) => x.id === S.sel); const act = (a) => () => S.sectionAction(a, s.id); const chosen = (s?.blocks || []).filter((b) => blocks.includes(b.id)), b1 = chosen.length === 1 && chosen[0]; const cmd = (k) => command(k, s.id, blocks); const addTo = () => { setInto({ id: s.id, rows: 10 }); setFloat('picker'); };
   const home = () => { setPanel('home'); setView(''); if (tab) go(base); };
-  const Side = tab === 'settings' ? html`<${Head} title="Settings" back=${home} /><div class="qbody"><div class="qrows">${settings.filter(Boolean).map(([k, l]) => html`<${Row} label=${l} href=${`${base}/settings/${k}`} cur=${sub === k} />`)}</div></div>`
+  const Side = tab === 'settings' ? html`<${Head} title="Settings" back=${home} /><div class="qbody"><div class="qrows">${settings.filter(Boolean).map(([k, l]) => html`<${Row} label=${l} href=${`${base}/settings/${k}`} cur=${sub === k} />`)}${!S.seller && html`<${Row} label="Take the editor tour" on=${() => { go(base); setPanel('home'); setTour(true); }} />`}</div></div>`
     : panel === 'pages' && !tab ? html`<${PagesPanel} S=${S} back=${home} openPage=${(id) => S.openPage(id)} settings=${setPset} openColl=${(id) => { setColl(id); setPanel('items'); }} />`
     : panel === 'items' && !tab && doc.pages.some((p) => p.id === coll) ? html`<${ItemsPanel} S=${S} c=${c} id=${coll} back=${() => setPanel('pages')} settings=${setIset} pageSettings=${() => setPset(coll)} />`
     : panel === 'styles' && !tab ? html`<${StylesPanel} S=${S} c=${c} back=${home} view=${view} setView=${setView} />`
@@ -308,6 +309,7 @@ export function Workspace({ S, c, tab, sub, tabs, settings, allowCode, publish, 
         ${edit && float === 'bar' && html`<${Float} key="bar" title="Announcement bar" onClose=${() => setFloat('')}><div class="pbody"><${Fields} c=${c} fields=${GROUPS.bar} value=${doc.bar} onChange=${(k, v, live) => S.update((d) => { d.bar[k] = v; }, live && 'bar' + k)} /></div><//>`}
         ${edit && (float === 'header' || float === 'footer') && html`<${Float} key=${float} low=${float === 'header'} title=${float === 'header' ? 'Site header' : 'Site footer'} onClose=${() => setFloat('')}>${float === 'header' ? html`<${HeaderForm} S=${S} c=${c} />` : html`<${FooterForm} S=${S} c=${c} />`}<//>`}</div>`}</div>
     ${live && html`<${Live} S=${S} allowCode=${allowCode} onClose=${() => setLive(false)} />`}
+    ${tour && !tab && html`<${Tour} setEdit=${(v) => (v ? enter() : exit())} onClose=${() => setTour(false)} />`}
     ${adding != null && html`<${AddSection} S=${S} allowCode=${allowCode} onClose=${() => setAdding(null)} onPick=${insert} />`}
     ${iset && doc.pages.some((p) => p.id === iset) && html`<${ItemSettings} S=${S} id=${iset} c=${c} onClose=${() => setIset(null)} />`}
     ${pset && html`<${PageSettings} S=${S} id=${pset} c=${c} onClose=${() => setPset(null)} openPage=${(id) => S.openPage(id)} />`}</div>`;
