@@ -25,7 +25,7 @@ export const HEADER_FIELDS = [
     { key: 'tall', type: 'select', label: 'Height', options: o2(['auto', 'Standard'], ['s', 'Slim'], ['l', 'Roomy'], ['xl', 'Tall']), def: 'auto', when: (h) => !side(h) },
     { key: 'space', type: 'range', label: 'Space between links', min: 6, max: 80, step: 1, unit: 'px', def: 26 },
     { key: 'sticky', type: 'toggle', label: 'Stay at the top while scrolling', def: false, when: (h) => !side(h) }, { key: 'stick', type: 'select', label: 'While scrolling', options: o2(['always', 'Always in view'], ['back', 'Hide going down, return going up']), def: 'always', when: (h) => h.sticky && !side(h) }, { key: 'shrink', type: 'toggle', label: 'Get smaller while scrolling', def: false, when: (h) => h.sticky && !side(h) },
-    { key: 'transparent', type: 'toggle', label: 'Sit on top of the first cover image', hint: 'Applies when a page opens with a cover or a background image', def: true, when: (h) => !side(h) && h.look === 'solid' }]),
+    { key: 'transparent', type: 'toggle', label: 'Sit on top of the first cover image', hint: 'Applies when a page opens with a cover or a background image', def: true, when: (h) => h.layout === 'float' }]),
   ...tabbed('Style', [
     { key: 'look', type: 'select', view: 'looks', label: 'Background', options: o2(['solid', 'Solid'], ['gradient', 'Gradient'], ['adaptive', 'Adaptive']), def: 'solid', hint: 'Gradient fades into the page. Adaptive has no background and takes its colors from the section underneath.', when: (h) => !side(h) && h.layout !== 'float' },
     { key: 'scheme', type: 'scheme', label: 'Color', options: TONES, def: 'base' }, { key: 'bg', type: 'color', label: 'Custom background', def: '', clear: true, when: (h) => h.look !== 'adaptive' || side(h) || h.layout === 'float' }, { key: 'glass', type: 'toggle', label: 'See-through with blur', def: false, when: (h) => !side(h) && h.layout !== 'float' && h.look === 'solid' }, { key: 'shadow', type: 'toggle', label: 'Shadow', def: false, when: (h) => !side(h) && h.look === 'solid' },
@@ -231,7 +231,8 @@ export function renderHeader(c) {
   const tallFx = open?.type === 'free' && open.fill > 0 && open.style.fx !== 'none';
   // Gradient and Adaptive headers float over the top of every page. Adaptive starts in the colors of the first section.
   const flo = h.look !== 'solid' && h.layout !== 'side' && h.layout !== 'float' ? h.look : '';
-  const over = !flo && h.transparent && h.layout !== 'side' && (back || tallFx || (first?.type === 'hero' && ((first.variant === 'cover' && !!c.media(first.media)) || (first.variant === 'statement' && first.style.fx !== 'none'))));
+  // Only the floating bar sits over a cover. A Solid header always keeps its own background; see-through is Adaptive's job.
+  const over = h.layout === 'float' && h.transparent && (back || tallFx || (first?.type === 'hero' && ((first.variant === 'cover' && !!c.media(first.media)) || (first.variant === 'statement' && first.style.fx !== 'none'))));
   const plainOver = over && (back ? first.style.ink !== 'light' : tallFx || first.variant === 'statement' || first.treat === 'fade');
   const pic = (m, cls, px) => `<img${cls ? ` class="${cls}"` : ''} src="${esc(m.src(960))}" alt="${esc(m.alt || doc.title)}" style="height:${px}px">`;
   const mark = logo || small ? (small && logo ? pic(logo, 'lg-d', h.logoHeight) + pic(small, 'lg-m', h.logoPhoneHeight) : small ? `<span class="lg-d">${esc(doc.title)}</span>` + pic(small, 'lg-m', h.logoPhoneHeight) : pic(logo, '', h.logoHeight)) : '';
