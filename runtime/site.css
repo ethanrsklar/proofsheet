@@ -507,7 +507,7 @@ html:has(.hd.shr){overflow-anchor:none}.hd.shr{transition:padding .25s,translate
 @keyframes hspin{to{rotate:360deg}}@keyframes hfade{from{opacity:0}}@keyframes hdown{from{translate:0 -110%}}@keyframes hlink{from{opacity:0;translate:0 -12px}}}
 .hd.hb-fill .btn{background:var(--accent);color:var(--on-accent);border:1px solid var(--accent);border-radius:var(--brad)}.hd.hb-line .btn{background:none;color:inherit;border:1px solid currentColor;border-radius:var(--brad)}.hd.hb-text .btn{background:none;color:inherit;border:0;border-radius:0;padding:4px 0;text-decoration:underline;text-underline-offset:.25em}.hd .btn.two{background:none;color:inherit;border-color:currentColor}
 @media(min-width:861px){.hd.inset:not(.hd-side):not(.hd-float){padding-inline:max(var(--gut),calc((100% - var(--pw))/2))}.np-left nav{margin-left:0!important;margin-right:auto}.np-center nav{margin-inline:auto!important}}
-.mb-i{display:none;align-items:center;gap:10px;min-width:44px;min-height:44px;justify-content:flex-end}.hd-overlay .mb-i{display:flex}.mb-i::after{content:"";width:24px;height:14px;background:linear-gradient(currentColor,currentColor) 0 0/100% 1.6px,linear-gradient(currentColor,currentColor) 0 50%/100% 1.6px,linear-gradient(currentColor,currentColor) 0 100%/100% 1.6px;background-repeat:no-repeat}.mb-i:not(.mb-b)>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.menu-open .mb-i::after{background:linear-gradient(45deg,transparent 47%,currentColor 47% 53%,transparent 53%),linear-gradient(-45deg,transparent 47%,currentColor 47% 53%,transparent 53%);width:22px;height:22px}
+.mb-i{display:none;align-items:center;gap:10px;min-width:44px;min-height:44px;justify-content:flex-end}.hd-overlay .mb-i{display:flex}.mb-i:not(.mb-b)>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .js .hd-overlay.mc nav{align-items:center;text-align:center}.js .hd-overlay.ms-l nav{font-size:clamp(2.2rem,7vw,5rem)}.js .hd-overlay.ms-xl nav{font-size:clamp(2.8rem,9vw,7rem)}
 @media(max-width:860px){.js .mb.mb-i{display:flex}.hd-center .brand small{text-align:left}.lg-d{display:none!important}.lg-m{display:block!important}.hcta.mob{display:inline-block!important;padding:.55em 1em}.hcta.mob~*{flex:none}.js .hd.mc nav{align-items:center;text-align:center}.js .hd.ms-l nav{font-size:2.2rem}.js .hd.ms-xl nav{font-size:3rem}.js .hd nav{gap:12px;font-size:calc(1.6rem*var(--nz,1))}.hd.ht-s{padding-block:8px}.hd.ht-l{padding-block:22px}.hd.ht-xl{padding-block:30px}}
 
@@ -565,3 +565,26 @@ div:has(>.hd.flo,>.hw>.hd.flo)+main>.s:first-child>.in{padding-top:var(--hh,96px
 /* A section that fills the screen is filled with rows of the same size. --off moves the blocks down whole rows to sit in
    the middle or at the bottom; the page script works it out from the height of the screen. */
 @media(min-width:721px){.fg.fill{grid-template-rows:repeat(auto-fill,var(--rh));grid-auto-rows:var(--rh)}}
+/* Motion built into every site. All of it stands still for visitors who ask for less motion. */
+.mb-i .mbl{position:relative;display:block;width:24px;height:14px;background:linear-gradient(currentColor,currentColor) center/100% 1.6px no-repeat}
+.mb-i .mbl::before,.mb-i .mbl::after{content:"";position:absolute;left:0;right:0;height:1.6px;background:currentColor}.mb-i .mbl::before{top:0}.mb-i .mbl::after{bottom:0}
+.menu-open .mb-i .mbl{background-size:0 1.6px}.menu-open .mb-i .mbl::before{translate:0 6.2px;rotate:45deg}.menu-open .mb-i .mbl::after{translate:0 -6.2px;rotate:-45deg}
+.faq summary::after{content:"";right:.35em;top:50%;width:.8em;height:.8em;margin-top:-.4em;background:linear-gradient(currentColor,currentColor) center/100% 1.5px no-repeat,linear-gradient(currentColor,currentColor) center/1.5px 100% no-repeat}
+.faq details[open] summary::after{content:"";background-size:100% 1.5px,1.5px 0}
+.js body:not(.ps) .an:not(.in){opacity:0}
+@keyframes an-fade{from{opacity:0}}@keyframes an-rise{from{opacity:0;translate:0 42px}}@keyframes an-drop{from{opacity:0;translate:0 -42px}}@keyframes an-left{from{opacity:0;translate:-64px 0}}@keyframes an-right{from{opacity:0;translate:64px 0}}
+@keyframes an-zoom{from{opacity:0;scale:.86}}@keyframes an-pop{0%{opacity:0;scale:.6}70%{opacity:1;scale:1.05}}@keyframes an-blur{from{opacity:0;filter:blur(14px)}}@keyframes an-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}@keyframes an-tilt{from{opacity:0;rotate:-6deg;translate:0 30px}}
+@keyframes ps-in{from{opacity:0;translate:0 14px}}@keyframes ps-fadein{from{opacity:0}}@keyframes ps-swap{from{opacity:0;scale:.985}}
+@media(prefers-reduced-motion:no-preference){
+  .an.in{animation:an-fade var(--at,.85s) cubic-bezier(.2,.75,.2,1) var(--ad,0s) both}.an-rise.in{animation-name:an-rise}.an-drop.in{animation-name:an-drop}.an-left.in{animation-name:an-left}.an-right.in{animation-name:an-right}.an-zoom.in{animation-name:an-zoom}.an-pop.in{animation-name:an-pop;animation-timing-function:cubic-bezier(.3,.7,.4,1)}.an-blur.in{animation-name:an-blur}.an-wipe.in{animation-name:an-wipe;animation-timing-function:cubic-bezier(.7,0,.2,1)}.an-tilt.in{animation-name:an-tilt}
+  .mb-i .mbl{transition:background-size .2s ease}.mb-i .mbl::before,.mb-i .mbl::after{transition:translate .32s cubic-bezier(.2,.8,.2,1),rotate .32s cubic-bezier(.2,.8,.2,1)}
+  .menu-open .mb-i .mbl::before,.menu-open .mb-i .mbl::after{transition-delay:0s,.08s}
+  @media(max-width:860px){.js .menu-open .hd nav>*{animation:ps-in .45s cubic-bezier(.2,.8,.2,1) both}.js .menu-open .hd nav>:nth-child(2){animation-delay:.04s}.js .menu-open .hd nav>:nth-child(3){animation-delay:.08s}.js .menu-open .hd nav>:nth-child(4){animation-delay:.12s}.js .menu-open .hd nav>:nth-child(5){animation-delay:.16s}.js .menu-open .hd nav>:nth-child(6){animation-delay:.2s}.js .menu-open .hd nav>:nth-child(n+7){animation-delay:.24s}}
+  .js .menu-open .hd-overlay nav>*{animation:ps-in .45s cubic-bezier(.2,.8,.2,1) both}
+  .fold>button svg{transition:rotate .25s ease}.fold:hover>button svg,.fold>button[aria-expanded=true] svg{rotate:180deg}
+  .faq summary::after{transition:background-size .25s ease}
+  :root{interpolate-size:allow-keywords}.faq details::details-content{block-size:0;overflow:hidden;transition:block-size .3s ease,content-visibility .3s allow-discrete}.faq details[open]::details-content{block-size:auto}
+  .btn{transition:opacity .15s,background .15s,color .15s,scale .15s}.btn:active{scale:.97}
+  .lbx[open]{animation:ps-fadein .25s ease}.lbx img.sw{animation:ps-swap .35s ease}
+  img.ld{opacity:0;transition:opacity .5s ease}img.ld.ok{opacity:1}
+}

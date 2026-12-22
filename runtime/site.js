@@ -4,6 +4,15 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || d).querySelectorAll(s)); };
   var calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
+  // Blocks with an animation play it once, as they scroll into view. Visitors who ask for less motion see them at once.
+  var anims = $$('.an');
+  if (anims.length) {
+    if (calm || !('IntersectionObserver' in window)) anims.forEach(function (b) { b.classList.add('in'); });
+    else { var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 }); anims.forEach(function (b) { io.observe(b); }); }
+  }
+  // Pictures that load as you scroll fade in instead of popping.
+  if (!calm) $$('img[loading=lazy]').forEach(function (im) { if (im.complete) return; im.classList.add('ld'); var done = function () { im.classList.add('ok'); }; im.addEventListener('load', done); im.addEventListener('error', done); });
+
   // headings set to fill the width
   function fit() { $$('.sz-fit,.fbig').forEach(function (h) { var p = h.parentNode, cs = getComputedStyle(p), w = p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); h.style.fontSize = '100px'; h.style.display = 'inline-block'; var k = h.offsetWidth; h.style.display = ''; if (k && w) h.style.fontSize = Math.min(100 * w / k * 0.995, innerHeight * 0.5) + 'px'; }); }
   fit(); addEventListener('resize', fit); if (d.fonts) d.fonts.ready.then(fit);
@@ -63,7 +72,7 @@
   function show(i) {
     at = (i + list.length) % list.length;
     var b = list[at], im = box.querySelector('img');
-    im.src = b.dataset.full; im.alt = b.dataset.alt;
+    im.src = b.dataset.full; im.alt = b.dataset.alt; im.classList.remove('sw'); void im.offsetWidth; im.classList.add('sw');
     box.querySelector('p').textContent = b.dataset.cap;
     box.querySelector('.c').textContent = (at + 1) + ' / ' + list.length;
     [1, -1].forEach(function (k) { var n = list[(at + k + list.length) % list.length]; if (n) new Image().src = n.dataset.full; });

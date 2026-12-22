@@ -1,6 +1,6 @@
 // The site workspace: a sliding sidebar, the live page, and a floating editor for the selected section.
 import { html, useState, useEffect, useRef, useMemo } from '../vendor/preact.js';
-import { Icon, IconBtn, Modal, Sortable, Menu, A, move, ask, fail, go, toast, put } from './ui.js';
+import { Icon, IconBtn, Modal, Sortable, Menu, A, move, ask, fail, go, toast, put, copy } from './ui.js';
 import { Fields, Items } from './fields.js';
 import { parts, show, resetFrame, FRAME, Thumb } from './preview.js';
 import { Live } from './live.js';
@@ -21,17 +21,17 @@ import { setPath, slugify, uid } from '../shared/util.js';
 let clip = []; // Copied blocks. They can be pasted into any page or site until the tab closes.
 
 /* ---------- preview ---------- */
-function Canvas({ S, device, edit, add, onEvent, covered, blocks }) {
+function Canvas({ S, device, edit, add, onEvent, covered, blocks, ids }) {
   const box = useRef(), frame = useRef(); const [dim, setDim] = useState({ w: 0, h: 0 }); const ready = useRef(false); const live = useRef(); live.current = { S, edit, add, onEvent };
-  const send = () => { if (ready.current && frame.current) show(frame.current, { ps: 1, type: 'render', selected: edit ? S.sel : null, blocks: edit ? blocks : [], browse: !edit, covered, scroll: S.scroll.current, ...parts(S.doc, S.pageId, S.media, S.siteId, true) }); S.scroll.current = null; };
-  useEffect(send, [S.doc, S.pageId, S.media, S.sel, edit, covered, blocks]);
+  const send = () => { if (ready.current && frame.current) show(frame.current, { ps: 1, type: 'render', selected: edit ? S.sel : null, blocks: edit ? blocks : [], browse: !edit, covered, ids, scroll: S.scroll.current, ...parts(S.doc, S.pageId, S.media, S.siteId, true) }); S.scroll.current = null; };
+  useEffect(send, [S.doc, S.pageId, S.media, S.sel, edit, covered, blocks, ids]);
   useEffect(() => { const ro = new ResizeObserver(([e]) => setDim({ w: e.contentRect.width, h: e.contentRect.height })); ro.observe(box.current); return () => ro.disconnect(); }, []);
   useEffect(() => {
     const on = async (e) => {
       if (e.source !== frame.current?.contentWindow || !e.data?.ps) return;
       const { S, add, onEvent } = live.current, m = e.data;
       if (m.type === 'ready') { ready.current = true; resetFrame(frame.current); return S.resend.current(); }
-      if (['select', 'header', 'footer', 'enter', 'bar'].includes(m.type)) onEvent(m);
+      if (['select', 'header', 'footer', 'enter', 'bar', 'copy'].includes(m.type)) onEvent(m);
       if (m.type === 'blocks') S.update((d) => { const s = S.findSection(d, m.id); if (!s) return; if (m.phone) s.phone = 'custom'; if (m.top) s.vpos = 'start'; for (const b of s.blocks) { const p = m.pos[b.id]; if (p) Object.assign(b, m.phone ? { mx: p.x, my: p.y, mw: p.w, mh: p.h } : p); } }, '', m.quiet);
       if (m.type === 'blockset' && ['size', 'align', 'va'].includes(m.key)) S.update((d) => { const b = S.findSection(d, m.id)?.blocks?.find((x) => x.id === m.block); const ok = { align: ['left', 'center', 'right'], size: ['s', 'm', 'l', 'xl', 'xxl'], va: ['top', 'mid', 'end'] }[m.key]; if (b && (m.key === 'va' ? !['shape', 'line', 'image'].includes(b.kind) : ['heading', 'quote'].includes(b.kind)) && ok.includes(m.value)) b[m.key] = m.value; });
       if (m.type === 'rows') S.update((d) => { const s = S.findSection(d, m.id); if (s) s.rows = Math.max(1, Math.min(120, m.rows)); });
@@ -192,11 +192,12 @@ function StylesPanel({ S, c, back, view, setView }) {
 const Tabs = ({ list, tab, set, label }) => html`<div class="ptabs" role="group" aria-label=${label}>${list.map((k) => html`<button type="button" aria-pressed=${k === tab} onClick=${() => set(k)}>${k}</button>`)}</div>`;
 const inTab = (F, t) => F.filter((f) => f.tab === t);
 // Custom CSS, next to the pages it styles. Changes show on the canvas as you type and go live when you publish.
-function CssPanel({ S, back }) {
+function CssPanel({ S, back, ids, setIds }) {
   const [big, setBig] = useState(false);
   const set = (v) => S.update((d) => { d.css = v; }, 'doccss');
   return html`<${Head} title="Custom CSS" back=${back} /><div class="qbody qcss"><p class="qnote">CSS you write here applies after the theme, on every page. Theme colors are variables: <code>--bg</code>, <code>--fg</code>, <code>--accent</code>, <code>--tint</code>. Custom code can conflict with later Proofsheet updates.</p>
     <button type="button" class="b ghost wide" onClick=${() => setBig(true)}>Open in a larger editor</button>
+    <label class="qids"><input type="checkbox" checked=${ids} onChange=${(e) => setIds(e.target.checked)} /><span><strong>Show section and block IDs</strong><small>Labels on the page show each ID. Click one to copy its CSS selector.</small></span></label>
     ${!big && html`<${Code} value=${S.doc.css || ''} onInput=${set} label="Custom CSS" />`}
     ${big && html`<${Modal} title="Custom CSS" wide cls="cssbig" onClose=${() => setBig(false)} foot=${html`<button type="button" class="b" onClick=${() => setBig(false)}>Done</button>`}><${Code} value=${S.doc.css || ''} onInput=${set} label="Custom CSS" /><//>`}</div>`;
 }
@@ -313,6 +314,7 @@ function Float({ title, onClose, children, menu, back, low }) {
 
 /* ---------- the workspace ---------- */
 export function Workspace({ S, c, tab, sub, tabs, settings, allowCode, publish, dirty, note, status, children }) {
+  const [ids, setIds] = useState(false);
   const [panel, setPanel] = useState('home'); const [view, setView] = useState(''); const [edit, setEdit] = useState(false); const [float, setFloat] = useState(''); const [side, setSide] = useState(false); const [device, setDevice] = useState(innerWidth < 821 ? 'phone' : 'desktop'); const [adding, setAdding] = useState(null); const [pset, setPset] = useState(null); const [coll, setColl] = useState(''); const [iset, setIset] = useState(null); const [blocks, setBlocks] = useState([]); const [into, setInto] = useState(null); const [live, setLive] = useState(false); const [tour, setTour] = useState(() => takeTour(S.siteId));
   // Saves anything still pending, then downloads the whole site as a zip that opens in Proofsheet anywhere.
   const [exporting, setExporting] = useState(false);
@@ -325,7 +327,7 @@ export function Workspace({ S, c, tab, sub, tabs, settings, allowCode, publish, 
   useEffect(() => { setEdit(false); setFloat(''); }, [tab]);
   const enter = (id) => { setEdit(true); setSide(false); if (id) { S.setSel(id); S.scroll.current = id; } };
   const exit = () => { setEdit(false); setFloat(''); setSide(false); S.setSel(null); };
-  const onEvent = (m) => { if (m.type === 'enter') { if (m.id === 'itop' || m.id === 'iend') { setEdit(true); setSide(false); return; } return enter(m.id); } if (m.type === 'select' && m.id === 'iend') return; if (m.type === 'select' && m.id === 'itop') { setFloat(''); return setIset(S.pageId); } if (m.type === 'addblock') { if (!page.sections.some((x) => x.id === m.id)) { const g = newSection('free', { blocks: [], rows: 8, gap: 12 }); S.update((d) => { d.pages.find((x) => x.id === S.pageId).sections.push(g); }); m = { ...m, id: g.id }; } setInto({ id: m.id, rows: m.rows }); S.setSel(m.id); setBlocks([]); return setFloat('picker'); } if (m.type === 'blockcmd') return command(m.cmd, m.id, m.ids, m.rows); if (m.type === 'select') { S.setSel(m.id); setBlocks(m.blocks || []); if (!m.text && !m.quiet) setFloat('section'); } else { S.setSel(null); setBlocks([]); setFloat(m.type); } };
+  const onEvent = (m) => { if (m.type === 'copy') return copy(m.text); if (m.type === 'enter') { if (m.id === 'itop' || m.id === 'iend') { setEdit(true); setSide(false); return; } return enter(m.id); } if (m.type === 'select' && m.id === 'iend') return; if (m.type === 'select' && m.id === 'itop') { setFloat(''); return setIset(S.pageId); } if (m.type === 'addblock') { if (!page.sections.some((x) => x.id === m.id)) { const g = newSection('free', { blocks: [], rows: 8, gap: 12 }); S.update((d) => { d.pages.find((x) => x.id === S.pageId).sections.push(g); }); m = { ...m, id: g.id }; } setInto({ id: m.id, rows: m.rows }); S.setSel(m.id); setBlocks([]); return setFloat('picker'); } if (m.type === 'blockcmd') return command(m.cmd, m.id, m.ids, m.rows); if (m.type === 'select') { S.setSel(m.id); setBlocks(m.blocks || []); if (!m.text && !m.quiet) setFloat('section'); } else { S.setSel(null); setBlocks([]); setFloat(m.type); } };
   // Puts blocks into a section, turning the section into a grid first when it is not one yet.
   const place = (id, list, rows, at) => {
     const s = page.sections.find((x) => x.id === id); if (!s) return; const g = wrap(s, rows);
@@ -346,7 +348,7 @@ export function Workspace({ S, c, tab, sub, tabs, settings, allowCode, publish, 
   const home = () => { setPanel('home'); setView(''); if (tab) go(base); };
   if (tab === 'settings') return html`<${SettingsView} S=${S} base=${base} sub=${sub} settings=${settings} tabs=${tabs} close=${home} tour=${!S.seller && (() => { go(base); setPanel('home'); setTour(true); })}>${children}<//>`;
   const Side = panel === 'pages' && !tab ? html`<${PagesPanel} S=${S} back=${home} openPage=${(id) => S.openPage(id)} settings=${setPset} openColl=${(id) => { setColl(id); setPanel('items'); }} openCss=${() => setPanel('css')} base=${base} allowCode=${allowCode} />`
-    : panel === 'css' && !tab ? html`<${CssPanel} S=${S} back=${() => setPanel('pages')} />`
+    : panel === 'css' && !tab ? html`<${CssPanel} S=${S} back=${() => setPanel('pages')} ids=${ids} setIds=${setIds} />`
     : panel === 'items' && !tab && doc.pages.some((p) => p.id === coll) ? html`<${ItemsPanel} S=${S} c=${c} id=${coll} back=${() => setPanel('pages')} settings=${setIset} pageSettings=${() => setPset(coll)} />`
     : panel === 'styles' && !tab ? html`<${StylesPanel} S=${S} c=${c} back=${home} view=${view} setView=${setView} />`
     : html`<header class="qsite"><${A} href="/" cls="qback" aria-label="All sites"><${Icon} n="back" s="20" /><//><div><strong>${site.name}</strong>${site.published ? html`<a href=${site.url} target="_blank" rel="noopener">${site.url.replace(/^https?:\/\/|\/$/g, '')}</a>` : html`<span>Not published</span>`}</div></header><div class="qbody"><div class="qrows big">${!S.seller && html`<${Row} label="Pages" on=${() => { if (tab) go(base); setPanel('pages'); }} /><${Row} label="Styles" on=${() => { if (tab) go(base); setPanel('styles'); }} />`}${tabs.map(([k, l, n]) => html`<${Row} label=${l} href=${`${base}/${k}`} cur=${tab === k} end=${n > 0 && html`<i class="cnt">${n}</i>`} />`)}${!S.seller && html`<${Row} label="Settings" href=${`${base}/settings`} />`}</div></div>`;
@@ -354,7 +356,7 @@ export function Workspace({ S, c, tab, sub, tabs, settings, allowCode, publish, 
     <div class="qmain"><header class="qtop"><div class="ql">${tab ? html`<button type="button" class="tx mob" onClick=${home}>Menu</button>` : edit ? html`<button type="button" class="tx" onClick=${exit}>Exit</button>` : !S.seller && html`<button type="button" class="tx" onClick=${() => enter()}>Edit</button>`}<span class=${'stat ' + status} role="status">${note || { saved: 'Saved', saving: 'Saving', error: 'Not saved' }[status]}</span></div>
       <div class="qc">${!tab && html`<strong>${page?.title}</strong><span>${site.suspended ? 'Suspended' : !site.published ? 'Draft' : dirty ? 'Unpublished changes' : 'Published'}</span>`}</div>
       <div class="qr">${!tab && html`${edit && html`<${IconBtn} n="undo" label="Undo" disabled=${!S.canUndo} onClick=${S.undo} /><${IconBtn} n="redo" label="Redo" disabled=${!S.canRedo} onClick=${S.redo} />`}${edit && html`<button type="button" class="tadd" onClick=${() => S.where.current()}><${Icon} n="plus" s="18" /><span>Add block</span></button>`}<span class="devs">${['desktop', 'tablet', 'phone'].map((x) => html`<${IconBtn} n=${x} label=${x[0].toUpperCase() + x.slice(1) + ' view'} active=${device === x} onClick=${() => setDevice(x)} />`)}</span>${edit && html`<${IconBtn} n="brush" label="Styles" active=${side} onClick=${() => { setSide(!side); setFloat(''); setView(''); }} />`}<button type="button" class="tadd" aria-label="Preview" onClick=${() => setLive(true)}><${Icon} n="play" s="18" /><span>Preview</span></button>${(LOCAL || !site.role || ['owner', 'admin'].includes(site.role)) && html`<button type="button" class="tadd" aria-label="Export" title="Download your whole site as a zip" disabled=${exporting} onClick=${takeOut}><${Icon} n="download" s="18" /><span>${exporting ? 'Exporting' : 'Export'}</span></button>`}`}${site.published && html`<a class="ib" href=${site.url} target="_blank" rel="noopener" aria-label="Open published site" title="Open published site"><${Icon} n="open" /></a>`}${!S.seller && html`<button type="button" class="b" disabled=${!dirty || site.suspended || !!note} onClick=${publish}>${dirty ? 'Publish' : 'Published'}</button>`}</div></header>
-      ${tab ? html`<div class="qread">${children}</div>` : html`<div class="stage"><${Canvas} S=${S} device=${device} edit=${edit} add=${setAdding} onEvent=${onEvent} covered=${!!float || side} blocks=${blocks} />
+      ${tab ? html`<div class="qread">${children}</div>` : html`<div class="stage"><${Canvas} S=${S} device=${device} edit=${edit} add=${setAdding} onEvent=${onEvent} covered=${!!float || side} blocks=${blocks} ids=${ids && panel === 'css'} />
         ${edit && side && html`<aside class="qstyles" aria-label="Styles"><${StylesPanel} S=${S} c=${c} back=${() => setSide(false)} view=${view} setView=${setView} /></aside>`}
         ${edit && float === 'picker' && html`<${Float} key="sec" title="Add a block" onClose=${() => setFloat('')}><${BlockPicker} onPick=${addBlock} allowCode=${allowCode} /><//>`}
         ${edit && float === 'section' && s && html`<${Float} key="sec" title=${chosen.length > 1 ? `${chosen.length} blocks` : b1 ? called(b1) : SECTIONS[s.type].label} back=${chosen.length ? () => setBlocks([]) : null} onClose=${() => setFloat('')} menu=${chosen.length ? '' : html`<${Menu} label="Section options" items=${[{ label: 'Move up', run: act('up') }, { label: 'Move down', run: act('down') }, { label: 'Duplicate', run: act('dup') }, { label: s.hidden ? 'Show' : 'Hide', run: act('eye') }, { label: 'Delete', danger: true, run: act('del') }]} />`}>${chosen.length > 1 ? html`<${ManyBlocks} n=${chosen.length} cmd=${cmd} grouped=${!!chosen[0].grp && chosen.every((b) => b.grp === chosen[0].grp)} />` : b1 ? html`<${BlockTabs} key=${b1.id} S=${S} s=${s} b=${b1} c=${c} cmd=${cmd} phone=${device === 'phone'} />` : html`<${SectionTabs} key=${s.id} S=${S} s=${s} c=${c} choose=${(id) => { setBlocks([id]); S.scroll.current = id; }} add=${addTo} swap=${swap} />`}<//>`}

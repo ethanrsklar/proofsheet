@@ -210,7 +210,7 @@
   function render(m) {
     for (var k in m.blobs) files[k] = URL.createObjectURL(m.blobs[k]);
     if (m.blobs) { m.css = local(m.css); m.header = local(m.header); m.footer = local(m.footer); m.sections.forEach(function (s) { s.html = local(s.html); }); }
-    opts = m; d.body.className = m.bodyClass + (m.thumb ? ' thumb' : '') + (m.browse ? ' browse' : '') + (m.covered ? ' covered' : ''); if (m.browse && editing) editing.blur(); css.textContent = m.css;
+    opts = m; idsSoon(); d.body.className = m.bodyClass + (m.thumb ? ' thumb' : '') + (m.browse ? ' browse' : '') + (m.covered ? ' covered' : ''); if (m.browse && editing) editing.blur(); css.textContent = m.css;
     if (cur.header !== m.header) { hdr.innerHTML = m.header; cur.header = m.header; }
     if (cur.footer !== m.footer) { ftr.innerHTML = m.footer; cur.footer = m.footer; }
     var old = {}; Array.prototype.forEach.call(main.children, function (n) { if (n.dataset.s) old[n.dataset.s] = n; });
@@ -234,7 +234,21 @@
   addEventListener('message', function (e) {
     // The button in the top bar: add to the chosen section, or to the one in the middle of the screen.
     if (e.source === parent && e.data && e.data.ps && e.data.type === 'where') { var here = bySid(sel), best = 1e9; if (!here) d.querySelectorAll('main > [data-s]').forEach(function (n) { var r = n.getBoundingClientRect(), far = r.top > innerHeight / 2 ? r.top - innerHeight / 2 : r.bottom < innerHeight / 2 ? innerHeight / 2 - r.bottom : 0; if (far < best) { best = far; here = n; } }); if (here) settle($('.fg', here)); return post({ type: 'action', action: 'addBlock', id: here ? here.dataset.s : '', rows: here ? tall(here) : 1 }); } if (e.source === parent && e.data && e.data.ps) { if (e.data.type === 'render') render(e.data); if (e.data.type === 'link') applyLink(e.data.url); } });
-  addEventListener('resize', function () { offset(); outline(); frame(); fitAll(); }); d.addEventListener('load', function () { outline(); frame(); fitAll(); }, true);
+  // ID labels for custom CSS: each section's data-section-id and each block's id, placed over the page. Clicking one copies
+  // its selector. They follow the page as it renders and as blocks move.
+  var tags = d.createElement('div'); tags.className = 'ps-ids'; d.body.appendChild(tags); var tagT = 0;
+  function ids() {
+    if (!opts.ids || opts.thumb) { tags.innerHTML = ''; tags.style.display = 'none'; return; }
+    if (tags.parentNode !== d.body) d.body.appendChild(tags);
+    var o = '', sx = scrollX, sy = scrollY, add = function (n, sel, k) { var r = n.getBoundingClientRect(); if (!r.width) return; o += '<button type="button" class="ps-id ' + k + '" data-copy="' + sel.replace(/"/g, '&quot;') + '" style="left:' + Math.max(0, r.left + sx + 4) + 'px;top:' + Math.max(0, r.top + sy + 4) + 'px">' + sel.replace(/</g, '&lt;') + '</button>'; };
+    d.querySelectorAll('main section[data-section-id]').forEach(function (n) { add(n, 'section[data-section-id="' + n.dataset.sectionId + '"]', 'sec'); });
+    d.querySelectorAll('main [id^="block-"]').forEach(function (n) { add(n, '#' + n.id, 'blk'); });
+    tags.innerHTML = o; tags.style.display = '';
+  }
+  function idsSoon() { clearTimeout(tagT); tagT = setTimeout(ids, 60); }
+  new MutationObserver(function (l) { if (l.some(function (m) { return !tags.contains(m.target) && m.target !== tags; })) idsSoon(); }).observe(d.body, { childList: true, subtree: true });
+  tags.addEventListener('click', function (e) { var t = e.target.closest('.ps-id'); if (t) { e.stopPropagation(); e.preventDefault(); post({ type: 'copy', text: t.dataset.copy }); } }, true);
+  addEventListener('resize', function () { offset(); outline(); frame(); fitAll(); idsSoon(); }); d.addEventListener('load', function () { outline(); frame(); fitAll(); }, true);
 
   function point(e) { if (opts.thumb || o.contains(e.target)) return; var s = under(e.target, e.clientY), h = s && s.dataset.s; if (h === hov && e.type === 'mousemove') return; hov = h; outline(); if (!drag) cells(); }
   d.addEventListener('mouseover', point); d.addEventListener('mousemove', point);
