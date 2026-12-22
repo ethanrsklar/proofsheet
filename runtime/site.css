@@ -571,7 +571,7 @@ div:has(>.hd.flo,>.hw>.hd.flo)+main>.s:first-child>.in{padding-top:var(--hh,96px
 .menu-open .mb-i .mbl{background-size:0 1.6px}.menu-open .mb-i .mbl::before{translate:0 6.2px;rotate:45deg}.menu-open .mb-i .mbl::after{translate:0 -6.2px;rotate:-45deg}
 .faq summary::after{content:"";right:.35em;top:50%;width:.8em;height:.8em;margin-top:-.4em;background:linear-gradient(currentColor,currentColor) center/100% 1.5px no-repeat,linear-gradient(currentColor,currentColor) center/1.5px 100% no-repeat}
 .faq details[open] summary::after{content:"";background-size:100% 1.5px,1.5px 0}
-.js body:not(.ps) .an:not(.in){opacity:0}
+.js:not(.ps-edit) .an:not(.in){opacity:0}
 @keyframes an-fade{from{opacity:0}}@keyframes an-rise{from{opacity:0;translate:0 42px}}@keyframes an-drop{from{opacity:0;translate:0 -42px}}@keyframes an-left{from{opacity:0;translate:-64px 0}}@keyframes an-right{from{opacity:0;translate:64px 0}}
 @keyframes an-zoom{from{opacity:0;scale:.86}}@keyframes an-pop{0%{opacity:0;scale:.6}70%{opacity:1;scale:1.05}}@keyframes an-blur{from{opacity:0;filter:blur(14px)}}@keyframes an-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}@keyframes an-tilt{from{opacity:0;rotate:-6deg;translate:0 30px}}
 @keyframes ps-in{from{opacity:0;translate:0 14px}}@keyframes ps-fadein{from{opacity:0}}@keyframes ps-swap{from{opacity:0;scale:.985}}

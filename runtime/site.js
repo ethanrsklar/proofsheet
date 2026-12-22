@@ -7,8 +7,14 @@
   // Blocks with an animation play it once, as they scroll into view. Visitors who ask for less motion see them at once.
   var anims = $$('.an');
   if (anims.length) {
-    if (calm || !('IntersectionObserver' in window)) anims.forEach(function (b) { b.classList.add('in'); });
-    else { var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 }); anims.forEach(function (b) { io.observe(b); }); }
+    if (calm) anims.forEach(function (b) { b.classList.add('in'); });
+    else {
+      // A block plays once its top passes the lower part of the screen. Blocks the page has already gone past, as after
+      // a fast scroll or a jump to a link, play too, so nothing stays hidden.
+      var due = false, check = function () { due = false; var h = innerHeight * 0.92; anims = anims.filter(function (b) { if (b.getBoundingClientRect().top < h) { b.classList.add('in'); return false; } return true; }); if (!anims.length) { removeEventListener('scroll', soon); removeEventListener('resize', soon); } };
+      var soon = function () { if (!due) { due = true; requestAnimationFrame(check); } };
+      addEventListener('scroll', soon, { passive: true }); addEventListener('resize', soon); check();
+    }
   }
   // Pictures that load as you scroll fade in instead of popping.
   if (!calm) $$('img[loading=lazy]').forEach(function (im) { if (im.complete) return; im.classList.add('ld'); var done = function () { im.classList.add('ok'); }; im.addEventListener('load', done); im.addEventListener('error', done); });

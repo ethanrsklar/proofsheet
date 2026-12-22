@@ -231,6 +231,13 @@
     if (m.scroll) { var t = bySid(m.scroll) || el(m.scroll); if (t) t.scrollIntoView({ block: 'nearest' }); }
     if (!drag) blk = m.blocks || []; fit(); offset(); room(); outline(); frame(); requestAnimationFrame(function () { offset(); room(); outline(); frame(); }); fitAll();
   }
+  // Plays a block's animation once on the canvas, the way it plays on the published site.
+  addEventListener('message', function (e) {
+    if (e.source !== parent || !e.data || !e.data.ps || e.data.type !== 'play') return;
+    var b = d.querySelector('[data-b="' + e.data.id + '"]'); if (!b || !b.classList.contains('an')) return;
+    b.classList.remove('in'); void b.offsetWidth; b.classList.add('in');
+    b.addEventListener('animationend', function f() { b.classList.remove('in'); b.removeEventListener('animationend', f); });
+  });
   addEventListener('message', function (e) {
     // The button in the top bar: add to the chosen section, or to the one in the middle of the screen.
     if (e.source === parent && e.data && e.data.ps && e.data.type === 'where') { var here = bySid(sel), best = 1e9; if (!here) d.querySelectorAll('main > [data-s]').forEach(function (n) { var r = n.getBoundingClientRect(), far = r.top > innerHeight / 2 ? r.top - innerHeight / 2 : r.bottom < innerHeight / 2 ? innerHeight / 2 - r.bottom : 0; if (far < best) { best = far; here = n; } }); if (here) settle($('.fg', here)); return post({ type: 'action', action: 'addBlock', id: here ? here.dataset.s : '', rows: here ? tall(here) : 1 }); } if (e.source === parent && e.data && e.data.ps) { if (e.data.type === 'render') render(e.data); if (e.data.type === 'link') applyLink(e.data.url); } });

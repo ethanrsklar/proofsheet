@@ -26,6 +26,7 @@ function Canvas({ S, device, edit, add, onEvent, covered, blocks, ids }) {
   const send = () => { if (ready.current && frame.current) show(frame.current, { ps: 1, type: 'render', selected: edit ? S.sel : null, blocks: edit ? blocks : [], browse: !edit, covered, ids, scroll: S.scroll.current, ...parts(S.doc, S.pageId, S.media, S.siteId, true) }); S.scroll.current = null; };
   useEffect(send, [S.doc, S.pageId, S.media, S.sel, edit, covered, blocks, ids]);
   useEffect(() => { const ro = new ResizeObserver(([e]) => setDim({ w: e.contentRect.width, h: e.contentRect.height })); ro.observe(box.current); return () => ro.disconnect(); }, []);
+  useEffect(() => { const p = (e) => frame.current?.contentWindow?.postMessage({ ps: 1, type: 'play', id: e.detail }, '*'); addEventListener('ps-play', p); return () => removeEventListener('ps-play', p); }, []);
   useEffect(() => {
     const on = async (e) => {
       if (e.source !== frame.current?.contentWindow || !e.data?.ps) return;
@@ -266,6 +267,8 @@ const LineUp = ({ cmd }) => html`<div class="f" role="group" aria-label="Line up
 function ManyBlocks({ n, cmd, grouped }) {
   return html`<div class="pbody"><p class="lede">Drag any of them to move them all. Shift-click a block to add it or take it out.</p><br /><${LineUp} cmd=${cmd} /><div class="stackb"><button type="button" class="b ghost" onClick=${() => cmd('across')}>Space evenly across</button><button type="button" class="b ghost" onClick=${() => cmd(grouped ? 'ungroup' : 'group')}>${grouped ? 'Ungroup' : 'Group, so they move together'}</button><button type="button" class="b ghost" onClick=${() => cmd('front')}>Bring to front</button><button type="button" class="b ghost" onClick=${() => cmd('back')}>Send to back</button><button type="button" class="b ghost" onClick=${() => cmd('dup')}>Duplicate ${n} blocks</button><button type="button" class="b ghost red" onClick=${() => cmd('del')}>Delete ${n} blocks</button></div></div>`;
 }
+// Asks the canvas to play a block's animation, after the change that set it has reached the canvas.
+const play = (id, wait = 0) => setTimeout(() => dispatchEvent(new CustomEvent('ps-play', { detail: id })), wait);
 function BlockTabs({ S, s, b, c, cmd, phone }) {
   const [tab, setTab] = useState('Content'); const q = b.sec, d = q && SECTIONS[q.type];
   const edit = (f, key) => S.update((x) => { const t = S.findSection(x, s.id)?.blocks.find((y) => y.id === b.id); if (t) f(t); }, key && b.id + key);
@@ -277,7 +280,10 @@ function BlockTabs({ S, s, b, c, cmd, phone }) {
     Design: () => html`${N(of('Design'))}${F('Design')}`,
     Layout: () => html`${d?.variants?.length > 1 && html`<div class="f" role="group" aria-label="Layout"><span>Layout</span><div class="radios">${d.variants.map(([k, l]) => html`<button type="button" aria-pressed=${q.variant === k} onClick=${() => edit((y) => { y.sec.variant = k; })}>${l}</button>`)}</div></div>`}${N(of('Layout'))}${d && html`<${Fields} c=${c} fields=${pick('align')} value=${q.style} onChange=${(k, v) => edit((y) => { y.sec.style[k] = v; })} />`}
       <div class="f" role="group" aria-label="Place on the grid"><span>${phone && s.phone === 'custom' ? 'Place on the phone grid' : 'Place on the grid'}</span><div class="place">${P.map(([k, l, lo, hi]) => html`<label>${l}<input type="number" value=${b[k] + off(k)} min=${lo + off(k)} max=${hi} onChange=${(e) => { const v = Math.round(+e.target.value) - off(k); if (Number.isFinite(v)) edit((y) => { y[k] = Math.max(lo, Math.min(hi, v)); }); }} /></label>`)}</div></div>
-      <${LineUp} cmd=${cmd} /><div class="stackb two"><button type="button" class="b ghost" onClick=${() => cmd('wide')}>Full width</button><button type="button" class="b ghost" onClick=${() => cmd('bleed')}>To the page edges</button><button type="button" class="b ghost" onClick=${() => cmd('front')}>Bring to front</button><button type="button" class="b ghost" onClick=${() => cmd('back')}>Send to back</button>${s.phone !== 'custom' && html`<button type="button" class="b ghost" onClick=${() => cmd('up')}>Earlier on phones</button><button type="button" class="b ghost" onClick=${() => cmd('down')}>Later on phones</button>`}</div>${F('Layout')}`
+      <${LineUp} cmd=${cmd} /><div class="stackb two"><button type="button" class="b ghost" onClick=${() => cmd('wide')}>Full width</button><button type="button" class="b ghost" onClick=${() => cmd('bleed')}>To the page edges</button><button type="button" class="b ghost" onClick=${() => cmd('front')}>Bring to front</button><button type="button" class="b ghost" onClick=${() => cmd('back')}>Send to back</button>${s.phone !== 'custom' && html`<button type="button" class="b ghost" onClick=${() => cmd('up')}>Earlier on phones</button><button type="button" class="b ghost" onClick=${() => cmd('down')}>Later on phones</button>`}</div>${F('Layout')}`,
+    // How the block arrives on the published site. Changing a setting plays it once on the canvas.
+    Animation: () => html`<${Fields} c=${c} fields=${BLOCK.filter((f) => f.tab === 'Animation')} value=${b} onChange=${(k, v, live) => { edit((y) => { y[k] = v; }, live && k); if (!live || k !== 'animd') play(b.id, 160); }} />
+      ${b.anim && b.anim !== 'none' && html`<button type="button" class="b ghost wide" onClick=${() => play(b.id)}><${Icon} n="play" s="16" />Play animation</button>`}`
   };
   return html`<${Tabs} list=${Object.keys(T)} tab=${tab} set=${setTab} label="Block settings" /><div class="pbody" key=${tab}>${T[tab]()}</div>`;
 }
