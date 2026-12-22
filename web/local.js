@@ -49,8 +49,10 @@ async function storage() {
 }
 const card = async (s, full) => ({
   id: s.id, name: s.name, slug: s.slug, rev: s.rev, url: s.url || '', published: !!s.published, publishedAt: s.publishedAt, dirty: s.rev !== s.publishedRev, suspended: false, updated: s.updated, from: s.from || s.id, unread: 0,
-  repo: s.repo || '', domain: s.domain || '', connected: gh.hasKey(s.repo), ...(full ? { doc: cleanDoc(s.draft), media: await media(s.id) } : {})
+  repo: s.repo || '', domain: s.domain || '', connected: gh.hasKey(s.repo), pinned: !!s.pinned, tags: tagList(s.tags), ...(full ? { doc: cleanDoc(s.draft), media: await media(s.id) } : {})
 });
+// Labels for sorting sites on the dashboard: up to 10, each short, no repeats.
+const tagList = (l) => [...new Set((Array.isArray(l) ? l : []).map((t) => String(t).replace(/\s+/g, ' ').trim().slice(0, 24)).filter(Boolean))].slice(0, 10);
 const fresh = (name, doc, extra = {}) => { const now = Date.now(); return { id: uid() + uid(), name, slug: slugify(name) || 'portfolio', draft: doc, rev: 1, versions: [], created: now, updated: now, ...extra }; };
 
 /* ---------- files ---------- */
@@ -195,7 +197,7 @@ const R = [
   ['PUT', '/sites/:id/locks/:page', async ([id, page]) => ({ locks: (await change(id, (s) => { s.locked = (s.locked || []).filter((x) => x !== (page === 'site' ? '*' : page)); if (s.published) s.publishedRev = null; })).locked })], // Passwords cannot be set here, only taken off.
   ['GET', '/sites/:id', async ([id]) => { const s = await getSite(id); return { site: await card(s, true), locks: s.locked || [], ...(await storage()) }; }],
   ['PUT', '/sites/:id/draft', async ([id], b) => { const doc = cleanDoc(b.doc); const s = await change(id, (s) => { if (s.rev !== b.rev) fail('This site was changed in another window.', { conflict: true }); s.draft = doc; s.rev++; s.updated = Date.now(); }); return { rev: s.rev }; }],
-  ['PATCH', '/sites/:id', async ([id], b) => ({ site: await card(await change(id, (s) => { if (b.name != null) s.name = String(b.name).trim().slice(0, 80) || 'Untitled'; if (b.domain != null) { s.domain = gh.cleanDomain(b.domain); if (s.published) s.publishedRev = null; } })) })],
+  ['PATCH', '/sites/:id', async ([id], b) => ({ site: await card(await change(id, (s) => { if (b.name != null) s.name = String(b.name).trim().slice(0, 80) || 'Untitled'; if (b.pinned != null) s.pinned = !!b.pinned; if (b.tags != null) s.tags = tagList(b.tags); if (b.domain != null) { s.domain = gh.cleanDomain(b.domain); if (s.published) s.publishedRev = null; } })) })],
   ['POST', '/sites/:id/publish', async ([id], b) => publish(id, b)],
   ['POST', '/sites/:id/unpublish', async ([id]) => { const s = await getSite(id); await gh.unpublish(s); return { site: await card(await change(id, (x) => { x.published = false; x.publishedRev = null; x.url = ''; })) }; }],
   ['GET', '/sites/:id/status', async ([id]) => gh.status(await getSite(id))],

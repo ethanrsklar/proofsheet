@@ -106,7 +106,9 @@ export const freeSlug = (d, t, not) => { const b = slugify(t) || 'page'; let s =
 const Head = ({ title, back, children }) => html`<header class="qh">${back && html`<button type="button" class="qback" onClick=${back} aria-label="Back"><${Icon} n="back" s="20" /></button>`}<h2>${title}</h2>${children}</header>`;
 const Row = ({ label, on, href, cur, end, sub }) => { const x = html`<span>${label}${sub && html`<small>${sub}</small>`}</span>${end || ''}${!cur && html`<${Icon} n="next" s="16" />`}`; return href ? html`<${A} href=${href} cls="qrow" aria-current=${cur ? 'page' : undefined}>${x}<//>` : html`<button type="button" class="qrow" onClick=${on}>${x}</button>`; };
 
-function PagesPanel({ S, back, openPage, settings, openColl }) {
+function PagesPanel({ S, back, openPage, settings, openColl, openCss, base, allowCode }) {
+  const [more, setMore] = useState(() => { try { return localStorage.getItem('ps-pages-code') === 'open'; } catch { return false; } });
+  const fold = () => { setMore(!more); try { localStorage.setItem('ps-pages-code', more ? 'closed' : 'open'); } catch {} };
   const { doc, update } = S; const [adding, setAdding] = useState(null);
   const addPage = async (label, sections) => { const inNav = adding === 'nav'; setAdding(null); const t = await ask({ title: 'Name this page', label: 'Page name', value: label === 'Blank' ? '' : label, ok: 'Add page' }); if (!t) return; const id = uid(); update((d) => { d.pages.push({ id, kind: 'page', title: t, slug: freeSlug(d, t), inNav, seoTitle: '', seoDesc: '', seoImage: '', hideIndex: false, hideChrome: false, sections: structuredClone(sections) }); }); openPage(id); };
   const addOther = async (kind) => { const t = await ask({ title: kind === 'folder' ? 'Add a dropdown' : 'Add a link', label: 'Name', ok: 'Add', hint: kind === 'folder' ? 'A menu item that opens a list of pages. Add pages to it from their settings.' : 'A menu item that goes to any web address.' }); if (!t) return; const id = uid(); update((d) => { d.pages.push(kind === 'folder' ? { id, kind, title: t, inNav: true } : { id, kind, title: t, url: '', inNav: true }); }); if (kind === 'link') settings(id); };
@@ -135,7 +137,9 @@ function PagesPanel({ S, back, openPage, settings, openColl }) {
   const group = (items) => html`<div class="qpages">${items.map((p) => html`${Page(p)}${p.kind === 'folder' && doc.pages.filter((x) => x.folder === p.id).map((x) => Page(x, true))}`)}</div>`;
   const nav = doc.pages.filter((p) => p.inNav && !p.folder), rest = doc.pages.filter((p) => !p.inNav && !p.folder && p.kind !== 'item');
   const Group = (title, key, hint, items) => html`<section class=${'qgroup' + (drag && drag.ref === key ? ' dz-end' : '')} data-g=${key}><div><h3>${title}</h3><${Menu} icon="plus" label=${'Add to ' + title} items=${[{ label: 'Page', run: () => setAdding(key) }, ...Object.entries(COLLECTIONS).map(([k, x]) => ({ label: x.label, run: async () => { const id = await addCollection(S, k, key === 'nav'); if (id) { openPage(id); openColl(id); } } })), key === 'nav' && { label: 'Dropdown', run: () => addOther('folder') }, key === 'nav' && { label: 'Link', run: () => addOther('link') }]} /></div>${items.length ? group(items) : html`<p>${hint}</p>`}</section>`;
-  return html`<${Head} title="Pages" back=${back} /><div class="qbody" ref=${box}>${Group('Main navigation', 'nav', 'Pages here appear in your menu.', nav)}${Group('Not linked', 'rest', 'Pages here are live but not in your menu. Good for landing pages and client galleries.', rest)}</div>${adding && html`<${AddPage} S=${S} onPick=${addPage} onClose=${() => setAdding(null)} />`}`;
+  return html`<${Head} title="Pages" back=${back} /><div class="qbody" ref=${box}>${Group('Main navigation', 'nav', 'Pages here appear in your menu.', nav)}${Group('Not linked', 'rest', 'Pages here are live but not in your menu. Good for landing pages and client galleries.', rest)}
+    <div class="qmore"><button type="button" class="qacc" aria-expanded=${more} onClick=${fold}><span>Custom code</span><${Icon} n=${more ? 'up' : 'down'} s="16" /></button>
+      ${more && html`<div class="qrows"><${Row} label="Custom CSS" sub=${S.doc.css?.trim() ? `${S.doc.css.trim().split('\n').length} lines` : 'Style your site with your own CSS'} on=${openCss} />${allowCode && html`<${Row} label="Code in the page head" sub="Analytics and verification tags" href=${base + '/settings/code'} />`}</div>`}</div></div>${adding && html`<${AddPage} S=${S} onPick=${addPage} onClose=${() => setAdding(null)} />`}`;
 }
 
 export const Access = ({ S, p, set, inherit }) => html`<label class="f"><span>Who can see it</span><select value=${p.access || 'public'} onChange=${(e) => set('access', e.target.value === 'public' ? undefined : e.target.value)}><option value="public" selected=${!p.access}>${inherit ? 'Same as the page it is in' : 'Everyone'}</option><option value="members" selected=${p.access === 'members'}>Members</option>${S.doc.members.plans.map((x) => html`<option value=${x.id} selected=${p.access === x.id}>Members on ${x.name || 'a plan'}</option>`)}</select>${p.access && html`<small>Other visitors see the title, the short description and a way to join.</small>`}</label>`;
@@ -187,6 +191,49 @@ function StylesPanel({ S, c, back, view, setView }) {
 }
 const Tabs = ({ list, tab, set, label }) => html`<div class="ptabs" role="group" aria-label=${label}>${list.map((k) => html`<button type="button" aria-pressed=${k === tab} onClick=${() => set(k)}>${k}</button>`)}</div>`;
 const inTab = (F, t) => F.filter((f) => f.tab === t);
+// Custom CSS, next to the pages it styles. Changes show on the canvas as you type and go live when you publish.
+function CssPanel({ S, back }) {
+  const [big, setBig] = useState(false);
+  const set = (v) => S.update((d) => { d.css = v; }, 'doccss');
+  return html`<${Head} title="Custom CSS" back=${back} /><div class="qbody qcss"><p class="qnote">CSS you write here applies after the theme, on every page. Theme colors are variables: <code>--bg</code>, <code>--fg</code>, <code>--accent</code>, <code>--tint</code>. Custom code can conflict with later Proofsheet updates.</p>
+    <button type="button" class="b ghost wide" onClick=${() => setBig(true)}>Open in a larger editor</button>
+    ${!big && html`<${Code} value=${S.doc.css || ''} onInput=${set} label="Custom CSS" />`}
+    ${big && html`<${Modal} title="Custom CSS" wide cls="cssbig" onClose=${() => setBig(false)} foot=${html`<button type="button" class="b" onClick=${() => setBig(false)}>Done</button>`}><${Code} value=${S.doc.css || ''} onInput=${set} label="Custom CSS" /><//>`}</div>`;
+}
+
+// A plain code box with line numbers. Tab indents by two spaces; Esc then Tab leaves the box, as usual for keyboard users.
+export function Code({ value, onInput, label }) {
+  const nums = useRef(); const esc = useRef(false);
+  const lines = Math.max(1, value.split('\n').length);
+  const key = (e) => {
+    if (e.key === 'Escape') { esc.current = true; return; }
+    if (e.key !== 'Tab' || esc.current || e.shiftKey) { esc.current = false; return; }
+    e.preventDefault(); const t = e.target, a = t.selectionStart, b = t.selectionEnd, v = t.value.slice(0, a) + '  ' + t.value.slice(b);
+    t.value = v; t.selectionStart = t.selectionEnd = a + 2; onInput(v);
+  };
+  return html`<div class="codebox"><div class="codenum" ref=${nums} aria-hidden="true">${Array.from({ length: lines }, (_, i) => html`<span>${i + 1}</span>`)}</div><textarea aria-label=${label} spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" value=${value} onInput=${(e) => onInput(e.target.value)} onKeyDown=${key} onScroll=${(e) => { if (nums.current) nums.current.scrollTop = e.target.scrollTop; }}></textarea></div>`;
+}
+
+// Settings fill the screen: groups down the left, and each group's settings as cards with a line on what they do.
+// A card opens its page in the same place, with a link back to its group. Search looks through every setting.
+const GROUP = { website: 'Website', domains: 'Domains', people: 'People and permissions', developer: 'Developer tools' };
+function SettingsView({ S, base, sub, settings, tabs, close, tour, children }) {
+  const [q, setQ] = useState(''); const [finding, setFinding] = useState(false);
+  const groups = Object.keys(GROUP).filter((g) => settings.some((x) => x[0] === g));
+  const one = settings.find((x) => x[1] === sub), group = one ? one[0] : groups.includes(sub) ? sub : 'website';
+  const only = (g) => { const l = settings.filter((x) => x[0] === g); return l.length === 1 ? l[0][1] : g; };
+  useEffect(() => { const k = (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]') && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) close(); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
+  const words = q.trim().toLowerCase();
+  const card = ([, k, t, d, icon]) => html`<${A} href=${`${base}/settings/${k}`} cls="scard" key=${k}><span class="scard-i"><${Icon} n=${icon} s="20" /></span><span><strong>${t}</strong><small>${d}</small></span><//>`;
+  const list = words ? settings.filter((x) => (x[2] + ' ' + x[3]).toLowerCase().includes(words)) : settings.filter((x) => x[0] === group);
+  return html`<div class="setx" role="region" aria-label="Settings"><header class="setx-h"><h1>Settings</h1><div class="setx-tools">${finding ? html`<label class="setx-q"><${Icon} n="search" s="18" /><input type="search" placeholder="Search settings" aria-label="Search settings" value=${q} onInput=${(e) => setQ(e.target.value)} ref=${(n) => { if (n && !q) setTimeout(() => n.focus()); }} /></label>` : html`<${IconBtn} n="search" label="Search settings" onClick=${() => setFinding(true)} />`}<${IconBtn} n="x" label="Close settings" onClick=${close} /></div></header>
+    <div class="setx-b"><nav class="setx-nav" aria-label="Setting groups">${groups.map((g) => html`<${A} href=${`${base}/settings/${only(g)}`} cls=${!words && g === group ? 'on' : ''} aria-current=${!words && g === group ? 'page' : undefined}>${GROUP[g]}<//>`)}
+      ${tabs.length > 0 && html`<span class="setx-sep"></span>${tabs.map(([k, l]) => html`<${A} href=${`${base}/${k}`}>${l}<//>`)}`}</nav>
+      <main class="setx-m">${words ? html`<h2>${list.length ? 'Matching settings' : `Nothing matches “${q.trim()}”`}</h2><div class="scards">${list.map(card)}</div>`
+        : one ? html`${settings.filter((x) => x[0] === group).length > 1 && html`<${A} href=${`${base}/settings/${group}`} cls="setx-back"><${Icon} n="back" s="16" />${GROUP[group]}<//>`}<div class="setx-page">${children}</div>`
+        : html`<h2>${GROUP[group]}</h2><div class="scards">${list.map(card)}${group === 'website' && tour && html`<button type="button" class="scard" onClick=${tour}><span class="scard-i"><${Icon} n="help" s="20" /></span><span><strong>Editor tour</strong><small>A short walk through the editor, step by step</small></span></button>`}</div>`}</main></div></div>`;
+}
+
 function HeaderForm({ S, c }) {
   const [tab, setTab] = useState('Content');
   const set = (k, v, live) => S.update((d) => { d[k] = v; }, live && 'doc' + k);
@@ -297,8 +344,9 @@ export function Workspace({ S, c, tab, sub, tabs, settings, allowCode, publish, 
   const insert = (t, v) => { const s = toGrid(newSection(t, v ? { variant: v } : {})); S.update((d) => { d.pages.find((p) => p.id === S.pageId).sections.splice(adding, 0, s); }); S.scroll.current = s.id; S.setSel(s.id); setBlocks([]); setFloat('section'); setAdding(null); };
   const s = page?.sections?.find((x) => x.id === S.sel); const act = (a) => () => S.sectionAction(a, s.id); const chosen = (s?.blocks || []).filter((b) => blocks.includes(b.id)), b1 = chosen.length === 1 && chosen[0]; const cmd = (k) => command(k, s.id, blocks); const addTo = () => { setInto({ id: s.id, rows: 10 }); setFloat('picker'); };
   const home = () => { setPanel('home'); setView(''); if (tab) go(base); };
-  const Side = tab === 'settings' ? html`<${Head} title="Settings" back=${home} /><div class="qbody"><div class="qrows">${settings.filter(Boolean).map(([k, l]) => html`<${Row} label=${l} href=${`${base}/settings/${k}`} cur=${sub === k} />`)}${!S.seller && html`<${Row} label="Take the editor tour" on=${() => { go(base); setPanel('home'); setTour(true); }} />`}</div></div>`
-    : panel === 'pages' && !tab ? html`<${PagesPanel} S=${S} back=${home} openPage=${(id) => S.openPage(id)} settings=${setPset} openColl=${(id) => { setColl(id); setPanel('items'); }} />`
+  if (tab === 'settings') return html`<${SettingsView} S=${S} base=${base} sub=${sub} settings=${settings} tabs=${tabs} close=${home} tour=${!S.seller && (() => { go(base); setPanel('home'); setTour(true); })}>${children}<//>`;
+  const Side = panel === 'pages' && !tab ? html`<${PagesPanel} S=${S} back=${home} openPage=${(id) => S.openPage(id)} settings=${setPset} openColl=${(id) => { setColl(id); setPanel('items'); }} openCss=${() => setPanel('css')} base=${base} allowCode=${allowCode} />`
+    : panel === 'css' && !tab ? html`<${CssPanel} S=${S} back=${() => setPanel('pages')} />`
     : panel === 'items' && !tab && doc.pages.some((p) => p.id === coll) ? html`<${ItemsPanel} S=${S} c=${c} id=${coll} back=${() => setPanel('pages')} settings=${setIset} pageSettings=${() => setPset(coll)} />`
     : panel === 'styles' && !tab ? html`<${StylesPanel} S=${S} c=${c} back=${home} view=${view} setView=${setView} />`
     : html`<header class="qsite"><${A} href="/" cls="qback" aria-label="All sites"><${Icon} n="back" s="20" /><//><div><strong>${site.name}</strong>${site.published ? html`<a href=${site.url} target="_blank" rel="noopener">${site.url.replace(/^https?:\/\/|\/$/g, '')}</a>` : html`<span>Not published</span>`}</div></header><div class="qbody"><div class="qrows big">${!S.seller && html`<${Row} label="Pages" on=${() => { if (tab) go(base); setPanel('pages'); }} /><${Row} label="Styles" on=${() => { if (tab) go(base); setPanel('styles'); }} />`}${tabs.map(([k, l, n]) => html`<${Row} label=${l} href=${`${base}/${k}`} cur=${tab === k} end=${n > 0 && html`<i class="cnt">${n}</i>`} />`)}${!S.seller && html`<${Row} label="Settings" href=${`${base}/settings`} />`}</div></div>`;

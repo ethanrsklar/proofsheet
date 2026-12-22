@@ -48,6 +48,9 @@ CREATE TABLE facts(site_id TEXT NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
 `, `
 ALTER TABLE sites ADD COLUMN origin TEXT NOT NULL DEFAULT '';
 ALTER TABLE versions ADD COLUMN note TEXT NOT NULL DEFAULT '';
+`, `
+ALTER TABLE sites ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE sites ADD COLUMN tags TEXT NOT NULL DEFAULT '[]';
 `];
 const at = db.pragma('user_version', { simple: true });
 for (let i = at; i < MIGRATIONS.length; i++) db.transaction(() => { db.exec(MIGRATIONS[i]); db.pragma(`user_version = ${i + 1}`); })();

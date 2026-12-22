@@ -3,6 +3,7 @@ import { BASE, LOCAL } from './env.js';
 import { Connect, GitHubAddress } from './connect.js';
 import { openSite, saveZip } from './open.js';
 import { About } from './about.js';
+import { Dashboard as Board } from './dashboard.js';
 import { A, Icon, IconBtn, Menu, Modal, Spinner, Toasts, ask, copy, del, fail, get, go, here, patch, post, put, size, toast, useForm, when } from './ui.js';
 import { Thumb } from './preview.js';
 import { Workspace } from './editor.js';
@@ -93,18 +94,9 @@ function Report() {
 
 /* ---------- dashboard ---------- */
 const Top = ({ children }) => LOCAL ? html`<header class="top app"><${Logo} /><nav><${A} href="/templates" cls="tl">Templates<//><${A} href="/about" cls="tl">About<//></nav></header>` : html`<header class="top app"><${Logo} /><nav><${A} href="/templates" cls="tl">Templates<//><${A} href="/about" cls="tl">About<//>${children}${CFG.user.admin && html`<${A} href="/admin" cls="tl">Server<//>`}<${A} href="/account" cls="tl">Account<//><button type="button" class="tl" onClick=${async () => { await post('/logout').catch(fail); await refresh(); go('/'); }}>Log out</button></nav></header>`;
-function Dashboard() {
-  title('Your sites'); const [d, set] = useState(null);
-  const load = () => get('/sites').then(set).catch(fail); useEffect(() => { load(); }, []);
-  if (!d) return html`<${Top} /><${Spinner} />`;
-  if (!d.sites.length) return html`<${Top} /><main class="wrap empty"><h1>Start your first site</h1><p class="lede">Choose a design, swap in your work and publish when it is ready.</p><div class="row"><${A} href="/templates" cls="b big">Choose a design<//><button type="button" class="b ghost big" onClick=${importSite}>Open a site</button></div></main>`;
-  const act = (f, msg) => async () => { try { await f(); if (msg) toast(msg); load(); } catch (e) { fail(e); } };
-  const remove = async (s) => { if (await ask({ title: `Delete ${s.name}?`, text: LOCAL ? 'This deletes the draft and its files from this browser. A published copy stays on GitHub until you delete the repository there. Type the site name to confirm.' : 'The site, its files, messages and domains are deleted for good. Type the site name to confirm.', label: 'Site name', match: s.name, ok: 'Delete site', danger: true })) act(() => del('/sites/' + s.id), 'Site deleted')(); };
-  return html`<${Top} /><main class="wrap"><div class="hrow"><h1>Your sites</h1><div class="row"><button type="button" class="b ghost" onClick=${importSite}>Open a site</button><${A} href="/templates" cls="b"><${Icon} n="plus" s="16" /> New site<//></div></div>
-    <div class="tgrid">${d.sites.map((s) => html`<figure key=${s.id} class="site"><${A} href=${'/site/' + s.id} cls="tlink" aria-label=${'Edit ' + s.name}><${Thumb} doc=${s.doc} media=${s.media} siteId=${s.id} negative=${!s.published} /><//><figcaption><div><strong>${s.name}</strong>${s.suspended ? html`<span class="red">Suspended by the administrator</span>` : s.published ? html`<a href=${s.url} target="_blank" rel="noopener">${s.url.replace(/^https?:\/\//, '')}</a>` : html`<span>Not published</span>`}${s.published && s.dirty && html`<span>Has unpublished changes</span>`}${s.unread > 0 && html`<${A} href=${`/site/${s.id}/inbox`}>${s.unread} new ${s.unread === 1 ? 'message' : 'messages'}<//>`}</div>
-      <${Menu} label=${'Options for ' + s.name} items=${[{ label: 'Rename', run: async () => { const v = await ask({ title: 'Rename site', label: 'Name', value: s.name, ok: 'Rename', hint: 'Only you see this name. The name on the site itself is in Style.' }); if (v) act(() => patch('/sites/' + s.id, { name: v }))(); } }, { label: 'Settings', run: () => go(`/site/${s.id}/settings`) }, { label: 'Duplicate', run: act(() => post(`/sites/${s.id}/duplicate`), 'Site duplicated') }, (!s.role || ['owner', 'admin'].includes(s.role)) && { label: 'Export as a zip', run: act(() => saveZip(s.id)) }, { label: 'Delete', danger: true, run: () => remove(s) }]} /></figcaption></figure>`)}</div>
-    ${LOCAL ? html`<p class="storage">Drafts are saved in this browser only. Clearing its data deletes them, so export a zip to keep a copy or to carry on at another computer. ${size(d.usage)} used.</p>` : html`<p class="storage">${size(d.usage)} of ${size(d.quota)} storage used</p>`}</main>`;
-}
+// The dashboard lives in dashboard.js; this hands it the account and the actions that belong to the app as a whole.
+const logout = async () => { await post('/logout').catch(fail); await refresh(); go('/'); };
+const Dashboard = () => html`<${Board} cfg=${CFG} importSite=${importSite} logout=${logout} />`;
 // Someone without an account picks a design first and gets it after signing up.
 const begin = (t, theme) => { if (LOCAL || CFG.user) return start(t, theme); invited = '/templates/' + t.id; go(CFG.signups === 'closed' && !CFG.firstRun ? '/login' : '/signup'); };
 function TemplatesPage({ id }) {
@@ -190,15 +182,26 @@ function Site({ id, tab, sub }) {
   const dirty = !site.published || site.dirty || status !== 'saved';
   const role = site.role || 'owner', boss = role === 'owner' || role === 'admin', sell = boss || role === 'seller', edits = role !== 'seller';
   const tabs = LOCAL ? [['selling', 'Selling'], ['marketing', 'Marketing'], ['files', 'Files']] : [sell && ['selling', 'Selling'], sell && ['scheduling', 'Scheduling'], sell && ['contacts', 'Contacts'], sell && ['marketing', 'Marketing'], edits && ['files', 'Files'], edits && ['inbox', 'Inbox', site.unread], ['visits', 'Analytics']].filter(Boolean);
-  const settings = [(LOCAL || boss) && ['address', 'Domains'], ['site', 'Language and time zone'], ['search', 'SEO and sharing'], !LOCAL && edits && ['password', 'Site password'], ['redirects', 'Redirects'], !LOCAL && boss && ['team', 'People who can edit'], ['versions', 'Version history'], ['code', CFG.allowCode ? 'Custom code' : 'Custom CSS'], (LOCAL || boss) && ['export', 'Export and delete']].filter(Boolean);
+  // Each setting: [group, key, title, one line on what it does, icon]. The groups are the list down the left of Settings.
+  const settings = [
+    !LOCAL && edits && ['website', 'password', 'Site availability', 'Choose who can view your site', 'lock'],
+    ['website', 'site', 'Language and region', 'Set the site language and the time zone for dates and bookings', 'globe'],
+    ['website', 'search', 'SEO and sharing', 'Search results, the browser tab icon and the picture shown when the site is shared', 'share'],
+    ['website', 'redirects', 'Redirects', 'Send old addresses to the right pages', 'redirect'],
+    ['website', 'versions', 'Version history', 'See earlier versions of the site and restore one', 'history'],
+    (LOCAL || boss) && ['website', 'export', 'Export and delete', 'Download the whole site as a zip, or delete it', 'box'],
+    (LOCAL || boss) && ['domains', 'address', 'Domains', LOCAL ? 'Publish to GitHub and connect a domain you own' : 'Your free address and any domain you own', 'link'],
+    !LOCAL && boss && ['people', 'team', 'People who can edit', 'Invite others and choose what each can change', 'people'],
+    ['developer', 'code', CFG.allowCode ? 'Custom code' : 'Custom CSS', CFG.allowCode ? 'Your own CSS and code for the page head' : 'Your own CSS, applied after the theme', 'code'],
+  ].filter(Boolean);
   S.seller = !edits;
-  return html`<${Workspace} S=${S} c=${c} tab=${tab} sub=${sub || (boss ? 'address' : 'site')} tabs=${tabs} settings=${settings} allowCode=${CFG.allowCode} publish=${publish} dirty=${dirty} note=${note} status=${status}>
+  return html`<${Workspace} S=${S} c=${c} tab=${tab} sub=${sub || 'website'} tabs=${tabs} settings=${settings} allowCode=${CFG.allowCode} publish=${publish} dirty=${dirty} note=${note} status=${status}>
     ${site.suspended && html`<p class="banner">The administrator suspended this site. You can still edit and export it.</p>`}
     ${tab === 'files' && html`<main class="wrap"><h1>Files</h1><${Library} ...${lib} /></main>`}
     ${tab === 'inbox' && html`<${Inbox} S=${S} site=${site} setSite=${setSite} />`}
     ${tab === 'selling' && html`<${Selling} S=${S} c=${c} />`}${tab === 'scheduling' && html`<${Scheduling} S=${S} c=${c} />`}${tab === 'contacts' && html`<${Contacts} S=${S} c=${c} />`}${tab === 'marketing' && html`<${Marketing} S=${S} c=${c} />`}
     ${tab === 'visits' && html`<${Visits} id=${id} />`}
-    ${tab === 'settings' && html`<${Settings} S=${S} c=${c} sub=${sub || (boss ? 'address' : 'site')} setSite=${setSite} load=${load} publish=${publish} />`}<//>
+    ${tab === 'settings' && settings.some((x) => x[1] === sub) && html`<${Settings} S=${S} c=${c} sub=${sub} setSite=${setSite} load=${load} publish=${publish} />`}<//>
     ${imgEd && html`<${ImageEditor} m=${imgEd.m} siteId=${id} onClose=${() => { imgEd.done(null); setImgEd(null); }} onDone=${(r) => { setMedia((x) => ({ ...x, [r.media.id]: r.media })); lib.setUsage(r.usage); imgEd.done(r.media.id); setImgEd(null); }} />`}
     ${focus && html`<${FocusPicker} url=${focus.url} value=${doc.focus[focus.m]} onClose=${() => setFocus(null)} onDone=${(v) => { update((d) => { if (v) d.focus[focus.m] = v; else delete d.focus[focus.m]; }); setFocus(null); }} />`}
     ${connecting && html`<${Connect} site=${site} onDone=${(x) => published(x)} onClose=${() => setConnecting(false)} />`}

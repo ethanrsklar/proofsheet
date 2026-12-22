@@ -55,9 +55,11 @@ const gateRole = (req, _, next) => {
 };
 const card = (s, withDoc) => ({
   id: s.id, name: s.name, slug: s.slug, rev: s.rev, url: siteUrl(s), published: !!s.published, publishedAt: s.published_at, dirty: s.rev !== s.published_rev, suspended: !!s.suspended, updated: s.updated, from: s.origin || s.id,
-  unread: one('SELECT count(*) n FROM messages WHERE site_id=? AND read=0', s.id).n, ...(withDoc ? { doc: cleanDoc(JSON.parse(s.draft)), media: mediaMap(s.id) } : {})
+  unread: one('SELECT count(*) n FROM messages WHERE site_id=? AND read=0', s.id).n, pinned: !!s.pinned, tags: tagList(s.tags), ...(withDoc ? { doc: cleanDoc(JSON.parse(s.draft)), media: mediaMap(s.id) } : {})
 });
 const fresh = (id) => one('SELECT * FROM sites WHERE id=?', id);
+// Labels for sorting sites on the dashboard: up to 10, each short, no repeats.
+function tagList(v) { let l = v; if (typeof l === 'string') { try { l = JSON.parse(l); } catch { l = []; } } return [...new Set((Array.isArray(l) ? l : []).map((t) => String(t).replace(/\s+/g, ' ').trim().slice(0, 24)).filter(Boolean))].slice(0, 10); }
 function freeSlug(want) {
   let base = slugify(want).slice(0, 50) || 'site';
   if (base.length < 3) base = 'site-' + base;
@@ -104,7 +106,9 @@ S.put('/draft', (req, res) => {
   res.json({ rev: req.site.rev + 1 });
 });
 S.patch('/', (req, res) => {
-  const { name, slug } = req.body;
+  const { name, slug, pinned, tags } = req.body;
+  if (pinned != null) run('UPDATE sites SET pinned=? WHERE id=?', pinned ? 1 : 0, req.site.id);
+  if (tags != null) run('UPDATE sites SET tags=? WHERE id=?', JSON.stringify(tagList(tags)), req.site.id);
   if (slug != null) run('UPDATE sites SET slug=? WHERE id=?', checkSlug(slug, req.site.id), req.site.id);
   if (name != null) run('UPDATE sites SET name=? WHERE id=?', String(name).trim().slice(0, 80) || 'Untitled', req.site.id);
   res.json({ site: card(fresh(req.site.id)) });
