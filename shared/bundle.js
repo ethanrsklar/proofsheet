@@ -1,6 +1,7 @@
 // A site as one zip: plain web pages that run anywhere, plus proofsheet-site.json and the proofsheet-files folder,
 // which hold everything needed to keep editing the site somewhere else. Both the server and the browser-only version
 // write and read this format, so a zip moves freely between them.
+import { cleanKeys } from './locks.js';
 export const MANIFEST = 'proofsheet-site.json';
 export const README = `To put this site on a web host, upload everything here except proofsheet-site.json and the proofsheet-files folder. To look at it offline, open index.html.
 Contact forms need a server, so here they become an email link. Pages with a password are left out of the web pages.
@@ -68,7 +69,7 @@ export async function openBundle(src) {
   const guess = () => doc.pages.filter((p) => p?.kind === 'page' && (!p.access || p.access === 'public') && typeof p.id === 'string' && p.id !== doc.home && !names.has(`${p.slug}/index.html`)).map((p) => p.id);
   const locked = (bare ? guess() : Array.isArray(data.locked) ? data.locked : []).filter((x) => /^(\*|\w{1,20})$/.test(x)).slice(0, 500);
   const from = [data.from, data.siteId].find((x) => /^[a-z0-9]{16}$/.test(x)) || '';
-  return { name: str((!bare && data.name) || doc.title || 'Portfolio', 80), from, updated: bare ? 0 : num(data.updated) || 0, repo: str(data.repo, 140), domain: str(data.domain, 200), doc, media, locked, missing: used.filter((x) => !groups.has(x)).length, pages: doc.pages.filter((p) => p?.kind !== 'item').length, bytes: media.reduce((n, m) => n + m.files.reduce((a, f) => a + f.size, 0), 0) };
+  return { keys: bare ? {} : cleanKeys(data.keys), name: str((!bare && data.name) || doc.title || 'Portfolio', 80), from, updated: bare ? 0 : num(data.updated) || 0, repo: str(data.repo, 140), domain: str(data.domain, 200), doc, media, locked, missing: used.filter((x) => !groups.has(x)).length, pages: doc.pages.filter((p) => p?.kind !== 'item').length, bytes: media.reduce((n, m) => n + m.files.reduce((a, f) => a + f.size, 0), 0) };
 }
 // Custom code runs on the published site, so people should know when a file from somebody else contains some.
 export const hasCode = (doc) => !!(doc.head || doc.pages.some((p) => p.head || (p.sections || []).some((s) => (s.blocks || []).some((b) => (b.kind === 'code' && b.html) || b.sec?.type === 'code'))));

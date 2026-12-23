@@ -3,6 +3,7 @@ import { BASE, LOCAL } from './env.js';
 import { Connect, GitHubAddress } from './connect.js';
 import { openSite, saveZip } from './open.js';
 import { About } from './about.js';
+import { Passwords } from './passwords.js';
 import { Dashboard as Board } from './dashboard.js';
 import { A, Icon, IconBtn, Menu, Modal, Spinner, Toasts, ask, copy, del, fail, get, go, here, patch, post, put, size, toast, useForm, when } from './ui.js';
 import { Thumb } from './preview.js';
@@ -116,11 +117,11 @@ function Account() {
 
 /* ---------- one site ---------- */
 function Site({ id, tab, sub }) {
-  const [site, setSite] = useState(null); const [doc, setDoc] = useState(null); const [media, setMedia] = useState({}); const [locks, setLocks] = useState([]); const [store, setStore] = useState(null);
+  const [site, setSite] = useState(null); const [doc, setDoc] = useState(null); const [media, setMedia] = useState({}); const [locks, setLocks] = useState([]); const [keyed, setKeyed] = useState([]); const [store, setStore] = useState(null);
   const [status, setStatus] = useState('saved'); const [pageId, setPageId] = useState(null); const [sel, setSel] = useState(null); const [editPage, setEditPage] = useState(null); const [picker, setPicker] = useState(null); const [, bump] = useState(0); const [gone, setGone] = useState(''); const [connecting, setConnecting] = useState(false); const [note, setNote] = useState(''); const [imgEd, setImgEd] = useState(null); const [focus, setFocus] = useState(null);
   const R = useRef({ past: [], next: [], key: '', at: 0, rev: 0, saving: null, dirty: false }).current; const scroll = useRef(null), resend = useRef(() => {}), where = useRef(() => {});
   const load = (s, l) => { setSite(s); setDoc(s.doc); R.doc = s.doc; R.rev = s.rev; R.past = []; R.next = []; R.dirty = false; setMedia(s.media); if (l) setLocks(l); setPageId(s.doc.home); setSel(null); setStatus('saved'); };
-  useEffect(() => { get('/sites/' + id).then((r) => { load(r.site, r.locks); setStore({ usage: r.usage, quota: r.quota }); }).catch((e) => setGone(e.message)); }, [id]);
+  useEffect(() => { get('/sites/' + id).then((r) => { load(r.site, r.locks); setKeyed(r.keyed || []); setStore({ usage: r.usage, quota: r.quota }); }).catch((e) => setGone(e.message)); }, [id]);
   useEffect(() => { const w = (e) => { if (R.dirty || R.saving) { e.preventDefault(); e.returnValue = ''; } }; addEventListener('beforeunload', w); return () => { removeEventListener('beforeunload', w); if (R.dirty) save(true); }; }, []);
 
   const save = useCallback(async (now) => {
@@ -155,7 +156,7 @@ function Site({ id, tab, sub }) {
   title(site.name);
   const findSection = (d, sid) => { for (const p of d.pages) { const s = allSections(p).find((x) => x.id === sid); if (s) return s; } };
   const S = {
-    siteId: id, site, doc, media, setMedia, locks, setLocks, pageId, sel, setSel, editPage, setEditPage, scroll, resend, where, save, update, findSection, undo: step('past', 'next'), redo: step('next', 'past'), canUndo: R.past.length > 0, canRedo: R.next.length > 0,
+    siteId: id, site, doc, media, setMedia, locks, setLocks, keyed, setKeyed, pageId, sel, setSel, editPage, setEditPage, scroll, resend, where, save, update, findSection, undo: step('past', 'next'), redo: step('next', 'past'), canUndo: R.past.length > 0, canRedo: R.next.length > 0,
     openPage: (p) => { setPageId(p); setSel(null); },
     sectionAction: (a, sid) => {
       if (a === 'del' && sel === sid) setSel(null);
@@ -184,7 +185,8 @@ function Site({ id, tab, sub }) {
   const tabs = LOCAL ? [['selling', 'Selling'], ['marketing', 'Marketing'], ['files', 'Files']] : [sell && ['selling', 'Selling'], sell && ['scheduling', 'Scheduling'], sell && ['contacts', 'Contacts'], sell && ['marketing', 'Marketing'], edits && ['files', 'Files'], edits && ['inbox', 'Inbox', site.unread], ['visits', 'Analytics']].filter(Boolean);
   // Each setting: [group, key, title, one line on what it does, icon]. The groups are the list down the left of Settings.
   const settings = [
-    !LOCAL && edits && ['website', 'password', 'Site availability', 'Choose who can view your site', 'lock'],
+    ['website', 'locks', 'Passwords', 'Lock pages, dropdowns or the whole site, and design the screen visitors see', 'lock'],
+    !LOCAL && edits && locks.includes('*') && ['website', 'password', 'Older site password', 'A password for the whole site, set before shared passwords', 'lock'],
     ['website', 'site', 'Language and region', 'Set the site language and the time zone for dates and bookings', 'globe'],
     ['website', 'search', 'SEO and sharing', 'Search results, the browser tab icon and the picture shown when the site is shared', 'share'],
     ['website', 'redirects', 'Redirects', 'Send old addresses to the right pages', 'redirect'],
@@ -236,7 +238,7 @@ function Settings({ S, c, sub, setSite, load, publish }) {
     ${sub === 'address' && (LOCAL ? html`<${GitHubAddress} S=${S} setSite=${setSite} publish=${publish} />` : html`<${Address} S=${S} setSite=${setSite} />`)}
     ${sub === 'search' && html`<h1>SEO and sharing</h1><${Fields} c=${c} value=${S.doc} onChange=${set} fields=${[{ key: 'desc', type: 'textarea', label: 'Site description', hint: 'Shown in search results and link previews. Pages can have their own.' }, { key: 'shareImage', type: 'media', accept: 'image', label: 'Image when shared' }, { key: 'favicon', type: 'media', accept: 'image', label: 'Browser tab icon', hint: 'A square image works best' }, { key: 'noindex', type: 'toggle', label: 'Hide the whole site from search engines' }]} />`}
     ${sub === 'site' && html`<h1>Language and time zone</h1><${Fields} c=${c} value=${S.doc} onChange=${set} fields=${[{ key: 'lang', type: 'text', label: 'Language code', hint: 'en, es, fr, pt-BR' }]} /><${Region} S=${S} />`}
-    ${sub === 'password' && !LOCAL && html`<${SitePassword} S=${S} />`}${sub === 'redirects' && html`<${Redirects} S=${S} c=${c} />`}${sub === 'team' && !LOCAL && html`<${Team} S=${S} />`}
+    ${sub === 'locks' && html`<${Passwords} S=${S} c=${c} />`}${sub === 'password' && !LOCAL && html`<${SitePassword} S=${S} />`}${sub === 'redirects' && html`<${Redirects} S=${S} c=${c} />`}${sub === 'team' && !LOCAL && html`<${Team} S=${S} />`}
     ${sub === 'versions' && html`<${Versions} S=${S} load=${load} />`}
     ${sub === 'code' && html`<h1>${CFG.allowCode ? 'Custom code' : 'Custom CSS'}</h1><p class="lede">For people who write code. Changes go live when you publish.</p><${Fields} c=${c} value=${S.doc} onChange=${set} fields=${[{ key: 'css', type: 'code', label: 'CSS', hint: 'Applied after the theme, here and on your site. Theme colors are variables: --bg, --fg, --accent, --tint.' }, ...(CFG.allowCode ? [{ key: 'head', type: 'code', label: 'HTML for the head', hint: 'Analytics or verification tags. Runs on your published site only.' }] : [])]} />`}
     ${sub === 'export' && html`<${Leave} S=${S} setSite=${setSite} />`}</div></main>`;

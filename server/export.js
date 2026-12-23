@@ -7,7 +7,8 @@ import { listMedia, mediaMap, dirFor, usage } from './media.js';
 import { Err } from './lib.js';
 import { Zip } from './zip.js';
 import { cleanDoc } from '../shared/render.js';
-import { buildStatic } from '../shared/static.js';
+import { buildStatic, sealStatic } from '../shared/static.js';
+import { keysOf } from './pwlocks.js';
 import { pack, README, MANIFEST } from '../shared/bundle.js';
 
 export async function exportSite(site, doc, res) {
@@ -16,7 +17,8 @@ export async function exportSite(site, doc, res) {
   const media = mediaMap(site.id);
   const locked = new Set(all('SELECT page_id FROM locks WHERE site_id=?', site.id).map((l) => l.page_id));
   let out;
-  try { out = buildStatic({ doc, media, siteId: site.id, locked, allowCode: config.allowCode, appUrl: config.baseUrl }); } catch { out = { text: {}, files: [] }; } // Every page has a password, so there are no web pages. The zip can still be opened in Proofsheet.
+  const keys = keysOf(site.id);
+  try { out = await sealStatic(buildStatic({ doc, media, siteId: site.id, locked, keys, allowCode: config.allowCode, appUrl: config.baseUrl }), keys); } catch { out = { text: {}, files: [] }; } // Every page has a password, so there are no web pages. The zip can still be opened in Proofsheet.
   res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${site.slug}.zip"` });
   const zip = new Zip(res);
   for (const [name, body] of Object.entries(out.text)) await zip.add(name, body);
@@ -32,7 +34,7 @@ export async function exportSite(site, doc, res) {
   for (const m of listMedia(site.id)) for (const n of m.widths.length ? m.widths.map((w) => w + '.webp') : ['file.' + m.ext]) {
     if (done.has(`${m.id}/${n}`)) continue; const data = await fsp.readFile(path.join(dirFor(site.id, m.id), n)).catch(() => null); if (data) await zip.add(`proofsheet-files/${m.id}/${n}`, data);
   }
-  await zip.add(MANIFEST, pack({ name: site.name, from: site.origin || site.id, siteId: site.id, updated: site.updated, locked: [...locked], doc, media: Object.values(media) }));
+  await zip.add(MANIFEST, pack({ name: site.name, from: site.origin || site.id, siteId: site.id, updated: site.updated, locked: [...locked], keys, doc, media: Object.values(media) }));
   await zip.add('README.txt', README);
   await zip.end();
 }

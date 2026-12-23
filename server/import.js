@@ -1,4 +1,5 @@
 // Opens an exported zip as a new site, or brings a site that is already here up to date with it.
+import { putKeys } from './pwlocks.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -72,6 +73,7 @@ export async function importSite(req, user, { target, makeSlug }) {
       for (const r of rows) run('INSERT INTO media(site_id,id,kind,name,ext,mime,bytes,w,h,widths,color,alt,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', id, r.id, r.kind, r.name, r.ext, r.mime, r.bytes, r.w, r.h, JSON.stringify(r.widths), r.color, r.alt, r.created);
       for (const m of z.media) if (here.has(m.row.id)) run('UPDATE media SET alt=?, name=? WHERE site_id=? AND id=?', m.row.alt, m.row.name, id, m.row.id);
       for (const l of locks) run('INSERT INTO locks VALUES(?,?,?)', id, ...l);
+      putKeys(id, z.keys);
     });
     return { id, lost, locked: locked.map((p) => (p === '*' ? '*' : doc.pages.find((x) => x.id === p).title)), code: config.allowCode && hasCode(doc) };
   } catch (e) {

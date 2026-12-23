@@ -2,29 +2,43 @@
 import { makeCtx, renderPage } from './render.js';
 import { esc, safeUrl, allSections } from './util.js';
 import { isLive, accessOf, pathOf, feed, searchIndex } from './collections.js';
+import { lockOf, lockScreen, sealText, STAY } from './locks.js';
 
 // pretty: link to folders (web hosts) rather than to index.html files (which also open from disk).
-export function buildStatic({ doc, media, siteId, locked = new Set(), allowCode = true, appUrl = '', origin = '', pretty = false }) {
-  const open = { ...doc, pages: doc.pages.filter((p) => !locked.has('*') && !locked.has(p.id) && !locked.has(p.parent) && isLive(doc, p) && accessOf(doc, p) === 'public') }; // Plain files cannot check passwords or members, so those pages stay out.
+// keys: the key for each password the owner has set. A page behind a password goes out encrypted with its key, and the
+// page's own script opens it once a visitor enters the password. A page whose password has no key stays out.
+export function buildStatic({ doc, media, siteId, locked = new Set(), allowCode = true, appUrl = '', origin = '', pretty = false, keys = {} }) {
+  const shut = (p) => { const l = lockOf(doc, p); return l && !keys[l.id]; };
+  const open = { ...doc, pages: doc.pages.filter((p) => !locked.has('*') && !locked.has(p.id) && !locked.has(p.parent) && !shut(p) && isLive(doc, p) && accessOf(doc, p) === 'public') }; // Plain files cannot check server passwords or members, so those pages stay out.
   open.pages = open.pages.filter((p) => p.kind !== 'folder' || open.pages.some((x) => x.folder === p.id));
   const pages = open.pages.filter((p) => p.kind === 'page' || p.kind === 'item');
   if (!pages.some((p) => p.kind === 'page')) throw new Error('Every page has a password, so there is nothing to export.');
   if (!pages.some((p) => p.id === open.home)) open.home = pages.find((p) => p.kind === 'page').id;
   const files = new Set(['/_ps/site.css', '/_ps/site.js', '/_ps/extras.js']);
   const FILE = '\\/(?:_ps|media)\\/[\\w./-]+';
-  const make = (page, up, opts) => {
+  const make = (page, up, opts, inner) => {
     const at = (p) => { const x = pathOf(open, p); return pretty ? (x ? `${up}${x}/` : up || './') : `${up}${x ? x + '/' : ''}index.html`; };
     const ctx = makeCtx({ doc: open, page, media, siteId, isStatic: true, allowCode, url: at, appUrl });
-    let html = renderPage(ctx, { origin, search: up + 'search.json', ...opts });
+    let html = renderPage(ctx, { origin, search: up + 'search.json', ...opts, ...(inner ? { main: inner(ctx) } : {}) });
     if (origin) for (const m of html.matchAll(new RegExp(`content="${esc(origin).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(${FILE})"`, 'g'))) files.add(m[1]);
     return html.replace(new RegExp(`(["'(,;]\\s*)(${FILE})`, 'g'), (_, a, u) => { files.add(u); return a + up + u.slice(1); });
   };
-  const text = {};
+  const text = {}, seal = [];
   for (const page of pages) {
-    const x = pathOf(open, page);
-    text[x ? `${x}/index.html` : 'index.html'] = make(page, '../'.repeat(x ? x.split('/').length : 0), { path: x ? `/${x}/` : '/' });
+    const x = pathOf(open, page), file = x ? `${x}/index.html` : 'index.html', up = '../'.repeat(x ? x.split('/').length : 0), path = x ? `/${x}/` : '/';
+    const lock = lockOf(doc, page);
+    if (!lock) { text[file] = make(page, up, { path }); continue; }
+    // A locked page: its styles and everything in its body are encrypted. In their place goes the password screen.
+    const plain = make(page, up, { path });
+    const css = (plain.match(/<style>([\s\S]*?)<\/style>/) || [])[1] || '', body = (plain.match(/<body[^>]*>([\s\S]*)<\/body>/) || [])[1] || '', ex = (plain.match(/<script src="[^"]*_ps\/extras\.js[^>]*><\/script>/) || [])[0] || '';
+    const shell = { ...page, kind: 'page', sections: [], seoTitle: '', seoDesc: '', seoImage: '', head: '', hideIndex: true, hideChrome: !lock.chrome };
+    const box = `<script type="application/json" id="ps-sealed">${SEAL}${seal.length}</script>`;
+    text[file] = make(shell, up, { path, title: `${page.title} | ${doc.title}`, unlock: lock }, (c) => lockScreen(c, lock)).replace('</body>', box + '</body>');
+    seal.push({ file, lock: lock.id, stay: STAY[lock.stay] ?? 864e5, plain: JSON.stringify({ css, body, ex }) });
   }
-  const full = makeCtx({ doc: open, media, siteId, isStatic: true, appUrl }); const rel = (p) => { const x = pathOf(open, p); return (x ? x + '/' : '') + (pretty ? '' : 'index.html'); };
+  // Search, feeds and the sitemap leave out locked pages, so their words stay private.
+  const pub = { ...open, pages: open.pages.filter((p) => !lockOf(doc, p)) };
+  const full = makeCtx({ doc: pub, media, siteId, isStatic: true, appUrl }); const rel = (p) => { const x = pathOf(open, p); return (x ? x + '/' : '') + (pretty ? '' : 'index.html'); };
   const note = (u) => { const f = String(u).match(/^\/(?:_ps|media)\/[\w./-]+$/); if (f) files.add(u); return u; };
   text['search.json'] = JSON.stringify(searchIndex(full, rel).map((r) => ({ ...r, i: r.i ? note(r.i).slice(1) : '' })));
   // Old addresses become small pages that forward visitors.
@@ -37,13 +51,23 @@ export function buildStatic({ doc, media, siteId, locked = new Set(), allowCode 
     const root = new URL(origin).pathname.replace(/\/$/, '') + '/';
     const nf = pages.find((p) => p.id === open.notFound);
     text['404.html'] = nf ? make(nf, root, { path: '/404', status: 404, title: nf.seoTitle || 'Page not found' }) : make(null, root, { status: 404, title: 'Page not found', main: `<section class="s"><div class="gate"><h1 class="h2">Page not found</h1><p><a href="${esc(root)}">Go to the home page</a></p></div></section>` });
-    for (const p of pages) if (p.coll === 'blog') text[`${p.slug}/rss.xml`] = feed(full, p, origin, (x) => { const y = pathOf(open, x); return origin + (y ? `/${y}/` : '/'); });
-    const listed = doc.noindex ? [] : pages.filter((p) => !p.hideIndex);
+    for (const p of pages) if (p.coll === 'blog' && !lockOf(doc, p)) text[`${p.slug}/rss.xml`] = feed(full, p, origin, (x) => { const y = pathOf(open, x); return origin + (y ? `/${y}/` : '/'); });
+    const listed = doc.noindex ? [] : pages.filter((p) => !p.hideIndex && !lockOf(doc, p));
     text['sitemap.xml'] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${listed.map((p) => `<url><loc>${esc(origin + (pathOf(open, p) ? `/${pathOf(open, p)}/` : '/'))}</loc></url>`).join('')}</urlset>`;
     text['robots.txt'] = doc.noindex ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`;
   }
   text['.nojekyll'] = ''; // GitHub Pages skips folders that start with an underscore unless this file exists.
-  return { text, files: [...files] };
+  return { text, files: [...files], seal };
+}
+const SEAL = 'ps-seal:';
+// Encrypts the locked pages of a build. Separate from buildStatic because encryption in browsers is asynchronous.
+export async function sealStatic(out, keys) {
+  for (const [i, j] of (out.seal || []).entries()) {
+    const k = keys[j.lock], box = await sealText(j.plain, k);
+    const data = JSON.stringify({ l: j.lock, s: k.salt, i: k.iter, t: j.stay, ...box }).replace(/</g, '\\u003c');
+    out.text[j.file] = out.text[j.file].replace(SEAL + i + '<', data + '<');
+  }
+  delete out.seal; return out;
 }
 // True when a published static site would lose a contact form, because it has nowhere to send messages.
 export const usesForm = (doc) => doc.pages.some((p) => isLive(doc, p) && allSections(p, true).some((s) => s.type === 'contact' && !s.email && !/^https:\/\//i.test(s.endpoint)));

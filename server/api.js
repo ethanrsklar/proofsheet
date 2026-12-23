@@ -14,6 +14,7 @@ import { cleanDoc } from '../shared/render.js';
 import { TEMPLATES } from '../shared/templates.js';
 import { slugify } from '../shared/util.js';
 import { manage, acceptInvite } from './manage.js';
+import { keysOf, setKey, dropKey } from './pwlocks.js';
 
 const RESERVED = new Set('www app api admin mail smtp imap pop ftp ns ns1 ns2 sites site help support status blog docs login signup account accounts billing pay secure security static assets cdn media img images proofsheet autodiscover autoconfig webmail test dev staging'.split(' '));
 export const api = express.Router();
@@ -46,7 +47,7 @@ const own = (req, _, next) => {
   if (!req.role) throw new Err(404, 'That site does not exist.'); req.owner = req.role === 'owner' ? req.user : one('SELECT * FROM users WHERE id=?', req.site.user_id); next();
 };
 // What each part of the API needs. Anything not listed is for the owner and administrators.
-const EDIT = new Set(['draft', 'media', 'publish', 'versions', 'locks', 'comments', 'messages', 'views']), SELL = new Set(['orders', 'stock', 'gifts', 'bookings', 'contacts', 'people', 'campaigns', 'waitlist']), BOTH = new Set(['', 'messages', 'views']);
+const EDIT = new Set(['draft', 'media', 'publish', 'versions', 'locks', 'pw', 'comments', 'messages', 'views']), SELL = new Set(['orders', 'stock', 'gifts', 'bookings', 'contacts', 'people', 'campaigns', 'waitlist']), BOTH = new Set(['', 'messages', 'views']);
 const gateRole = (req, _, next) => {
   const a = req.path.split('/')[1] || '', r = req.role, read = req.method === 'GET';
   if (r === 'owner' || (r === 'admin' && !(a === '' && req.method === 'DELETE') && a !== 'duplicate')) return next();
@@ -97,7 +98,7 @@ const S = express.Router({ mergeParams: true });
 api.use('/sites/:id', auth, own, gateRole, S);
 manage(S);
 api.post('/invites/:t', auth, (req, res) => res.json(acceptInvite(req.params.t, req.user)));
-S.get('/', (req, res) => res.json({ site: { ...card(req.site, true), role: req.role }, locks: all('SELECT page_id FROM locks WHERE site_id=?', req.site.id).map((l) => l.page_id), usage: usage(req.owner.id), quota: quota(req.owner) }));
+S.get('/', (req, res) => res.json({ site: { ...card(req.site, true), role: req.role }, keyed: Object.keys(keysOf(req.site.id)), locks: all('SELECT page_id FROM locks WHERE site_id=?', req.site.id).map((l) => l.page_id), usage: usage(req.owner.id), quota: quota(req.owner) }));
 S.put('/draft', (req, res) => {
   if (req.body.rev !== req.site.rev && !req.body.force) throw new Err(409, 'This site was changed in another window.', { conflict: true });
   const doc = JSON.stringify(cleanDoc(req.body.doc));
@@ -140,12 +141,19 @@ S.post('/duplicate', async (req, res) => {
     run('INSERT INTO sites(id,user_id,name,slug,draft,created,updated) VALUES(?,?,?,?,?,?,?)', id, req.user.id, name, freeSlug(name), req.site.draft, now, now);
     run('INSERT INTO media SELECT ?,id,kind,name,ext,mime,bytes,w,h,widths,color,alt,created FROM media WHERE site_id=?', id, req.site.id);
     run('INSERT INTO locks SELECT ?,page_id,pass FROM locks WHERE site_id=?', id, req.site.id);
+    run("INSERT INTO secrets SELECT ?,key,value FROM secrets WHERE site_id=? AND key LIKE 'lock:%'", id, req.site.id);
   });
   res.json({ site: card(fresh(id), true) });
 });
 const drop = async (id) => { run('DELETE FROM sites WHERE id=?', id); await fsp.rm(siteDir(id), { recursive: true, force: true }); };
 S.delete('/', async (req, res) => { await drop(req.site.id); res.json({ ok: true }); });
 S.get('/export', async (req, res) => { limit('export:' + req.user.id, 10, 3600); await exportSite(req.site, JSON.parse(req.site.draft), res); });
+// Passwords shared by groups of pages. Only a key made from each is kept, never the password.
+S.put('/pw/:lock', async (req, res) => {
+  const id = String(req.params.lock), p = String(req.body.password || ''); if (!/^\w{4,20}$/.test(id)) bad('That password could not be saved.');
+  if (p.length < 4 || p.length > 100) bad('Use 4 to 100 characters.'); await setKey(req.site.id, id, p); res.json({ keyed: Object.keys(keysOf(req.site.id)) });
+});
+S.delete('/pw/:lock', (req, res) => { dropKey(req.site.id, String(req.params.lock)); res.json({ keyed: Object.keys(keysOf(req.site.id)) }); });
 S.put('/locks/:page', async (req, res) => {
   const page = String(req.params.page);
   if (page !== '*' && !JSON.parse(req.site.draft).pages.some((p) => p.id === page)) throw new Err(404, 'Save the page first, then add a password.');

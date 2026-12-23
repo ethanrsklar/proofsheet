@@ -1,5 +1,6 @@
 // Behaviour for published sites. No dependencies, no tracking.
 (function () {
+function boot() {
   var d = document, body = d.body;
   var $$ = function (s, r) { return Array.prototype.slice.call((r || d).querySelectorAll(s)); };
   var calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -196,4 +197,42 @@
         .then(function () { btn.disabled = false; });
     });
   });
+}
+
+// A page behind a password arrives encrypted. With a key saved from an earlier visit it opens straight away; otherwise
+// the visitor enters the password, the key is made from it in the browser, and the page opens. The key is kept for the
+// time the owner chose, so the other pages behind the same password open without asking.
+var box = document.getElementById('ps-sealed'), info; try { info = box && JSON.parse(box.textContent); } catch (e) { info = null; }
+if (!info) return boot();
+var keep = info.t ? localStorage : sessionStorage, name = 'ps-lock-' + info.l, root = document.documentElement;
+var bytes = function (s) { return Uint8Array.from(atob(s), function (ch) { return ch.charCodeAt(0); }); };
+var text = function (u8) { var s = ''; for (var i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s); };
+function open(key) {
+  return crypto.subtle.importKey('raw', bytes(key), 'AES-GCM', false, ['decrypt'])
+    .then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(info.v) }, k, bytes(info.c)); })
+    .then(function (b) { return JSON.parse(new TextDecoder().decode(b)); });
+}
+function show(page) {
+  var st = document.createElement('style'); st.textContent = page.css; document.head.appendChild(st);
+  document.body.innerHTML = page.body; root.classList.remove('ps-opening');
+  if (page.ex) { var t = document.createElement('template'); t.innerHTML = page.ex; var o = t.content.firstChild, n = document.createElement('script'); for (var i = 0; i < o.attributes.length; i++) n.setAttribute(o.attributes[i].name, o.attributes[i].value); n.async = false; document.head.appendChild(n); }
+  if (location.hash) { var to = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (to) to.scrollIntoView(); }
+  boot();
+}
+function ask() {
+  root.classList.remove('ps-opening'); boot();
+  var f = document.querySelector('form[data-unlock]'); if (!f) return;
+  var msg = f.parentNode.querySelector('.pw-msg'), btn = f.querySelector('button');
+  if (!window.crypto || !crypto.subtle) { msg.textContent = 'This page can only be unlocked over a secure (https) connection.'; return; }
+  f.addEventListener('submit', function (e) {
+    e.preventDefault(); btn.disabled = true; msg.textContent = 'Checking\u2026';
+    crypto.subtle.importKey('raw', new TextEncoder().encode(f.password.value), 'PBKDF2', false, ['deriveBits'])
+      .then(function (k) { return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: bytes(info.s), iterations: info.i, hash: 'SHA-256' }, k, 256); })
+      .then(function (bits) { var key = text(new Uint8Array(bits)); return open(key).then(function () { try { keep.setItem(name, JSON.stringify({ k: key, u: info.t ? Date.now() + info.t : 0 })); } catch (x) {} location.reload(); }); })
+      .catch(function () { msg.textContent = 'That password is not right. Check it and try again.'; btn.disabled = false; f.password.select(); });
+  });
+}
+var saved; try { saved = JSON.parse(keep.getItem(name)); } catch (e) { saved = null; }
+if (saved && (!saved.u || saved.u > Date.now()) && window.crypto && crypto.subtle) open(saved.k).then(show, function () { try { keep.removeItem(name); } catch (x) {} ask(); });
+else { try { keep.removeItem(name); } catch (x) {} ask(); }
 })();

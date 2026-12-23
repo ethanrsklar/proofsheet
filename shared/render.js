@@ -5,6 +5,7 @@ import { cleanTheme, cleanField, themeCss, readableOn, contrast, scheme, mix } f
 import { SECTIONS, cleanSection, cleanFields, clip } from './sections.js';
 import { wrap } from './grid.js';
 import { COLLECTIONS, GROUPS, itemTop, itemEnd, isLive, accessOf, pathOf, parentOf, usesStore, jsonLd } from './collections.js';
+import { cleanLocks } from './locks.js';
 import { DEMO } from './demo.js';
 import { SOCIAL_ICONS, OUTLINE } from './social-icons.js';
 
@@ -85,7 +86,7 @@ export function cleanDoc(d) {
     const kind = ['link', 'folder', 'item'].includes(p.kind) ? p.kind : 'page'; const item = kind === 'item';
     const folder = kind !== 'folder' && !item && folders.has(p.folder) ? { folder: p.folder } : {};
     const title = str(p.title, 120) || 'Untitled';
-    if (kind === 'folder') return { id, kind, title, inNav: true };
+    if (kind === 'folder') return { id, kind, title, inNav: true, ...(/^\w{4,20}$/.test(p.lock || '') ? { lock: p.lock } : {}) };
     if (kind === 'link') return { id, kind, title, url: str(p.url, 1000), inNav: p.inNav !== false, ...folder };
     let slug = slugify(p.slug ?? title) || `page-${i + 1}`;
     const sp = item ? p.parent + '/' : ''; // Items only need to be unique inside their collection.
@@ -96,7 +97,7 @@ export function cleanDoc(d) {
     for (const s of allSections({ sections })) { if (ids.has(s.id)) s.id = uid(); ids.add(s.id); }
     const coll = !item && colls.get(p.id) ? { coll: colls.get(p.id) } : {}; const access = /^(members|\w{4,20})$/.test(p.access || '') && p.access !== 'public' ? { access: p.access } : {};
     const own = item ? { parent: p.parent, status: p.status === 'live' ? 'live' : 'draft', date: day.test(p.date) ? p.date : '2026-01-01T09:00', data: cleanFields(COLLECTIONS[colls.get(p.parent)].fields, p.data) } : {};
-    return { id, kind, title, slug, ...folder, ...coll, ...access, ...own, inNav: !item && p.inNav !== false, ...(p.head ? { head: str(p.head, 50000) } : {}), seoTitle: str(p.seoTitle, 200), seoDesc: str(p.seoDesc, 400), seoImage: mediaId(p.seoImage), hideIndex: !!p.hideIndex, hideChrome: !!p.hideChrome, sections };
+    return { id, kind, title, slug, ...folder, ...coll, ...access, ...(/^\w{4,20}$/.test(p.lock || '') && kind !== 'item' ? { lock: p.lock } : {}), ...own, inNav: !item && p.inNav !== false, ...(p.head ? { head: str(p.head, 50000) } : {}), seoTitle: str(p.seoTitle, 200), seoDesc: str(p.seoDesc, 400), seoImage: mediaId(p.seoImage), hideIndex: !!p.hideIndex, hideChrome: !!p.hideChrome, sections };
   });
   if (!pages.some((p) => p.kind === 'page')) pages.unshift({ id: uid(), kind: 'page', title: 'Home', slug: 'home', inNav: true, seoTitle: '', seoDesc: '', seoImage: '', hideIndex: false, hideChrome: false, sections: [] });
   const home = pages.some((p) => p.kind === 'page' && p.id === d.home) ? d.home : pages.find((p) => p.kind === 'page').id;
@@ -109,6 +110,7 @@ export function cleanDoc(d) {
     redirects: (Array.isArray(d.redirects) ? d.redirects : []).filter((r) => r && typeof r === 'object').slice(0, 500).map((r) => ({ id: str(r.id, 20).replace(/\W/g, '') || uid(), from: str(r.from, 300), to: str(r.to, 1000), temp: !!r.temp })),
     fonts: (Array.isArray(d.fonts) ? d.fonts : []).filter((f) => f && /^\w{4,40}$/.test(f.media)).slice(0, 12).map((f) => ({ name: str(f.name, 60).replace(/["\\<>;{}]/g, '') || 'Font', media: f.media })), focus: Object.fromEntries(Object.entries(d.focus && typeof d.focus === 'object' ? d.focus : {}).filter(([k, v]) => mediaId(k) && /^\d{1,3} \d{1,3}$/.test(v)).slice(0, 5000)),
     notFound: pages.some((p) => p.kind === 'page' && p.id === d.notFound) ? d.notFound : '',
+    locks: cleanLocks(d.locks), lockAll: /^\w{4,20}$/.test(d.lockAll || '') ? d.lockAll : '',
     css: str(d.css, 100000), head: str(d.head, 50000), home, pages
   };
 }
@@ -291,7 +293,7 @@ export function renderParts(c) {
   };
 }
 
-export function renderPage(c, { origin = '', path = '/', version = '', title, main, status, extras, search = '/search.json' } = {}) {
+export function renderPage(c, { origin = '', path = '/', version = '', title, main, status, extras, search = '/search.json', unlock } = {}) {
   const { doc, page } = c;
   const p = renderParts({ ...c, page: page || { id: '', sections: [] } });
   const t = title || (page ? page.seoTitle || (page.id === doc.home ? doc.title : `${page.title} | ${doc.title}`) : doc.title);
@@ -301,7 +303,7 @@ export function renderPage(c, { origin = '', path = '/', version = '', title, ma
   const abs = (u) => (/^https?:/.test(u) ? u : origin + u);
   const rss = page && (page.coll === 'blog' ? page : page.kind === 'item' && parentOf(doc, page)?.coll === 'blog' && parentOf(doc, page));
   const ex = needsExtras({ ...c, page }, extras); const code = c.allowCode ? doc.head + (page?.head || '') : ''; const held = doc.cookie.on && doc.cookie.gate && code;
-  const noindex = doc.noindex || page?.hideIndex || status || !page;
+  const noindex = doc.noindex || page?.hideIndex || status || !page || unlock;
   return `<!doctype html>
 <html lang="${esc(doc.lang)}">
 <head>
@@ -312,7 +314,7 @@ ${desc ? `<meta name="description" content="${esc(desc)}">\n` : ''}${noindex ? '
 <meta property="og:type" content="website">
 ${desc ? `<meta property="og:description" content="${esc(desc)}">\n` : ''}${img ? `<meta property="og:image" content="${esc(abs(img.src(1600)))}">\n<meta name="twitter:card" content="summary_large_image">\n` : ''}${ico ? `<link rel="icon" href="${esc(ico.src(480))}">\n` : ''}<link rel="stylesheet" href="/_ps/site.css${version ? `?v=${version}` : ''}">
 ${rss && origin ? `<link rel="alternate" type="application/rss+xml" title="${esc(rss.title)}" href="${esc(origin + '/' + rss.slug + '/rss.xml')}">\n` : ''}${status ? '' : jsonLd(c, origin, path)}<style>${p.css}</style>
-<script>document.documentElement.classList.add('js')</script>
+<script>document.documentElement.classList.add('js')</script>${unlock ? `\n<script>try{var x=JSON.parse(${unlock.stay === 'tab' ? 'sessionStorage' : 'localStorage'}.getItem('ps-lock-${unlock.id}'));if(x&&(!x.u||x.u>Date.now()))document.documentElement.classList.add('ps-opening')}catch(e){}</script>` : ''}
 <script src="/_ps/site.js${version ? `?v=${version}` : ''}" defer></script>
 ${ex ? `<script src="/_ps/extras.js${version ? `?v=${version}` : ''}" defer data-mode="${c.static ? 'static' : 'live'}" data-search="${esc(search)}" data-cur="${esc(doc.store.currency)}" data-lang="${esc(doc.lang)}"${doc.store.note ? ' data-note' : ''}${doc.store.terms ? ` data-terms="${esc(c.resolve(doc.store.terms))}"` : ''}${c.static && doc.store.email ? ` data-email="${esc(doc.store.email)}" data-shop="${esc(doc.title)}"` : ''}></script>` : ''}${held ? '' : code}
 </head>

@@ -3,7 +3,8 @@
 import { BASE, BLOBS } from './env.js';
 import { cleanDoc, isLive } from '../shared/render.js';
 import { TEMPLATES } from '../shared/templates.js';
-import { buildStatic } from '../shared/static.js';
+import { buildStatic, sealStatic } from '../shared/static.js';
+import { lockOf, makeKey } from '../shared/locks.js';
 import { slugify, uid } from '../shared/util.js';
 import { zip, source } from './zip.js';
 import * as gh from './github.js';
@@ -114,8 +115,10 @@ export async function output(site, doc, opts) {
   doc = cleanDoc(doc); const rows = await tx('media', 'readonly', (m) => m.getAll(range(site.id)));
   // Published repositories are public, so drafts and scheduled items stay in this browser.
   const locked = new Set(site.locked || []); const shut = (p) => locked.has(p.id) || locked.has(p.parent); // Pages that had a password on a server.
-  const saved = opts.origin ? { ...doc, pages: doc.pages.filter((p) => isLive(doc, p) && !shut(p)), store: { ...doc.store, discounts: [] } } : doc;
-  let built; try { built = buildStatic({ doc, locked, media: Object.fromEntries(rows.map((r) => [r.id, r])), siteId: site.id, appUrl: location.origin + BASE.replace(/\/v\/\w+$/, '') + '/', ...opts }); } catch (e) { if (opts.origin) throw e; built = { text: {}, files: [] }; }
+  // Pages behind a password stay out of that public copy too. Only their encrypted web pages are published.
+  const saved = opts.origin ? { ...doc, pages: doc.pages.filter((p) => isLive(doc, p) && !shut(p) && !lockOf(doc, p)), store: { ...doc.store, discounts: [] } } : doc;
+  const lockKeys = site.lockKeys || {};
+  let built; try { built = await sealStatic(buildStatic({ doc, locked, keys: lockKeys, media: Object.fromEntries(rows.map((r) => [r.id, r])), siteId: site.id, appUrl: location.origin + BASE.replace(/\/v\/\w+$/, '') + '/', ...opts }), lockKeys); } catch (e) { if (opts.origin) throw e; built = { text: {}, files: [] }; }
   const { text, files } = built, bin = {};
   for (const f of files) {
     const m = f.match(/^\/media\/(\w+)\/(\w+)\/([\w.]+)$/);
@@ -127,7 +130,7 @@ export async function output(site, doc, opts) {
   // A zip stays with its owner, so it also holds what the web pages did not need.
   const have = new Set(Object.keys(bin).map((k) => k.split('/').slice(-2).join('/'))), [keys, blobs] = await Promise.all([tx('files', 'readonly', (f) => f.getAllKeys(frange(site.id))), tx('files', 'readonly', (f) => f.getAll(frange(site.id)))]);
   keys.forEach((k, i) => { const n = k.slice(site.id.length + 1); if (!have.has(n)) bin['proofsheet-files/' + n] = blobs[i]; });
-  text[MANIFEST] = pack({ name: site.name, from: site.from || site.id, siteId: site.id, updated: site.updated, repo: site.repo || '', domain: site.domain || '', locked: site.locked || [], doc, media: rows.map(({ site: _, ...r }) => r) }); text['README.txt'] = README;
+  text[MANIFEST] = pack({ name: site.name, from: site.from || site.id, siteId: site.id, updated: site.updated, repo: site.repo || '', domain: site.domain || '', locked: site.locked || [], keys: lockKeys, doc, media: rows.map(({ site: _, ...r }) => r) }); text['README.txt'] = README;
   return { text, bin };
 }
 
@@ -178,8 +181,8 @@ async function importZip(file, into) {
   }
   const ids = new Set(doc.pages.map((p) => p.id)), locked = z.locked.filter((p) => p === '*' || ids.has(p)); let done = site;
   await tx(['sites', 'media', 'files'], 'readwrite', (s, m, f) => {
-    if (old) s.get(site.id).onsuccess = (e) => { done = e.target.result || site; done.versions = [{ id: Date.now(), created: Date.now(), doc: done.draft, note: 'zip' }, ...done.versions].slice(0, 30); Object.assign(done, { draft: doc, rev: done.rev + 1, updated: Date.now(), locked }); s.put(done); };
-    else { site.locked = locked; s.put(site); }
+    if (old) s.get(site.id).onsuccess = (e) => { done = e.target.result || site; done.versions = [{ id: Date.now(), created: Date.now(), doc: done.draft, note: 'zip' }, ...done.versions].slice(0, 30); Object.assign(done, { draft: doc, lockKeys: { ...(done.lockKeys || {}), ...z.keys }, rev: done.rev + 1, updated: Date.now(), locked }); s.put(done); };
+    else { site.locked = locked; site.lockKeys = z.keys; s.put(site); }
     for (const r of rows) if (r.old) m.get([site.id, r.id]).onsuccess = (e) => { const x = e.target.result; if (x) m.put({ ...x, alt: r.alt, name: r.name }); }; else m.put(r);
     for (const [k, b] of blobs) f.put(b, k);
   });
@@ -195,7 +198,10 @@ const R = [
   ['POST', '/open', async (_, b) => openFromGitHub(b.repo)],
   ['POST', '/import', async (_, b) => importZip(b.file, b.into)],
   ['PUT', '/sites/:id/locks/:page', async ([id, page]) => ({ locks: (await change(id, (s) => { s.locked = (s.locked || []).filter((x) => x !== (page === 'site' ? '*' : page)); if (s.published) s.publishedRev = null; })).locked })], // Passwords cannot be set here, only taken off.
-  ['GET', '/sites/:id', async ([id]) => { const s = await getSite(id); return { site: await card(s, true), locks: s.locked || [], ...(await storage()) }; }],
+  ['GET', '/sites/:id', async ([id]) => { const s = await getSite(id); return { site: await card(s, true), locks: s.locked || [], keyed: Object.keys(s.lockKeys || {}), ...(await storage()) }; }],
+  // A password's key is made here and kept with the site. The password itself is not kept anywhere.
+  ['PUT', '/sites/:id/pw/:lock', async ([id, lock], b) => { if (!/^\w{4,20}$/.test(lock)) fail('That password could not be saved.'); const p = String(b.password || ''); if (p.length < 4 || p.length > 100) fail('Use 4 to 100 characters.'); const k = await makeKey(p); return { keyed: Object.keys((await change(id, (s) => { s.lockKeys = { ...(s.lockKeys || {}), [lock]: k }; if (s.published) s.publishedRev = null; })).lockKeys) }; }],
+  ['DELETE', '/sites/:id/pw/:lock', async ([id, lock]) => ({ keyed: Object.keys((await change(id, (s) => { const k = { ...(s.lockKeys || {}) }; delete k[lock]; s.lockKeys = k; if (s.published) s.publishedRev = null; })).lockKeys) })],
   ['PUT', '/sites/:id/draft', async ([id], b) => { const doc = cleanDoc(b.doc); const s = await change(id, (s) => { if (s.rev !== b.rev) fail('This site was changed in another window.', { conflict: true }); s.draft = doc; s.rev++; s.updated = Date.now(); }); return { rev: s.rev }; }],
   ['PATCH', '/sites/:id', async ([id], b) => ({ site: await card(await change(id, (s) => { if (b.name != null) s.name = String(b.name).trim().slice(0, 80) || 'Untitled'; if (b.pinned != null) s.pinned = !!b.pinned; if (b.tags != null) s.tags = tagList(b.tags); if (b.domain != null) { s.domain = gh.cleanDomain(b.domain); if (s.published) s.publishedRev = null; } })) })],
   ['POST', '/sites/:id/publish', async ([id], b) => publish(id, b)],
@@ -204,7 +210,7 @@ const R = [
   ['GET', '/sites/:id/versions', async ([id]) => ({ versions: (await getSite(id)).versions.map(({ id: v, created, note }) => ({ id: v, created, note })) })],
   ['POST', '/sites/:id/versions/:v/restore', async ([id, v]) => ({ site: await card(await change(id, (s) => { const x = s.versions.find((y) => y.id === +v) || fail('That version no longer exists.'); s.draft = x.doc; s.rev++; s.updated = Date.now(); }), true) })],
   ['POST', '/sites/:id/duplicate', async ([id]) => {
-    const o = await getSite(id); const n = fresh((o.name + ' copy').slice(0, 80), o.draft, { locked: o.locked });
+    const o = await getSite(id); const n = fresh((o.name + ' copy').slice(0, 80), o.draft, { locked: o.locked, lockKeys: o.lockKeys });
     const [rows, keys, blobs] = await Promise.all([tx('media', 'readonly', (m) => m.getAll(range(id))), tx('files', 'readonly', (f) => f.getAllKeys(frange(id))), tx('files', 'readonly', (f) => f.getAll(frange(id)))]);
     await tx(['sites', 'media', 'files'], 'readwrite', (s, m, f) => { s.put(n); rows.forEach((r) => m.put({ ...r, site: n.id })); keys.forEach((k, i) => f.put(blobs[i], n.id + k.slice(id.length))); });
     return { site: await card(n, true) };

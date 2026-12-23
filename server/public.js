@@ -12,6 +12,8 @@ import { isLive, accessOf, pathOf, parentOf, feed, searchIndex } from '../shared
 import * as shop from './shop.js';
 import * as cal from './booking.js';
 import { personOf, canSee, wall, accountPage, memberAction } from './members.js';
+import { lockOf, lockScreen } from '../shared/locks.js';
+import { keysOf, checkKey, letIn, isIn } from './pwlocks.js';
 
 const json = express.json({ limit: '64kb' });
 const form = express.urlencoded({ extended: false, limit: '64kb' });
@@ -25,7 +27,7 @@ function docOf(site) {
   if (d?.k !== k) { d = { k, doc: cleanDoc(JSON.parse(site.published)) }; docs.delete(site.id); docs.set(site.id, d); if (docs.size > 300) docs.delete(docs.keys().next().value); }
   return d.doc;
 }
-const lockOf = (siteId, pageId) => one('SELECT pass FROM locks WHERE site_id=? AND page_id=?', siteId, pageId);
+const oldLock = (siteId, pageId) => one('SELECT pass FROM locks WHERE site_id=? AND page_id=?', siteId, pageId); // Passwords set on one page, before shared passwords.
 const pass = (siteId, pageId, lock) => hmac(`unlock:${siteId}:${pageId}:${lock.pass}`);
 const BOT = /bot|crawl|spider|slurp|preview|monitor|curl|wget|python|headless|facebookexternalhit|lighthouse/i;
 
@@ -47,7 +49,7 @@ export async function servePublic(site, host, req, res) {
     if (req.path === '/_ps/form') return submitForm(site, doc, req, res);
     if (req.path === '/_ps/unlock') return unlock(site, doc, req, res);
   }
-  const opened = (id) => { const lock = lockOf(site.id, id); return !lock || same(cookies(req)['pl_' + (id === '*' ? 'site' : id)] || '', pass(site.id, id, lock)); };
+  const opened = (id) => { const lock = oldLock(site.id, id); return !lock || same(cookies(req)['pl_' + (id === '*' ? 'site' : id)] || '', pass(site.id, id, lock)); };
   const person = personOf(site, req), can = (a) => canSee(doc, person, a);
   res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Cache-Control': person || locked.has('*') ? 'private, no-store' : 'no-cache' });
   const live = { stock: shop.stockOf(site.id), raised: doc.pages.some((p) => allSections(p).some((s) => s.type === 'donate' && s.goal > 0)) ? raised(site.id) : {}, locked, person };
@@ -56,11 +58,11 @@ export async function servePublic(site, host, req, res) {
   if (locked.has('*') && !opened('*') && !/^\/(order|booking)\/|^\/_ps\/(leave|confirm|cancel|bookings\.ics)$/.test(req.path)) { if (req.path.startsWith('/_ps/') || /\.(json|xml)$/.test(req.path)) return res.status(401).end(); return res.set('Cache-Control', 'private, no-store').status(401).send(gate(mk, doc, { id: '*', title: doc.title, kind: 'page', hideChrome: true }, { origin, path: '/', version: VERSION }, '')); }
   const now = Date.now(), isPage = (p) => p.kind === 'page' || (p.kind === 'item' && isLive(doc, p, now)), url = (p) => '/' + pathOf(doc, p);
   if (req.path === '/sitemap.xml') {
-    const urls = doc.noindex ? [] : doc.pages.filter((p) => isPage(p) && !p.hideIndex && !locked.has(p.id) && !locked.has(p.parent) && accessOf(doc, p) === 'public');
+    const urls = doc.noindex ? [] : doc.pages.filter((p) => isPage(p) && !p.hideIndex && !locked.has(p.id) && !locked.has(p.parent) && !lockOf(doc, p) && accessOf(doc, p) === 'public');
     return res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((p) => `<url><loc>${esc(origin + url(p))}</loc><lastmod>${new Date(site.published_at).toISOString().slice(0, 10)}</lastmod></url>`).join('')}</urlset>`);
   }
-  if (req.path === '/search.json') return res.json(searchIndex(mk(null), url));
-  const fm = req.path.match(/^\/([\w-]+)\/rss\.xml$/), fc = fm && doc.pages.find((p) => p.slug === fm[1] && p.coll === 'blog'); if (fc && !locked.has(fc.id) && accessOf(doc, fc) === 'public') return res.type('application/rss+xml').send(feed(mk(null), fc, origin, (p) => origin + url(p)));
+  if (req.path === '/search.json') return res.json(searchIndex(makeCtx({ doc: { ...doc, pages: doc.pages.filter((p) => !lockOf(doc, p)) }, media: mediaMap(site.id), siteId: site.id }), url));
+  const fm = req.path.match(/^\/([\w-]+)\/rss\.xml$/), fc = fm && doc.pages.find((p) => p.slug === fm[1] && p.coll === 'blog'); if (fc && !locked.has(fc.id) && !lockOf(doc, fc) && accessOf(doc, fc) === 'public') return res.type('application/rss+xml').send(feed(mk(null), fc, origin, (p) => origin + url(p)));
   if (req.path.startsWith('/_ps/') || /^\/(account|order|booking)(\/|$)/.test(req.path)) return service(site, doc, req, res, { person, can, shell });
   if (!['GET', 'HEAD'].includes(req.method)) return res.status(405).end();
 
@@ -77,8 +79,10 @@ export async function servePublic(site, host, req, res) {
   }
   const lid = [page.id, page.parent].find((x) => x && locked.has(x)), access = accessOf(doc, page);
   if (lid) { res.set('Cache-Control', 'private, no-store'); if (!opened(lid)) return res.status(401).send(gate(mk, doc, doc.pages.find((p) => p.id === lid), opts, '')); }
+  const pl = lockOf(doc, page);
+  if (pl) { res.set('Cache-Control', 'private, no-store'); if (!isIn(req, site.id, pl, keysOf(site.id)[pl.id])) return res.status(401).send(lockPage(mk, doc, page, pl, opts, '')); }
   if (access !== 'public') { res.set('Cache-Control', 'private, no-store'); if (!can(access)) return res.status(person ? 403 : 401).send(renderPage(mk({ ...page, kind: 'page', sections: [], head: '' }), { ...opts, status: 401, title: page.title, main: wall(doc, person, access, opts.path, page.data?.excerpt || '', page.title) })); }
-  if (!lid && req.method === 'GET' && !BOT.test(req.headers['user-agent'] || 'bot')) count(site, host, req, opts.path);
+  if (!lid && !pl && req.method === 'GET' && !BOT.test(req.headers['user-agent'] || 'bot')) count(site, host, req, opts.path);
   const talk = page.kind === 'item' ? all("SELECT id,parent,name,body,stars,created FROM comments WHERE site_id=? AND item=? AND status='ok' ORDER BY id LIMIT 500", site.id, page.id) : [];
   res.send(renderPage(mk(page, { comments: talk }), opts));
 }
@@ -148,10 +152,27 @@ function gate(mk, doc, page, opts, msg) {
 }
 const parse = (mw, req, res) => new Promise((r, j) => mw(req, res, (e) => (e ? j(new Err(400, 'That could not be read.')) : r())));
 
+// The screen for a page behind a shared password, with the owner's design. The page's own content stays on the server.
+function lockPage(mk, doc, page, lock, opts, msg) {
+  const shell = { ...page, kind: 'page', sections: [], seoTitle: '', seoDesc: '', seoImage: '', head: '', hideIndex: true, hideChrome: !lock.chrome };
+  const c = mk(shell); return renderPage({ ...c, doc: { ...doc, head: '' } }, { ...opts, status: 401, title: `${page.title} | ${doc.title}`, main: lockScreen(c, lock, { msg, action: '/_ps/unlock', back: opts.path }) });
+}
 async function unlock(site, doc, req, res) {
   await parse(form, req, res);
+  if (req.body?.lock) {
+    const lock = doc.locks.find((l) => l.id === req.body.lock), back = /^\/(?![/\\])[\w\-./%]*$/.test(req.body.back || '') ? req.body.back : '/';
+    const k = lock && keysOf(site.id)[lock.id]; if (!k) return res.redirect(303, back);
+    limit(`unlock:${site.id}:${req.ip}`, 20, 600);
+    if (!(await checkKey(k, String(req.body.password || '').slice(0, 200)))) {
+      let slug = back.replace(/^\/+|\/+$/g, ''); try { slug = decodeURIComponent(slug).toLowerCase(); } catch {}
+      const page = (slug === '' ? doc.pages.find((p) => p.id === doc.home) : doc.pages.find((p) => p.kind === 'page' && p.slug === slug) || doc.pages.find((p) => p.kind === 'item' && pathOf(doc, p) === slug)) || { id: '', title: lock.name, kind: 'page', sections: [] };
+      const mk = (p) => makeCtx({ doc, page: p, media: mediaMap(site.id), siteId: site.id, allowCode: config.allowCode });
+      return res.status(401).set('Cache-Control', 'no-store').send(lockPage(mk, doc, page, lock, { origin: siteUrl(site), path: back, version: VERSION }, 'That password is not right. Check it and try again.'));
+    }
+    letIn(res, site.id, lock, k); return res.redirect(303, back);
+  }
   const page = req.body?.page === '*' ? { id: '*', title: doc.title, kind: 'page', hideChrome: true } : doc.pages.find((p) => (p.kind === 'page' || p.kind === 'item') && p.id === req.body?.page);
-  const lock = page && lockOf(site.id, page.id);
+  const lock = page && oldLock(site.id, page.id);
   if (!lock) return res.redirect(303, '/');
   limit(`unlock:${site.id}:${req.ip}`, 20, 600);
   const path = page.id === '*' ? '/' : '/' + pathOf(doc, page);

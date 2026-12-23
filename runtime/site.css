@@ -588,3 +588,16 @@ div:has(>.hd.flo,>.hw>.hd.flo)+main>.s:first-child>.in{padding-top:var(--hh,96px
   .lbx[open]{animation:ps-fadein .25s ease}.lbx img.sw{animation:ps-swap .35s ease}
   img.ld{opacity:0;transition:opacity .5s ease}img.ld.ok{opacity:1}
 }
+/* Password screen */
+.pw{position:relative;display:grid;place-items:center;min-height:calc(100svh - var(--hh,90px));padding:clamp(28px,6vw,80px) var(--gut);background:var(--bg);color:var(--fg);overflow:hidden}
+.pw-full{min-height:100svh}.ps-opening .pw{visibility:hidden}
+.pw-words{width:min(420px,100%);text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px}.pw-words h1{margin:0}.pw-words>p{margin:0;opacity:.85}
+.pw-logo{max-width:180px;max-height:64px;width:auto;margin-bottom:6px}.pw-name{font-family:var(--font-h);font-size:1.1em;letter-spacing:.04em;margin:0 0 4px}
+.pw-form{display:flex;gap:8px;width:100%;margin-top:6px}.pw-form input{flex:1;min-width:0;background:transparent;color:inherit;border:1px solid var(--muted);border-radius:min(var(--brad),14px);padding:.75em .85em;font:inherit;font-size:max(16px,1em)}.pw-form input:focus{outline:2px solid var(--accent);outline-offset:1px}.pw-form .btn{flex:none}
+.pw-msg{min-height:1.4em;font-size:.92em;margin:0}.pw .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pw-card .pw-in{width:min(480px,100%);background:var(--bg);border:1px solid color-mix(in srgb,var(--fg) 14%,transparent);border-radius:min(var(--radius,8px),20px);overflow:hidden;box-shadow:0 20px 60px -30px rgba(0,0,0,.35)}
+.pw-card .pw-img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}.pw-card .pw-words{width:auto;padding:clamp(24px,5vw,40px)}
+.pw-split{padding:0;place-items:stretch}.pw-split .pw-in{display:grid;grid-template-columns:1fr 1fr;width:100%;min-height:inherit}.pw-split .pw-side{position:relative;min-height:240px}.pw-split .pw-side img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.pw-split .pw-words{place-self:center;padding:clamp(28px,6vw,80px) var(--gut)}
+.pw-split .pw-in:not(:has(.pw-side)){grid-template-columns:1fr}
+.pw-cover{color:#fff}.pw-cover .pw-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.pw-cover::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,var(--dim,.4))}.pw-cover .pw-in{position:relative;z-index:1}.pw-cover .pw-form input{border-color:rgba(255,255,255,.6)}.pw-cover .pw-form input::placeholder{color:rgba(255,255,255,.7)}
+@media(max-width:760px){.pw-split .pw-in{grid-template-columns:1fr}.pw-split .pw-side{min-height:38vh}.pw-form{flex-direction:column}}
