@@ -38,6 +38,7 @@ function Canvas({ S, device, edit, add, onEvent, covered, blocks, ids }) {
       if (m.type === 'blocks') S.update((d) => { const s = S.findSection(d, m.id); if (!s) return; if (m.phone) s.phone = 'custom'; if (m.top) s.vpos = 'start'; for (const b of s.blocks) { const p = m.pos[b.id]; if (p) Object.assign(b, m.phone ? { mx: p.x, my: p.y, mw: p.w, mh: p.h } : p); } }, '', m.quiet);
       if (m.type === 'blockset' && ['size', 'align', 'va'].includes(m.key)) S.update((d) => { const b = S.findSection(d, m.id)?.blocks?.find((x) => x.id === m.block); const ok = { align: ['left', 'center', 'right'], size: ['s', 'm', 'l', 'xl', 'xxl'], va: ['top', 'mid', 'end'] }[m.key]; if (b && (m.key === 'va' ? !['shape', 'line', 'image'].includes(b.kind) : ['heading', 'quote'].includes(b.kind)) && ok.includes(m.value)) b[m.key] = m.value; });
       if (m.type === 'rows') S.update((d) => { const s = S.findSection(d, m.id); if (s) s.rows = Math.max(1, Math.min(120, m.rows)); });
+      if (m.type === 'mrows') S.update((d) => { const s = S.findSection(d, m.id); if (s) s.mrows = Math.max(0, Math.min(120, Math.round(+m.rows) || 0)); });
       if (m.type === 'blockcmd') onEvent(m);
       if (m.type === 'page') S.openPage(m.id);
       if (m.type === 'key') m.key === 's' ? S.save(true) : m.key === 'y' || m.shift ? S.redo() : S.undo();
@@ -296,7 +297,7 @@ function BlockList({ S, s, choose, add }) {
 }
 
 /* ---------- floating section editor ---------- */
-const LAYOUT = new Set(['height', 'pos', 'size', 'columns', 'cols', 'gap', 'ratio', 'captions', 'split', 'shape', 'valign', 'rows', 'fill', 'vpos', 'guide', 'phone', 'stack', 'showImage', 'showText', 'showDate', 'showPrice', 'monday', 'flip', 'lightbox', 'autoplay', 'speed', 'angle', 'reverse', 'mark', 'outline', 'mono', 'start']);
+const LAYOUT = new Set(['height', 'pos', 'size', 'columns', 'cols', 'gap', 'ratio', 'captions', 'split', 'shape', 'valign', 'rows', 'mrows', 'fill', 'vpos', 'guide', 'phone', 'stack', 'showImage', 'showText', 'showDate', 'showPrice', 'monday', 'flip', 'lightbox', 'autoplay', 'speed', 'angle', 'reverse', 'mark', 'outline', 'mono', 'start']);
 const LOOK = new Set(['overlay', 'treat', 'zoom']);
 const SF = Object.fromEntries(STYLE_FIELDS.map((f) => [f.key, f])); const pick = (...k) => k.map((x) => SF[x]);
 const FX = { none: '#fff', glow: 'radial-gradient(70% 90% at 0 0,#0e0e0e,transparent),#eee', aurora: 'radial-gradient(40% 50% at 25% 30%,#0e0e0e,transparent),radial-gradient(40% 50% at 80% 75%,#777,transparent),#eee', horizon: 'radial-gradient(120% 110% at 50% -20%,#0e0e0e 50%,#999 75%,#fff 92%)', orbit: 'radial-gradient(circle at 50% 50%,transparent 33%,#0e0e0e 34% 36%,transparent 37%),#eee', beams: 'conic-gradient(from 160deg at 30% -10%,transparent,#0e0e0e 14deg,transparent 30deg),conic-gradient(from 170deg at 72% -10%,transparent,#777 14deg,transparent 30deg),#eee', dots: 'radial-gradient(circle,#0e0e0e 28%,transparent 31%) 0 0/8px 8px,#eee', grid: 'linear-gradient(#999 1px,transparent 1px) 0 0/10px 10px,linear-gradient(90deg,#999 1px,transparent 1px) 0 0/10px 10px,#fff', stripes: 'repeating-linear-gradient(-58deg,#bbb 0 8px,#eee 8px 16px)', burst: 'repeating-conic-gradient(from 0deg at 50% 60%,#bbb 0 10deg,#eee 10deg 20deg)' };

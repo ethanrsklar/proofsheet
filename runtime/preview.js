@@ -75,7 +75,7 @@
       var r = { left: 1e9, top: 1e9, right: -1e9, bottom: -1e9 }; l.forEach(function (n) { var q = n.getBoundingClientRect(); r.left = Math.min(r.left, q.left); r.top = Math.min(r.top, q.top); r.right = Math.max(r.right, q.right); r.bottom = Math.max(r.bottom, q.bottom); if (l.length > 1) n.classList.add('ps-sel'); });
       at(fx, { left: r.left, top: r.top, width: r.right - r.left, height: r.bottom - r.top }); fx.className = 'ps-fx' + (l.length > 1 ? ' many' : '') + (onPhone() ? ' onph' + (l[0].closest('.ph-auto') ? ' st' : '') : '') + (editing ? ' typing' : '') + (r.top + scrollY < 60 ? ' low' : '') + (r.left + 260 > innerWidth ? ' lft' : '');
     }
-    var s = bySid(sel), g = s && $('.fg', s); if (!g || off || onPhone()) rw.style.display = 'none'; else { var b = g.getBoundingClientRect(); rw.style.cssText = 'display:flex;left:' + (scrollX + 14) + 'px;top:' + (b.bottom + scrollY - 21) + 'px'; }
+    var s = bySid(sel), g = s && $('.fg', s); if (!g || off || (onPhone() && opts.browse)) rw.style.display = 'none'; else { var b = g.getBoundingClientRect(); rw.style.cssText = 'display:flex;left:' + (scrollX + 14) + 'px;top:' + (b.bottom + scrollY - 21) + 'px'; }
     d.body.classList.toggle('has-blk', fx.style.display === 'block'); cells();
   }
   // Rows grow when text needs the room, so positions come from the real lines on the page rather than from arithmetic.
@@ -156,7 +156,12 @@
   function grab(e, b, h) { var G = geo(b.closest('.fg')); drag = { G: G, h: h, b: b, px: e.pageX, py: e.pageY, list: (h ? [b] : els()).map(function (n) { return { b: n, c: cell(n, G) }; }), c: cell(b, G), min: h ? least(b, G) : 1 }; }
   d.addEventListener('pointerdown', function (e) {
     hush = false; if (opts.thumb || opts.browse || e.button || o.contains(e.target) || fmt.contains(e.target)) return;
-    if (rw.contains(e.target)) { e.preventDefault(); var g = $('.fg', bySid(sel)); drag = { G: geo(g), rows: true, py: e.pageY, y0: g.clientHeight }; return; }
+    if (rw.contains(e.target)) {
+      e.preventDefault(); var g = $('.fg', bySid(sel));
+      // On phones the height is kept apart from the desktop one, in steps of one phone row.
+      if (onPhone()) { var pr = d.createElement('i'); pr.style.cssText = 'position:absolute;visibility:hidden;height:calc(6*var(--u))'; g.appendChild(pr); var unit = pr.getBoundingClientRect().height || 24; pr.remove(); g.style.setProperty('--mrows', 0); var base = g.getBoundingClientRect().height; g.style.removeProperty('--mrows'); drag = { phone: g, unit: unit, base: base, py: e.pageY, y0: g.getBoundingClientRect().height, top: g.getBoundingClientRect().top + scrollY }; return; }
+      drag = { G: geo(g), rows: true, py: e.pageY, y0: g.clientHeight }; return;
+    }
     var h = e.target.closest('.ps-fx i'); if (h) { e.preventDefault(); return grab(e, els()[0], h.dataset.h); } if (e.target.closest('.ps-mv')) { e.preventDefault(); var mb = els(); if (mb.length) { if (editing) editing.blur(); return grab(e, mb[0], ''); } } if (fx.contains(e.target)) return;
     var b = e.target.closest('[data-b]'), sc = b ? e.target.closest('[data-s]') : under(e.target, e.clientY);
     if (b && e.shiftKey && !b.contains(editing)) { e.preventDefault(); var id = b.dataset.b, same = blk.length && idOf(b) === idOf(els()[0] || b), l = same ? blk.slice() : []; if (l.indexOf(id) < 0) l.push(id); else l = l.filter(function (x) { return x !== id; }); hush = true; return choose(l, idOf(b)); }
@@ -168,6 +173,7 @@
     if (!q.on) { if (Math.abs(dx || 0) + Math.abs(dy) < 5) return; q.on = true; if (editing) editing.blur(); getSelection().removeAllRanges(); d.body.classList.add('dragging'); }
     e.preventDefault(); if (e.clientY < 36) scrollBy(0, -14); if (e.clientY > innerHeight - 36) scrollBy(0, 14);
     if (q.mq) { q.r = { l: Math.min(q.px, e.pageX), t: Math.min(q.py, e.pageY), r: Math.max(q.px, e.pageX), b: Math.max(q.py, e.pageY) }; mq.style.cssText = 'display:block;left:' + q.r.l + 'px;top:' + q.r.t + 'px;width:' + (q.r.r - q.r.l) + 'px;height:' + (q.r.b - q.r.t) + 'px'; return; }
+    if (q.phone) { var hgt = Math.max(0, q.y0 + e.pageY - q.py); q.to = hgt <= q.base + q.unit / 2 ? 0 : Math.min(120, Math.round(hgt / q.unit)); q.phone.style.setProperty('--mrows', q.to); rw.style.top = q.top + q.phone.getBoundingClientRect().height - 21 + 'px'; tag.textContent = q.to ? q.to + ' rows' : 'Fits the blocks'; return; }
     if (q.rows) { q.to = near(G.Y, 1, q.y0 + dy) + 1; rw.style.top = G.t + G.Y[q.to - 1][1] - 21 + 'px'; return; }
     var c = { x: q.c.x, y: q.c.y, w: q.c.w, h: q.c.h }, r = box(G, q.c);
     if (!q.h) {
@@ -187,6 +193,7 @@
     if (!drag) return; var q = drag; drag = null; d.body.classList.remove('dragging'); mq.style.display = 'none'; tag.textContent = ''; (q.list || []).forEach(function (n) { n.b.style.translate = ''; }); if (!q.on) { if (q.text && e && e.type === 'pointerup') type(q.text, e.clientX, e.clientY); return; }
     hush = true; setTimeout(function () { hush = false; }, 60);
     if (q.mq) { if (!q.r) return; var ids = []; q.mq.querySelectorAll('[data-b]').forEach(function (n) { var r = n.getBoundingClientRect(), l = r.left + scrollX, t = r.top + scrollY; if (l < q.r.r && l + r.width > q.r.l && t < q.r.b && t + r.height > q.r.t) ids.push(n.dataset.b); }); return choose(ids, q.mq.dataset.s, { quiet: ids.length < 2 }); }
+    if (q.phone) return post({ type: 'mrows', id: idOf(q.phone), rows: q.to || 0 });
     if (q.rows) return q.to && post({ type: 'rows', id: idOf(q.G.g), rows: q.to }); if (!q.to) return frame();
     choose(blk, idOf(q.G.g), { quiet: true }); if (q.h) commit(q.G, [{ b: q.b, c: q.to }]); else if (q.to[0] || q.to[1]) commit(q.G, q.list.map(function (n) { return { b: n.b, c: { x: n.c.x + q.to[0], y: n.c.y + q.to[1], w: n.c.w, h: n.c.h } }; })); else frame();
   }
