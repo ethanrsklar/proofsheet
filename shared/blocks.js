@@ -159,10 +159,30 @@ export const more = ({ opt, HEAD, BTN, RATIOS, heading, button, buttons, empty, 
       label: 'Map', group: 'More', hint: 'Shows an address on Google Maps', style: { width: 'content' }, fields: [HEAD, { key: 'address', type: 'text', label: 'Address' }, { key: 'zoom', type: 'range', label: 'Zoom', min: 3, max: 20, step: 1, def: 14 }, { key: 'height', type: 'range', label: 'Height', min: 200, max: 900, step: 20, unit: 'px', def: 420 }],
       render: (c, s) => heading(c, s) + (!s.address ? empty(c, 'Type an address in the panel') : c.edit ? `<div class="ph" style="height:${s.height}px"><span>${esc(s.address)} appears on a map here on your site</span></div>` : `<iframe class="emb" style="height:${s.height}px" src="https://maps.google.com/maps?q=${encodeURIComponent(s.address)}&amp;z=${s.zoom}&amp;output=embed" title="Map of ${esc(s.address)}" loading="lazy"></iframe>`)
     },
+    // A link list: a page of links to put in place of a link-in-bio service on social profiles. Added from the Pages panel it
+    // lives at /links, out of the menu and without the site's header and footer, in the site's own fonts and colors.
     links: {
-      label: 'Link list', group: 'Business', hint: 'A link-in-bio page in one section', style: { width: 'narrow', align: 'center' }, fields: [{ key: 'media', type: 'media', label: 'Picture', accept: 'image' }, HEAD, { key: 'text', type: 'rich', label: 'Text' }, { key: 'items', type: 'items', label: 'Links', max: 60, title: 'title', fields: [{ key: 'title', type: 'text', label: 'Title' }, { key: 'sub', type: 'text', label: 'Detail' }, { key: 'media', type: 'media', label: 'Image', accept: 'image' }, { key: 'href', type: 'link', label: 'Link' }] }, { key: 'social', type: 'toggle', label: 'Show social links', def: true }], preset: { heading: 'Your name', text: '<p>What you do, in a line.</p>', items: [{ title: 'Latest work' }, { title: 'Book a session' }] },
-      render(c, s) { const a = c.media(s.media); return `${a ? `<div class="ava">${c.img(a, { sizes: '140px', r: '1/1' })}</div>` : ''}${heading(c, s)}${c.rich(s, 'text', 'prose', '')}<div class="lnk">${s.items.map((l, i) => { const m = c.media(l.media); return `<a ${c.href(l.href)}>${m ? c.img(m, { sizes: '80px', r: '1/1' }) : ''}<span>${c.text(s, `items.${i}.title`, 'strong', '', 'Title')}${c.text(s, `items.${i}.sub`, 'small', '', '')}</span></a>`; }).join('')}</div>${s.social ? c.socials() : ''}`; }
-    }
+      label: 'Link list', group: 'Business', hint: 'Your photo, a short bio and a stack of link buttons, for social profiles', style: { width: 'narrow', align: 'center' },
+      fields: [
+        { key: 'media', type: 'media', label: 'Photo or logo', accept: 'image' },
+        { key: 'pshape', type: 'select', label: 'Photo shape', options: opt(['circle', 'Circle'], ['round', 'Rounded square'], ['square', 'Square']), def: 'circle', when: (s) => !!s.media },
+        { ...HEAD, label: 'Name', hint: 'Empty uses the site title' },
+        { key: 'text', type: 'rich', label: 'Bio' },
+        { key: 'items', type: 'items', label: 'Links', max: 60, title: 'title', fields: [{ key: 'title', type: 'text', label: 'Title' }, { key: 'href', type: 'link', label: 'Link' }, { key: 'sub', type: 'text', label: 'Small line under the title' }, { key: 'media', type: 'media', label: 'Picture beside it', accept: 'image' }, { key: 'hi', type: 'toggle', label: 'Make it stand out' }, { key: 'off', type: 'toggle', label: 'Hide for now' }] },
+        { key: 'social', type: 'toggle', label: 'Show social icons', hint: 'The links from your site\u2019s social settings', def: true },
+        { key: 'socAt', type: 'select', label: 'Icons go', options: opt(['top', 'Under the bio'], ['bottom', 'Under the links']), def: 'top', when: (s) => s.social },
+        { key: 'bshape', type: 'select', label: 'Button shape', options: opt(['pill', 'Pill'], ['round', 'Rounded'], ['square', 'Square']), def: 'pill' },
+        { key: 'look', type: 'select', label: 'Button style', options: opt(['solid', 'Solid'], ['outline', 'Outline'], ['soft', 'Soft'], ['shadow', 'Raised']), def: 'solid' },
+        { key: 'site', type: 'toggle', label: 'Link to the full site at the bottom', def: true },
+        { key: 'siteLabel', type: 'text', label: 'That link says', def: 'Visit the website', when: (s) => s.site },
+      ],
+      preset: { text: '<p>What you do, in a line.</p>', items: [{ title: 'See the latest work', hi: true }, { title: 'Book a session', sub: 'Spring dates are open' }, { title: 'Shop prints' }, { title: 'Say hello' }] },
+      render(c, s) {
+        const a = c.media(s.media), soc = s.social ? c.socials() : '', home = c.doc.pages.find((p) => p.id === c.doc.home);
+        const list = s.items.map((l, i) => (l.off && !c.edit ? '' : `<li style="--i:${i}"${l.off ? ' class="off"' : ''}><a class="ll-a${l.hi ? ' hi' : ''}${c.media(l.media) ? ' pic' : ''}" ${c.href(l.href)}>${(() => { const m = c.media(l.media); return m ? `<img src="${esc(m.src(160))}" alt="" loading="lazy">` : ''; })()}<span class="ll-t">${c.text(s, `items.${i}.title`, 'span', '', 'Title') || '<span>Link</span>'}${c.text(s, `items.${i}.sub`, 'small', '', '')}</span></a></li>`)).join('');
+        return `<div class="ll ll-${s.bshape} ll-${s.look}">${a ? `<img class="ll-photo ll-${s.pshape}" src="${esc(a.src(400))}" alt="${esc(a.alt || s.heading || c.doc.title)}">` : ''}${c.text(s.heading || !c.edit ? s : { ...s, heading: c.doc.title }, 'heading', 'h1', 'll-name h3', 'Your name') || `<h1 class="ll-name h3">${esc(c.doc.title)}</h1>`}${c.rich(s, 'text', 'll-bio prose', 'A line about you')}${s.socAt === 'top' ? soc : ''}${list ? `<ul class="ll-list">${list}</ul>` : c.edit ? empty(c, 'Add links in the panel') : ''}${s.socAt === 'bottom' ? soc : ''}${s.site && home && c.page?.id !== home.id ? `<a class="ll-site" ${c.href('page:' + home.id)}>${esc(s.siteLabel || 'Visit the website')}</a>` : ''}</div>`;
+      }
+    },
   };
 };
 export { COLLECTIONS };
