@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { cleanDoc, renderFooter, makeCtx } from '../shared/render.js';
+import { buildStatic } from '../shared/static.js';
+
+const site = (footer = {}) => cleanDoc({ title: 'Ada', footer, pages: [{ title: 'Home', slug: 'home' }, { title: 'Work', slug: 'work' }, { title: 'About', slug: 'about' }] });
+const foot = (doc) => renderFooter(makeCtx({ doc, page: doc.pages[0], isStatic: true }));
+
+test('the designer credit links to its address and can open in a new tab', () => {
+  const h = foot(site({ dc: true, dcText: 'Website by', dcName: 'Blue Eye Visual', dcHref: 'https://blueeyevisual.com' }));
+  assert.match(h, /<p class="fdc">Website by <a href="https:\/\/blueeyevisual\.com"[^>]*target="_blank" rel="noopener">Blue Eye Visual<\/a><\/p>/);
+  assert.match(foot(site({ dc: true, dcName: 'B', dcHref: 'https://b.co', dcNew: false })), /<p class="fdc">Website by <a href="https:\/\/b\.co">B<\/a><\/p>/);
+  assert.equal((h.match(/target=/g) || []).length, 1);
+  assert.match(foot(site({ dc: true, dcName: 'Ada', dcHref: '', dcAt: 'own' })), /<div class="fown"><p class="fdc">Website by Ada<\/p><\/div>/);
+  assert.ok(!foot(site({ dc: false, dcName: 'Ada' })).includes('fdc'));
+});
+
+test('footer link columns, colors and options render', () => {
+  const doc = site({ layout: 'columns', groups: [{ title: 'Services', links: [{ name: 'Prints', href: 'https://a.co' }, { name: '' }] }, { title: 'Empty', links: [] }], fg: '#ffffff', link: '#ffd166', sep: 'dot', caps: true, botAlign: 'center', mCenter: true, iconSize: 28, social: true, bigText: 'X' });
+  const h = foot(doc);
+  assert.match(h, /<h2 class="h3">Services<\/h2><nav aria-label="Services"><a href="https:\/\/a\.co"[^>]*>Prints<\/a><\/nav>/);
+  assert.ok(!h.includes('Empty'));
+  assert.match(h, /class="ft ft-columns fb-center fmc fcaps fsep-dot"/);
+  assert.match(h, /--fg:#ffffff;color:#ffffff;--flink:#ffd166;--sis:28px/);
+  assert.match(foot(site({ layout: 'big', bigText: 'Ada Studio' })), /class="fbig"[^>]*>Ada Studio</);
+  assert.ok(!foot(site({ fg: 'red;x' })).includes('red;x'), 'colors must be hex');
+});
+
+test('exported pages link to clean folder addresses, never index.html', () => {
+  const { text } = buildStatic({ doc: site(), media: {} });
+  for (const [k, v] of Object.entries(text).filter(([k]) => k.endsWith('.html'))) {
+    const hrefs = [...v.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
+    assert.ok(hrefs.length, k);
+    assert.ok(!hrefs.some((u) => /index\.html|\.html(\W|$)/.test(u)), `${k}: ${hrefs.join(' ')}`);
+  }
+  assert.match(text['work/index.html'], /href="\.\.\/about\/"/);
+  assert.ok(buildStatic({ doc: site(), media: {}, pretty: false }).text['work/index.html'].includes('../about/index.html'), 'the old form is still available');
+});

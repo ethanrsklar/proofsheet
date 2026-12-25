@@ -5,6 +5,11 @@ function boot() {
   var $$ = function (s, r) { return Array.prototype.slice.call((r || d).querySelectorAll(s)); };
   var calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
+  // Clean addresses. Pages link to folders (/work/ rather than /work/index.html). Opened from disk there is no web server to
+  // find the index.html inside a folder, so links get it added back. On the web, an old .../index.html address is tidied.
+  if (location.protocol === 'file:') $$('a[href]').forEach(function (a) { var h = a.getAttribute('href'), m = /^([^?#]*)(.*)$/.exec(h); if (!h || /^[a-z][\w+.-]*:|^\/\/|^#/i.test(h) || !/(^|\/)\.{0,2}\/?$/.test(m[1]) || /\.\w+$/.test(m[1])) return; a.setAttribute('href', (m[1] && !/\/$/.test(m[1]) ? m[1] + '/' : m[1]) + 'index.html' + m[2]); });
+  else if (/\/index\.html?$/i.test(location.pathname) && history.replaceState) history.replaceState(history.state, '', location.pathname.replace(/index\.html?$/i, '') + location.search + location.hash);
+
   // Blocks with an animation play it once, as they scroll into view. Visitors who ask for less motion see them at once.
   var anims = $$('.an');
   if (anims.length) {
@@ -26,7 +31,8 @@ function boot() {
 
   // menu
   var mb = d.querySelector('.mb');
-  function menu(open) { body.classList.toggle('menu-open', open); mb.setAttribute('aria-expanded', open); mb.firstChild.textContent = open ? 'Close' : 'Menu'; }
+  // menu-closing keeps the header above the page while the menu fades or slides away.
+  var shut; function menu(open) { var was = body.classList.contains('menu-open'); clearTimeout(shut); body.classList.toggle('menu-closing', was && !open); if (was && !open) shut = setTimeout(function () { body.classList.remove('menu-closing'); }, 600); body.classList.toggle('menu-open', open); mb.setAttribute('aria-expanded', open); mb.firstChild.textContent = open ? 'Close' : 'Menu'; }
   if (mb) {
     mb.addEventListener('click', function () { menu(!body.classList.contains('menu-open')); });
     d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && body.classList.contains('menu-open')) { menu(false); mb.focus(); } });

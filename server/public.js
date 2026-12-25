@@ -67,10 +67,12 @@ export async function servePublic(site, host, req, res) {
   if (!['GET', 'HEAD'].includes(req.method)) return res.status(405).end();
 
   let slug;
-  try { slug = decodeURIComponent(req.path).replace(/^\/+|\/+$/g, '').toLowerCase(); } catch { slug = '\0'; }
+  try { slug = decodeURIComponent(req.path).replace(/\/{2,}/g, '/').replace(/(^|\/)index\.html?$/i, '').replace(/\.html?$/i, '').replace(/^\/+|\/+$/g, '').toLowerCase(); } catch { slug = '\0'; }
   let page = slug === '' ? doc.pages.find((p) => p.id === doc.home) : doc.pages.find((p) => p.kind === 'page' && p.slug === slug);
   if (!page && slug.includes('/')) page = doc.pages.find((p) => p.kind === 'item' && isLive(doc, p, now) && pathOf(doc, p) === slug);
   if (page && slug && page.id === doc.home) return res.redirect(301, '/');
+  // One clean address per page: /work/, /Work, /work/index.html and /work.html all move to /work.
+  if (page && slug !== '\0') { const want = '/' + slug.split('/').map(encodeURIComponent).join('/'); if (slug && req.path !== want && decodeURIComponent(req.path) !== '/' + slug) { const q = req.originalUrl.indexOf('?'); return res.redirect(301, want + (q >= 0 ? req.originalUrl.slice(q) : '')); } if (!slug && req.path !== '/') return res.redirect(301, '/' + (req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '')); }
   const opts = { origin, path: slug ? '/' + slug : '/', version: VERSION };
   if (!page) {
     const r = doc.redirects.find((x) => x.from.replace(/^\/+|\/+$/g, '').toLowerCase() === slug), t = r && /^page:(\w+)$/.exec(r.to), p = t && doc.pages.find((x) => x.id === t[1]), dest = r && (p ? url(p) : safeUrl(r.to)); if (dest) return res.redirect(r.temp ? 302 : 301, dest);

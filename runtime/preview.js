@@ -267,7 +267,7 @@
   function point(e) { if (opts.thumb || o.contains(e.target)) return; var s = under(e.target, e.clientY), h = s && s.dataset.s; if (h === hov && e.type === 'mousemove') return; hov = h; outline(); if (!drag) cells(); }
   d.addEventListener('mouseover', point); d.addEventListener('mousemove', point);
   d.documentElement.addEventListener('mouseleave', function () { hov = null; outline(); if (!drag) cells(); });
-  function menus(e) { var b = e.target.closest('.mb'); if (b) { var on = !d.body.classList.contains('menu-open'); d.body.classList.toggle('menu-open', on); b.firstChild.textContent = on ? 'Close' : 'Menu'; } else { b = e.target.closest('button'); b.setAttribute('aria-expanded', b.getAttribute('aria-expanded') !== 'true'); } }
+  function menus(e) { var b = e.target.closest('.mb'); if (b) { var on = !d.body.classList.contains('menu-open'); clearTimeout(menus.t); d.body.classList.toggle('menu-closing', !on); if (!on) menus.t = setTimeout(function () { d.body.classList.remove('menu-closing'); }, 600); d.body.classList.toggle('menu-open', on); b.firstChild.textContent = on ? 'Close' : 'Menu'; } else { b = e.target.closest('button'); b.setAttribute('aria-expanded', b.getAttribute('aria-expanded') !== 'true'); } }
   d.addEventListener('mousedown', function (e) { if (opts.browse) e.preventDefault(); }, true);
   d.addEventListener('submit', function (e) { e.preventDefault(); });
   d.addEventListener('click', function (e) {

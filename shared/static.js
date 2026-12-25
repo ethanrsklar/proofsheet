@@ -4,10 +4,11 @@ import { esc, safeUrl, allSections } from './util.js';
 import { isLive, accessOf, pathOf, feed, searchIndex } from './collections.js';
 import { lockOf, lockScreen, sealText, STAY } from './locks.js';
 
-// pretty: link to folders (web hosts) rather than to index.html files (which also open from disk).
+// pretty (the default): link to folders (/work/) rather than to index.html files. site.js puts index.html back when the
+// site is opened from disk, where no web server does it.
 // keys: the key for each password the owner has set. A page behind a password goes out encrypted with its key, and the
 // page's own script opens it once a visitor enters the password. A page whose password has no key stays out.
-export function buildStatic({ doc, media, siteId, locked = new Set(), allowCode = true, appUrl = '', origin = '', pretty = false, keys = {} }) {
+export function buildStatic({ doc, media, siteId, locked = new Set(), allowCode = true, appUrl = '', origin = '', pretty = true, keys = {} }) {
   const shut = (p) => { const l = lockOf(doc, p); return l && !keys[l.id]; };
   const open = { ...doc, pages: doc.pages.filter((p) => !locked.has('*') && !locked.has(p.id) && !locked.has(p.parent) && !shut(p) && isLive(doc, p) && accessOf(doc, p) === 'public') }; // Plain files cannot check server passwords or members, so those pages stay out.
   open.pages = open.pages.filter((p) => p.kind !== 'folder' || open.pages.some((x) => x.folder === p.id));
