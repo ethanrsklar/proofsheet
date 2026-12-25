@@ -36,3 +36,11 @@ test('exported pages link to clean folder addresses, never index.html', () => {
   assert.match(text['work/index.html'], /href="\.\.\/about\/"/);
   assert.ok(buildStatic({ doc: site(), media: {}, pretty: false }).text['work/index.html'].includes('../about/index.html'), 'the old form is still available');
 });
+
+test('the phone menu icon is sized from the logo unless a size is set', async () => {
+  const { renderHeader } = await import('../shared/render.js');
+  const hd = (header, logo) => { const doc = cleanDoc({ title: 'Ada', logo, header: { burger: 'icon', ...header }, pages: [{ title: 'Home', slug: 'home' }, { title: 'Work', slug: 'work' }] }); return renderHeader(makeCtx({ doc, page: doc.pages[0], isStatic: true })); };
+  assert.match(hd({ logoHeight: 60 }, 'demo:monoliths'), /style="--mh:60px;--nc/);
+  assert.match(hd({ nameSize: 20 }), /--mh:32px;/);
+  assert.match(hd({ logoHeight: 60, burgerSize: 22 }, 'demo:monoliths'), /--mh:60px;--bw:22px;/);
+});

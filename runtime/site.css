@@ -570,9 +570,10 @@ div:has(>.hd.flo,>.hw>.hd.flo)+main>.s:first-child>.in{padding-top:var(--hh,96px
    the middle or at the bottom; the page script works it out from the height of the screen. */
 @media(min-width:721px){.fg.fill{grid-template-rows:repeat(auto-fill,var(--rh));grid-auto-rows:var(--rh)}}
 /* Motion built into every site. All of it stands still for visitors who ask for less motion. */
-.mb-i .mbl{position:relative;display:block;width:24px;height:14px;background:linear-gradient(currentColor,currentColor) center/100% 1.6px no-repeat}
-.mb-i .mbl::before,.mb-i .mbl::after{content:"";position:absolute;left:0;right:0;height:1.6px;background:currentColor}.mb-i .mbl::before{top:0}.mb-i .mbl::after{bottom:0}
-.menu-open .mb-i .mbl{background-size:0 1.6px}.menu-open .mb-i .mbl::before{translate:0 6.2px;rotate:45deg}.menu-open .mb-i .mbl::after{translate:0 -6.2px;rotate:-45deg}
+/* The menu icon scales with the logo: about two thirds of its height, within 18 to 44px. Line weight and the X follow. */
+.mb-i .mbl{--w:var(--bw,clamp(18px,calc(var(--mh,36px) * .67),44px));--t:clamp(1.5px,calc(var(--w) / 15),3px);--h:calc(var(--w) * .58);position:relative;display:block;width:var(--w);height:var(--h);background:linear-gradient(currentColor,currentColor) center/100% var(--t) no-repeat}
+.mb-i .mbl::before,.mb-i .mbl::after{content:"";position:absolute;left:0;right:0;height:var(--t);background:currentColor}.mb-i .mbl::before{top:0}.mb-i .mbl::after{bottom:0}
+.menu-open .mb-i .mbl{background-size:0 var(--t)}.menu-open .mb-i .mbl::before{translate:0 calc((var(--h) - var(--t)) / 2);rotate:45deg}.menu-open .mb-i .mbl::after{translate:0 calc((var(--t) - var(--h)) / 2);rotate:-45deg}
 .faq summary::after{content:"";right:.35em;top:50%;width:.8em;height:.8em;margin-top:-.4em;background:linear-gradient(currentColor,currentColor) center/100% 1.5px no-repeat,linear-gradient(currentColor,currentColor) center/1.5px 100% no-repeat}
 .faq details[open] summary::after{content:"";background-size:100% 1.5px,1.5px 0}
 .js:not(.ps-edit) .an:not(.in){opacity:0}
@@ -643,3 +644,5 @@ div:has(>.hd.flo,>.hw>.hd.flo)+main>.s:first-child>.in{padding-top:var(--hh,96px
 .fsep-dot .flk,.fsep-bar .flk{column-gap:0}.fsep-dot .flk>*+*::before,.fsep-bar .flk>*+*::before{display:inline-block;margin-inline:.75em;opacity:.55;text-decoration:none}
 .fsep-dot .flk>*+*::before{content:"\00b7"}.fsep-bar .flk>*+*::before{content:"|"}
 @media(max-width:720px){.fmc .frow,.fmc .fbot{flex-direction:column;align-items:center;text-align:center}.fmc .fcols,.fmc .fcol{justify-items:center;text-align:center}.fmc .soc,.fmc .flk{justify-content:center}.fmc .fown{text-align:center}}
+/* The open phone menu starts below the logo, however tall the logo is. */
+@media(max-width:860px){.js .hd nav{padding-top:max(90px,calc(var(--mh,36px) + 54px))}}.js .hd-overlay nav{padding-top:max(90px,calc(var(--mh,36px) + 54px))}
