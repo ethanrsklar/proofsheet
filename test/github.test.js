@@ -51,8 +51,10 @@ test('static pages link to each other and to every file they need', () => {
   for (const t of TEMPLATES) for (const origin of ['', 'https://ada.github.io/work']) {
     const { text, files } = buildStatic({ doc: t.doc, media: {}, siteId: 'x', origin, pretty: !!origin }); assert.ok('.nojekyll' in text);
     for (const [name, html] of Object.entries(text)) if (name.endsWith('.html')) {
-      assert.doesNotMatch(html, /(href|src)="\/(?!work\/)/, name); const base = new URL(name, 'https://ada.github.io/work/');
-      for (const [, u] of html.matchAll(/(?:href|src)="([^"#:]+)"/g)) { const p = decodeURIComponent(new URL(u, name === '404.html' ? 'https://ada.github.io/any/deep/page' : base).pathname).replace('/work/', ''); const want = p === '' || p.endsWith('/') ? p + 'index.html' : p; assert.ok(want in text || files.includes('/' + want), `${t.id} ${name} -> ${u}`); }
+      // A zip's 404.html links from the top of the domain, where hosts serve an uploaded site.
+      const top = name === '404.html' && !origin;
+      if (!top) assert.doesNotMatch(html, /(href|src)="\/(?!work\/)/, name); const base = new URL(name, 'https://ada.github.io/work/');
+      for (const [, u] of html.matchAll(/(?:href|src)="([^"#:]+)"/g)) { const p = decodeURIComponent(new URL(u, name === '404.html' ? 'https://ada.github.io/any/deep/page' : base).pathname).replace(top ? /^\// : '/work/', ''); const want = p === '' || p.endsWith('/') ? p + 'index.html' : p; assert.ok(want in text || files.includes('/' + want), `${t.id} ${name} -> ${u}`); }
     }
   }
 });

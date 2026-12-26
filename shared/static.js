@@ -50,10 +50,16 @@ export function buildStatic({ doc, media, siteId, locked = new Set(), allowCode 
     const page = /^page:(\w+)$/.exec(r.to), t = page && pages.find((p) => p.id === page[1]), to = t ? '../'.repeat(from.split('/').length) + rel(t) : safeUrl(r.to.startsWith('/') ? (origin || '') + r.to : r.to); if (!to) continue;
     text[`${from}/index.html`] = `<!doctype html><meta charset="utf-8"><title>Moved</title><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=${esc(to)}"><a href="${esc(to)}">This page has moved</a>`;
   }
-  if (origin) {
-    const root = new URL(origin).pathname.replace(/\/$/, '') + '/';
+  // 404.html in the top folder is what hosts (GitHub Pages, Netlify, Cloudflare, Wasmer and most others) show for a missing
+  // address. Its links start from the site's top folder so they work however deep the missing address is. Without a known
+  // address (a zip download) the site is taken to be served from the top of its domain, as hosts do with uploaded sites.
+  {
+    const root = origin ? new URL(origin).pathname.replace(/\/$/, '') + '/' : '/';
     const nf = pages.find((p) => p.id === open.notFound);
     text['404.html'] = nf ? make(nf, root, { path: '/404', status: 404, title: nf.seoTitle || 'Page not found' }) : make(null, root, { status: 404, title: 'Page not found', main: `<section class="s"><div class="gate"><h1 class="h2">Page not found</h1><p><a href="${esc(root)}">Go to the home page</a></p></div></section>` });
+  }
+  if (origin) {
+    const root = new URL(origin).pathname.replace(/\/$/, '') + '/';
     for (const p of pages) if (p.coll === 'blog' && !lockOf(doc, p)) text[`${p.slug}/rss.xml`] = feed(full, p, origin, (x) => { const y = pathOf(open, x); return origin + (y ? `/${y}/` : '/'); });
     const listed = doc.noindex ? [] : pages.filter((p) => !p.hideIndex && !lockOf(doc, p));
     text['sitemap.xml'] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${listed.map((p) => `<url><loc>${esc(origin + (pathOf(open, p) ? `/${pathOf(open, p)}/` : '/'))}</loc></url>`).join('')}</urlset>`;

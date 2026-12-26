@@ -65,3 +65,12 @@ test('sites that had the Brighten hover effect lose it', () => {
   assert.equal(cleanDoc({ title: 'T', theme: { hover: 'lift' }, pages: [{ title: 'H' }] }).theme.hover, 'none');
   assert.equal(cleanDoc({ title: 'T', theme: { hover: 'zoom' }, pages: [{ title: 'H' }] }).theme.hover, 'zoom');
 });
+
+test('zip downloads include a 404.html that works at any depth', () => {
+  const doc = cleanDoc({ title: 'Ada', notFound: 'nf', pages: [{ id: 'h', title: 'Home' }, { id: 'w', title: 'Work' }, { id: 'nf', title: 'Lost', slug: 'lost', inNav: false, sections: [{ type: 'hero', heading: 'This page got cut' }] }] });
+  const h = buildStatic({ doc, media: {}, version: 'v1' }).text['404.html'];
+  assert.ok(h && h.includes('This page got cut'), 'uses the chosen page');
+  assert.match(h, /href="\/_ps\/site\.css\?v=v1"/); assert.match(h, /href="\/work\/"/); assert.match(h, /noindex/);
+  assert.match(buildStatic({ doc: site(), media: {} }).text['404.html'], /Page not found/);
+  assert.match(buildStatic({ doc, media: {}, origin: 'https://ada.github.io/site' }).text['404.html'], /href="\/site\/work\/"/);
+});
