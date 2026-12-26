@@ -31,7 +31,7 @@ export function clip(c, m, crop) {
   // On the site the box shows the section's chosen color until the video plays. Only the editor shows the video's still.
   const col = isHex(c.vcol) ? c.vcol : '#000000', st = ` style="background:${col}${crop ? `;aspect-ratio:${crop === 'auto' ? `${m.w}/${m.h}` : crop};height:auto` : ''}"`;
   const still = m.still ? c.img(m.still, { sizes: '100vw', r: '' }) : c.edit && m.poster ? `<img src="${m.poster}" alt="" loading="lazy">` : '';
-  return `<div class="wv${m.tall ? ' tall' : ''}${m.still ? ' own' : ''}" data-wv="${m.web}" data-src="${esc(m.loop)}"${st}>${still}${c.edit ? `<span class="wvt">${m.name}, plays in Preview and on your site</span>` : ''}</div>`;
+  return `<div class="wv${m.tall ? ' tall' : ''}${m.still ? ' own' : ''}" data-wv="${m.web}" data-src="${esc(m.loop)}"${st}>${still}${c.edit ? `<span class="wvt">${m.name}, plays on your published site</span>` : ''}</div>`;
 }
 // A still with a play button. The player loads after a click.
 export function playBtn(c, m, title, crop, poster) {

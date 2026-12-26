@@ -24,6 +24,8 @@
     return reply(400, { error: /_ps\/(quote|checkout)$/.test(p.pathname) ? 'Checkout opens on your published site.' : 'This part works on your published site.' });
   };
 
+  // YouTube and Vimeo refuse to play inside this sandboxed frame, so backgrounds show the video's still here instead.
+  w.PS_STILL = true;
   function wire() {
     w.addEventListener('click', function (e) {
       if (e.defaultPrevented) return;
@@ -37,7 +39,10 @@
       var path = /^([a-z]+:|\/)/i.test(raw) ? u.pathname.replace(/^\/~(?=\/|$)/, '') : '/' + raw.split(/[?#]/)[0];
       post({ type: 'go', path: path, hash: u.hash });
     });
-    d.addEventListener('DOMContentLoaded', function () { if (d.querySelector('.wv[data-src]')) post({ type: 'still' }); });
+    d.addEventListener('DOMContentLoaded', function () {
+      var ws = d.querySelectorAll('.wv[data-src]'); if (!ws.length) return; post({ type: 'still' });
+      Array.prototype.forEach.call(ws, function (v) { var id = /\/embed\/([\w-]{11})/.exec(v.dataset.src); if (id && !v.querySelector('img')) { var i = d.createElement('img'); i.src = 'https://i.ytimg.com/vi/' + id[1] + '/hqdefault.jpg'; i.alt = ''; v.appendChild(i); } });
+    });
     w.addEventListener('submit', function (e) { if (e.defaultPrevented) return; e.preventDefault(); note('This is a preview, so nothing was sent.'); });
     // YouTube and Vimeo need more access than this frame has, so Preview plays their videos on top of it.
     d.addEventListener('click', function (e) {
