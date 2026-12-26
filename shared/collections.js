@@ -120,7 +120,7 @@ export function listItems(c, s) {
 export function cards(c, items, type, s) {
   return items.map((p, i) => {
     const d = p.data, m = c.media(coverOf(p)), v = s.variant;
-    const second = type === 'store' && d.images[1] && c.media(d.images[1].media);
+    const second = type === 'store' && s.swap && d.images[1] && c.media(d.images[1].media);
     const pic = s.showImage === false ? '' : m ? `<span class="im">${c.img(m, { sizes: `(max-width:640px) 100vw, ${Math.ceil(100 / (s.columns || 2))}vw`, r: v === 'wall' ? 'auto' : s.ratio, alt: p.title })}${second && second.kind === 'image' ? `<span class="im2">${c.img(second, { sizes: '40vw', r: '' })}</span>` : ''}</span>` : type === 'blog' || type === 'events' ? '' : `<span class="im"><span class="noim"${s.ratio && s.ratio !== 'auto' ? ` style="aspect-ratio:${s.ratio}"` : ''}></span></span>`;
     const x = s.showText === false ? '' : d.excerpt || (type === 'blog' ? excerpt(p) : '');
     const link = type === 'blog' && d.source && safeUrl(d.source) && !c.edit ? `href="${esc(safeUrl(d.source))}"` : c.href('page:' + p.id);

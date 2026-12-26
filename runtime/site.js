@@ -32,13 +32,16 @@ function boot() {
   // menu
   var mb = d.querySelector('.mb');
   // menu-closing keeps the header above the page while the menu fades or slides away.
-  var shut; function menu(open) { var was = body.classList.contains('menu-open'); clearTimeout(shut); body.classList.toggle('menu-closing', was && !open); if (was && !open) shut = setTimeout(function () { body.classList.remove('menu-closing'); }, 600); body.classList.toggle('menu-open', open); mb.setAttribute('aria-expanded', open); mb.firstChild.textContent = open ? 'Close' : 'Menu'; }
+  var shut; function menu(open) { if (!open) setTimeout(function () { $$('.fold>button').forEach(function (x) { x.setAttribute('aria-expanded', 'false'); }); }, 400); var was = body.classList.contains('menu-open'); clearTimeout(shut); body.classList.toggle('menu-closing', was && !open); if (was && !open) shut = setTimeout(function () { body.classList.remove('menu-closing'); }, 600); body.classList.toggle('menu-open', open); mb.setAttribute('aria-expanded', open); mb.firstChild.textContent = open ? 'Close' : 'Menu'; }
   if (mb) {
+    var narrow = matchMedia('(max-width:860px)');
     mb.addEventListener('click', function () { menu(!body.classList.contains('menu-open')); });
-    d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && body.classList.contains('menu-open')) { menu(false); mb.focus(); } });
+    d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && body.classList.contains('menu-open') && !(narrow.matches && d.querySelector('.fold>button[aria-expanded=true]'))) { menu(false); mb.focus(); } });
     $$('.fold>button').forEach(function (b) {
-      b.addEventListener('click', function () { var o = b.getAttribute('aria-expanded') !== 'true'; $$('.fold>button').forEach(function (x) { x.setAttribute('aria-expanded', x === b && o); }); });
+      b.addEventListener('click', function () { var o = b.getAttribute('aria-expanded') !== 'true', r = b.getBoundingClientRect(); b.parentNode.style.setProperty('--fy', Math.round(r.top + r.height / 2) + 'px'); $$('.fold>button').forEach(function (x) { x.setAttribute('aria-expanded', x === b && o); }); if (o && narrow.matches) setTimeout(function () { var k = b.nextElementSibling.querySelector('.dback'); if (k) k.focus({ preventScroll: true }); }, 60); });
     });
+    // Back closes the phone sub-menu and returns to the main list.
+    $$('.dback').forEach(function (k) { k.addEventListener('click', function () { var b = k.closest('.fold').firstElementChild; b.setAttribute('aria-expanded', 'false'); b.focus({ preventScroll: true }); }); });
     d.addEventListener('click', function (e) { if (!e.target.closest('.fold')) $$('.fold>button').forEach(function (x) { x.setAttribute('aria-expanded', 'false'); }); });
     d.addEventListener('keydown', function (e) { var f = e.key === 'Escape' && d.activeElement.closest && d.activeElement.closest('.fold'); if (f) { f.firstChild.setAttribute('aria-expanded', 'false'); f.firstChild.focus(); } });
     $$('#nav a').forEach(function (a) { a.addEventListener('click', function () { menu(false); }); });

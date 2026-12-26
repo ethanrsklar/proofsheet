@@ -353,7 +353,25 @@ main:has(>.eg:last-child)+.ft,main:has(>.eg:last-child)+div>.ft{padding-top:calc
 @media(min-width:861px){.hd:not(.hd-overlay):not(.hd-side) .drop{--bg:var(--pg);--fg:var(--tx);--link:var(--tx);--muted:color-mix(in srgb,var(--tx) 70%,var(--pg));--line:color-mix(in srgb,var(--tx) 18%,var(--pg));color:var(--tx)}.hd:not(.hd-overlay):not(.hd-side) .drop a{color:inherit}}
 .hd.dl-accent:not(.hd-overlay):not(.hd-side) .drop{--fg:var(--on-accent);--link:var(--on-accent)}
 .hd-side .drop,.hd-overlay .drop{display:none;padding:4px 0 8px 16px}.hd-side .fold>button[aria-expanded=true]+.drop,.hd-overlay .fold>button[aria-expanded=true]+.drop{display:grid;gap:4px}
-@media(max-width:860px){.hd .drop{display:none;padding:8px 0 8px 18px;font-size:.8em;color:inherit}.hd .fold>button[aria-expanded=true]+.drop{display:grid;gap:8px}}
+/* Phones: a dropdown opens as its own panel over the menu, in the menu's text size, with a Back button at the top. It
+   arrives the same way the menu does (the "Menu opens" setting). The arrow points right and scales with the text. */
+.dback{display:none}
+@media(max-width:860px){
+  .js .hd .fold{position:static}
+  .js .hd .fold>button{gap:.4em}
+  .js .hd .fold>button svg,.js .hd .fold:hover>button svg,.js .hd .fold>button[aria-expanded=true] svg{width:.5em;height:.5em;rotate:-90deg}
+  .js .hd .drop{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;flex-wrap:nowrap;justify-content:center;align-items:flex-start;gap:12px;padding:max(90px,calc(var(--mh,36px) + 54px)) var(--gut) 40px;background:var(--bg);color:var(--fg);overflow:auto;font-size:inherit;visibility:hidden;opacity:0;transition:opacity .2s,visibility .2s,translate .38s cubic-bezier(.2,.8,.2,1),clip-path .5s ease}
+  .js .hd.mc .drop{align-items:center;text-align:center}
+  .js .hd .fold>button[aria-expanded=true]+.drop{visibility:visible;opacity:1}
+  .js .hd .drop a{width:auto}
+  .js .hd .dback{display:inline-flex;align-items:center;gap:.4em;background:none;border:0;padding:0 0 .3em;color:inherit;font:400 max(15px,.55em)/1.2 var(--font-b);letter-spacing:0;text-transform:none;opacity:.75;cursor:pointer}
+  .js .hd .dback svg{width:.9em;height:.9em}.js .hd .dback:hover{opacity:1}
+  .js .hd:is(.mf-right,.mf-down,.mf-circle) .drop{opacity:1!important}
+  .js .hd.mf-right .drop{translate:100% 0}.js .hd.mf-down .drop{translate:0 -100%}.js .hd.mf-circle .drop{clip-path:circle(0 at calc(100% - 44px) var(--fy,50%))}
+  .js .hd:is(.mf-right,.mf-down) .fold>button[aria-expanded=true]+.drop{translate:none}.js .hd.mf-circle .fold>button[aria-expanded=true]+.drop{clip-path:circle(150vmax at calc(100% - 44px) var(--fy,50%))}
+}
+@media(max-width:860px) and (prefers-reduced-motion:no-preference){.js .hd.mf-rise .fold>button[aria-expanded=true]+.drop>*{animation:hlink .5s ease backwards}.js .hd.mf-rise .drop>:nth-child(2){animation-delay:.07s}.js .hd.mf-rise .drop>:nth-child(3){animation-delay:.14s}.js .hd.mf-rise .drop>:nth-child(4){animation-delay:.21s}.js .hd.mf-rise .drop>:nth-child(5){animation-delay:.28s}.js .hd.mf-rise .drop>:nth-child(n+6){animation-delay:.35s}}
+@media(max-width:860px) and (prefers-reduced-motion:reduce){.js .hd .drop{transition:none}}
 
 /* ===== covers ===== */
 .hv{isolation:isolate}
@@ -377,7 +395,7 @@ header.hd-center.over+main>.s:first-child .ht,div:has(>.hd-center.over,>.hw>.hd-
 .z-w{grid-column:span 2}.z-t{grid-row:span 2}.z-l{grid-column:span 2;grid-row:span 2}.z-f{grid-column:1/-1}
 .tl .tt{position:relative;z-index:2;display:block}.tl .tt>*{display:block}.tl .pre{margin-top:.4em;line-height:1.45}
 .tl .h3{font-size:clamp(1.15rem,1rem + .6vw,1.5rem);line-height:1.12}.z-l .h3,.z-f .h3{font-size:calc(clamp(1.7rem,1.1rem + 1.9vw,3rem)*var(--hs));line-height:1.04}
-.tl>img,.tl>video,.tl>.wv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:scale .6s cubic-bezier(.2,.7,.2,1)}a.tl:hover>img{scale:1.04}
+.tl>img,.tl>video,.tl>.wv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:scale .6s cubic-bezier(.2,.7,.2,1)}.hv-zoom a.tl:hover>img{scale:1.04}
 .tn-tint{background:var(--tint)}.tn-accent{background:var(--a1);color:var(--on-a1)}.tn-second{background:var(--a2);color:var(--on-a2)}.tn-deep{background:var(--deep);color:var(--lite)}.tn-line{border:1.5px solid var(--line)}
 .tn-glow{background:radial-gradient(90% 90% at 85% 105%,var(--a1),transparent 72%),radial-gradient(60% 60% at 5% 0,color-mix(in srgb,var(--a2) 75%,transparent),transparent 70%),var(--deep);color:var(--lite)}
 .tl.has-i{color:#fff}.tl.has-i:has(.tt>*)::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(to top,rgba(0,0,0,.74),transparent 62%)}
@@ -584,8 +602,8 @@ div:has(>.hd.flo,>.hw>.hd.flo)+main>.s:first-child>.in{padding-top:var(--hh,96px
   .an.in{animation:an-fade var(--at,.85s) cubic-bezier(.2,.75,.2,1) var(--ad,0s) both}.an-rise.in{animation-name:an-rise}.an-drop.in{animation-name:an-drop}.an-left.in{animation-name:an-left}.an-right.in{animation-name:an-right}.an-zoom.in{animation-name:an-zoom}.an-pop.in{animation-name:an-pop;animation-timing-function:cubic-bezier(.3,.7,.4,1)}.an-blur.in{animation-name:an-blur}.an-wipe.in{animation-name:an-wipe;animation-timing-function:cubic-bezier(.7,0,.2,1)}.an-tilt.in{animation-name:an-tilt}
   .mb-i .mbl{transition:background-size .2s ease}.mb-i .mbl::before,.mb-i .mbl::after{transition:translate .32s cubic-bezier(.2,.8,.2,1),rotate .32s cubic-bezier(.2,.8,.2,1)}
   .menu-open .mb-i .mbl::before,.menu-open .mb-i .mbl::after{transition-delay:0s,.08s}
-  @media(max-width:860px){.js .menu-open .hd nav>*{animation:ps-in .45s cubic-bezier(.2,.8,.2,1) both}.js .menu-open .hd nav>:nth-child(2){animation-delay:.04s}.js .menu-open .hd nav>:nth-child(3){animation-delay:.08s}.js .menu-open .hd nav>:nth-child(4){animation-delay:.12s}.js .menu-open .hd nav>:nth-child(5){animation-delay:.16s}.js .menu-open .hd nav>:nth-child(6){animation-delay:.2s}.js .menu-open .hd nav>:nth-child(n+7){animation-delay:.24s}}
-  .js .menu-open .hd-overlay nav>*{animation:ps-in .45s cubic-bezier(.2,.8,.2,1) both}
+  @media(max-width:860px){.js .menu-open .hd nav>*{animation:ps-in .45s cubic-bezier(.2,.8,.2,1) backwards}.js .menu-open .hd nav>:nth-child(2){animation-delay:.04s}.js .menu-open .hd nav>:nth-child(3){animation-delay:.08s}.js .menu-open .hd nav>:nth-child(4){animation-delay:.12s}.js .menu-open .hd nav>:nth-child(5){animation-delay:.16s}.js .menu-open .hd nav>:nth-child(6){animation-delay:.2s}.js .menu-open .hd nav>:nth-child(n+7){animation-delay:.24s}}
+  .js .menu-open .hd-overlay nav>*{animation:ps-in .45s cubic-bezier(.2,.8,.2,1) backwards}
   .fold>button svg{transition:rotate .25s ease}.fold:hover>button svg,.fold>button[aria-expanded=true] svg{rotate:180deg}
   .faq summary::after{transition:background-size .25s ease}
   :root{interpolate-size:allow-keywords}.faq details::details-content{block-size:0;overflow:hidden;transition:block-size .3s ease,content-visibility .3s allow-discrete}.faq details[open]::details-content{block-size:auto}

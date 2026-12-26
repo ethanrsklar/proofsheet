@@ -140,7 +140,7 @@ export const DESIGNS = [
   {
     id: 'tempo', name: 'Tempo', type: ['business', 'events'], topic: ['Music'], blurb: 'For a band or an artist: music, dates and a press kit',
     doc: {
-      title: 'Band Name', theme: { bg: '#160a35', fg: '#eafffb', accent: '#00e5c3', accent2: '#ff5470', tint: '#22124d', heading: 'anton', body: 'rubik', headingWeight: 400, headingCase: 'uppercase', headingScale: 118, btnRadius: 0, hover: 'zoom', grain: true },
+      title: 'Band Name', theme: { bg: '#160a35', fg: '#eafffb', accent: '#00e5c3', accent2: '#ff5470', tint: '#22124d', heading: 'anton', body: 'rubik', headingWeight: 400, headingCase: 'uppercase', headingScale: 118, btnRadius: 0, grain: true },
       header: { layout: 'left', nameSize: 26, sticky: true, navCase: 'uppercase' }, footer: { layout: 'row', scheme: 'accent' }, social: [...social, { type: 'SoundCloud', url: 'https://soundcloud.com/' }],
       pages: [
         page('home', 'Home', [

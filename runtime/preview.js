@@ -267,16 +267,16 @@
   function point(e) { if (opts.thumb || o.contains(e.target)) return; var s = under(e.target, e.clientY), h = s && s.dataset.s; if (h === hov && e.type === 'mousemove') return; hov = h; outline(); if (!drag) cells(); }
   d.addEventListener('mouseover', point); d.addEventListener('mousemove', point);
   d.documentElement.addEventListener('mouseleave', function () { hov = null; outline(); if (!drag) cells(); });
-  function menus(e) { var b = e.target.closest('.mb'); if (b) { var on = !d.body.classList.contains('menu-open'); clearTimeout(menus.t); d.body.classList.toggle('menu-closing', !on); if (!on) menus.t = setTimeout(function () { d.body.classList.remove('menu-closing'); }, 600); d.body.classList.toggle('menu-open', on); b.firstChild.textContent = on ? 'Close' : 'Menu'; } else { b = e.target.closest('button'); b.setAttribute('aria-expanded', b.getAttribute('aria-expanded') !== 'true'); } }
+  function menus(e) { var b = e.target.closest('.mb'); if (b) { var on = !d.body.classList.contains('menu-open'); clearTimeout(menus.t); d.body.classList.toggle('menu-closing', !on); if (!on) menus.t = setTimeout(function () { d.body.classList.remove('menu-closing'); }, 600); d.body.classList.toggle('menu-open', on); b.firstChild.textContent = on ? 'Close' : 'Menu'; } else if ((b = e.target.closest('.dback'))) { b.closest('.fold').firstElementChild.setAttribute('aria-expanded', 'false'); } else { b = e.target.closest('button'); var r = b.getBoundingClientRect(); b.parentNode.style.setProperty('--fy', Math.round(r.top + r.height / 2) + 'px'); b.setAttribute('aria-expanded', b.getAttribute('aria-expanded') !== 'true'); } }
   d.addEventListener('mousedown', function (e) { if (opts.browse) e.preventDefault(); }, true);
   d.addEventListener('submit', function (e) { e.preventDefault(); });
   d.addEventListener('click', function (e) {
     var bt = e.target.closest('[data-bb]'); if (bt) { e.preventDefault(); return bt.dataset.bb === 'edit' ? choose(blk, idOf(els()[0])) : cmd(bt.dataset.bb); }
     if (hush || fx.contains(e.target) || rw.contains(e.target)) { e.preventDefault(); return; }
     if (opts.thumb) { e.preventDefault(); return; }
-    if (opts.browse) { e.preventDefault(); var lk = e.target.closest('a[data-page]'), sc = e.target.closest('[data-s]'); if (e.target.closest('.mb,.fold>button')) return menus(e); return lk && (!sc || opts.look) ? post({ type: 'page', id: lk.dataset.page }) : post({ type: 'enter', id: sc && sc.dataset.s }); }
+    if (opts.browse) { e.preventDefault(); var lk = e.target.closest('a[data-page]'), sc = e.target.closest('[data-s]'); if (e.target.closest('.mb,.fold>button,.dback')) return menus(e); return lk && (!sc || opts.look) ? post({ type: 'page', id: lk.dataset.page }) : post({ type: 'enter', id: sc && sc.dataset.s }); }
     var a = e.target.closest('[data-a]');
-    if (e.target.closest('.mb,.fold>button')) { e.preventDefault(); return menus(e); }
+    if (e.target.closest('.mb,.fold>button,.dback')) { e.preventDefault(); return menus(e); }
     if (a && a.dataset.a === 'addBlock' && bySid(hov)) settle($('.fg', bySid(hov)));
     if (a) { e.preventDefault(); return post({ type: 'action', action: a.dataset.a, id: hov, rows: a.dataset.a === 'addBlock' && bySid(hov) ? tall(bySid(hov)) : 0 }); }
     if (fmt.contains(e.target)) return;

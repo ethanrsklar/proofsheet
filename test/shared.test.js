@@ -60,7 +60,7 @@ test('template links resolve', () => {
 test('dropdown folders', () => {
   const d = cleanDoc({ pages: [{ id: 'h', title: 'Home' }, { id: 'f', kind: 'folder', title: 'Work' }, { id: 'a', title: 'Weddings', folder: 'f' }, { id: 'b', title: 'Lost', folder: 'nope' }, { id: 'e', kind: 'folder', title: 'Empty' }] });
   assert.deepEqual(d.pages.map((p) => p.folder), [undefined, undefined, 'f', undefined, undefined]); assert.equal(d.home, 'h');
-  const h = renderPage(makeCtx({ doc: d, page: d.pages[0] })); assert.match(h, /<div class="fold"><button type="button" class="nk" aria-expanded="false">Work.*?<div class="drop"><a href="\/weddings">Weddings<\/a><\/div>/); assert.doesNotMatch(h, /Empty/);
+  const h = renderPage(makeCtx({ doc: d, page: d.pages[0] })); assert.match(h, /<div class="fold"><button type="button" class="nk" aria-expanded="false">Work.*?<div class="drop"><button type="button" class="dback">.*?<span>Back<\/span><\/button><a href="\/weddings">Weddings<\/a><\/div>/); assert.doesNotMatch(h, /Empty/);
 });
 
 /* ---------- collections ---------- */

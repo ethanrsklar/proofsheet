@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanDoc, renderFooter, makeCtx } from '../shared/render.js';
+import { cleanDoc, renderFooter, renderPage, makeCtx } from '../shared/render.js';
 import { buildStatic } from '../shared/static.js';
 
 const site = (footer = {}) => cleanDoc({ title: 'Ada', footer, pages: [{ title: 'Home', slug: 'home' }, { title: 'Work', slug: 'work' }, { title: 'About', slug: 'about' }] });
@@ -43,4 +43,14 @@ test('the phone menu icon is sized from the logo unless a size is set', async ()
   assert.match(hd({ logoHeight: 60 }, 'demo:monoliths'), /style="--mh:60px;--nc/);
   assert.match(hd({ nameSize: 20 }), /--mh:32px;/);
   assert.match(hd({ logoHeight: 60, burgerSize: 22 }, 'demo:monoliths'), /--mh:60px;--bw:22px;/);
+});
+
+test('no image hover effects unless asked for', async () => {
+  const { TEMPLATES } = await import('../shared/templates.js');
+  for (const t of TEMPLATES) assert.equal(cleanDoc(structuredClone(t.doc)).theme.hover, 'none', t.name || t.id);
+  const shop = (swap) => cleanDoc({ title: 'T', store: { email: 'a@b.co' }, pages: [{ id: 'h', title: 'Home' }, { id: 'shop', title: 'Shop', coll: 'store', sections: [{ type: 'listing', swap }] }, { id: 'p1', kind: 'item', parent: 'shop', title: 'PRINTWORD', status: 'live', data: { price: 10, images: [{ media: 'demo:monoliths' }, { media: 'demo:colonnade' }] } }] });
+  const html = (swap) => { const d = shop(swap); return renderPage(makeCtx({ doc: d, page: d.pages.find((p) => p.id === 'shop'), isStatic: true })); };
+  assert.ok(html(false).includes('PRINTWORD'), 'the product is listed');
+  assert.ok(html(true).includes('class="im2"'), 'the swap still works when turned on');
+  assert.ok(!html(false).includes('class="im2"'));
 });

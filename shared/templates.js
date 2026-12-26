@@ -21,7 +21,7 @@ const T = [
   {
     id: 'encore', name: 'Encore', blurb: 'Show photography with slanted bands and stage light',
     doc: {
-      title: 'Your Studio', theme: { ...pal('Encore'), ...fonts('Marquee lights'), headingScale: 112, btnRadius: 4, btnSize: 'l', btnCase: 'uppercase', hover: 'zoom', motion: 'pop', grain: true },
+      title: 'Your Studio', theme: { ...pal('Encore'), ...fonts('Marquee lights'), headingScale: 112, btnRadius: 4, btnSize: 'l', btnCase: 'uppercase', motion: 'pop', grain: true },
       header: { layout: 'left', nameSize: 26, sticky: true }, footer: { layout: 'big', scheme: 'base' }, social,
       pages: [
         page('home', 'Home', [
@@ -55,7 +55,7 @@ const T = [
   {
     id: 'afterhours', name: 'Afterhours', blurb: 'For DJs, clubs and night work. Loud, tilted, always moving',
     doc: {
-      title: 'Your Name', theme: { ...pal('Afterhours'), ...fonts('Headliner'), headingCase: 'uppercase', headingScale: 124, headingLook: 'outline', btnStyle: 'solid', btnCase: 'uppercase', card: 'outline', hover: 'zoom', motion: 'slide', grain: true },
+      title: 'Your Name', theme: { ...pal('Afterhours'), ...fonts('Headliner'), headingCase: 'uppercase', headingScale: 124, headingLook: 'outline', btnStyle: 'solid', btnCase: 'uppercase', card: 'outline', motion: 'slide', grain: true },
       header: { layout: 'overlay', nameSize: 26 }, footer: { layout: 'big', scheme: 'accent' }, social: [{ type: 'SoundCloud', url: 'https://soundcloud.com/' }, ...social],
       pages: [
         page('home', 'Home', [
@@ -70,7 +70,7 @@ const T = [
   {
     id: 'pool', name: 'Cannonball', blurb: 'Thick outlines, hard shadows and no fear of color',
     doc: {
-      title: 'Your Studio', theme: { ...pal('Pool'), ...fonts('Slab'), headingScale: 104, headingLook: 'shadow', btnStyle: 'hard', btnSize: 'l', btnRadius: 8, radius: 14, card: 'hard', imgShadow: 'hard', hover: 'tilt', motion: 'pop' },
+      title: 'Your Studio', theme: { ...pal('Pool'), ...fonts('Slab'), headingScale: 104, headingLook: 'shadow', btnStyle: 'hard', btnSize: 'l', btnRadius: 8, radius: 14, card: 'hard', imgShadow: 'hard', motion: 'pop' },
       header: { layout: 'left', nameSize: 24 }, footer: { layout: 'center', scheme: 'accent' }, social,
       pages: [
         page('home', 'Home', [
@@ -101,7 +101,7 @@ const T = [
   {
     id: 'mercury', name: 'Mercury', blurb: 'Liquid chrome for fashion, 3D and beauty',
     doc: {
-      title: 'Your Name', theme: { ...pal('Chrome'), ...fonts('Machine'), headingCase: 'uppercase', headingScale: 86, btnStyle: 'outline', btnRadius: 40, radius: 28, hover: 'zoom', motion: 'fade', bodySize: 16 },
+      title: 'Your Name', theme: { ...pal('Chrome'), ...fonts('Machine'), headingCase: 'uppercase', headingScale: 86, btnStyle: 'outline', btnRadius: 40, radius: 28, motion: 'fade', bodySize: 16 },
       header: { layout: 'float', nameSize: 15, sticky: true }, footer: { layout: 'big' }, social,
       pages: [
         page('home', 'Home', [
@@ -115,7 +115,7 @@ const T = [
   {
     id: 'redline', name: 'Night drive', blurb: 'Fast and low. Cars, sport and anything with an engine',
     doc: {
-      title: 'Your Name', theme: { ...pal('Asphalt'), ...fonts('Poster'), headingWeight: 900, headingCase: 'uppercase', headingScale: 122, headingLook: 'outline', btnCase: 'uppercase', hover: 'zoom', motion: 'slide', radius: 0, bodySize: 18 },
+      title: 'Your Name', theme: { ...pal('Asphalt'), ...fonts('Poster'), headingWeight: 900, headingCase: 'uppercase', headingScale: 122, headingLook: 'outline', btnCase: 'uppercase', motion: 'slide', radius: 0, bodySize: 18 },
       css: '/* Lean the headings forward */\n.h1, .h2, .mqt { font-style: oblique 10deg; transform: skewX(-7deg); transform-origin: 0 100%; }\n.mqt { transform: none; }\n',
       header: { layout: 'left', nameSize: 28, navCase: 'uppercase' }, footer: { layout: 'row', scheme: 'accent' }, social,
       pages: [
@@ -144,7 +144,7 @@ const T = [
   {
     id: 'saturday', name: 'Saturday', blurb: 'Sunny, bouncy and friendly. Families, kids and parties',
     doc: {
-      title: 'Your Studio', theme: { ...pal('Saturday'), ...fonts('Bubble'), headingScale: 112, radius: 30, btnRadius: 40, btnSize: 'l', card: 'fill', hover: 'tilt', motion: 'pop', bodySize: 19 },
+      title: 'Your Studio', theme: { ...pal('Saturday'), ...fonts('Bubble'), headingScale: 112, radius: 30, btnRadius: 40, btnSize: 'l', card: 'fill', motion: 'pop', bodySize: 19 },
       header: { layout: 'left', nameSize: 28 }, footer: { layout: 'center', scheme: 'inverse' }, social,
       pages: [
         page('home', 'Home', [
@@ -158,7 +158,7 @@ const T = [
   {
     id: 'ink', name: 'Blackletter', blurb: 'Bone paper, blood red and torn edges. Tattoo and fine art',
     doc: {
-      title: 'Your Studio', theme: { ...pal('Bone and blood'), ...fonts('Blackletter'), headingScale: 138, btnStyle: 'solid', btnSize: 'm', hover: 'none', grain: true, motion: 'wipe', bodySize: 19 },
+      title: 'Your Studio', theme: { ...pal('Bone and blood'), ...fonts('Blackletter'), headingScale: 138, btnStyle: 'solid', btnSize: 'm', grain: true, motion: 'wipe', bodySize: 19 },
       header: { layout: 'center', nameSize: 46 }, footer: { layout: 'row', scheme: 'inverse' }, social,
       pages: [
         page('home', 'Home', [
@@ -183,7 +183,7 @@ const T = [
   {
     id: 'feature', name: 'Feature', blurb: 'Magazine serif type with a full cover',
     doc: {
-      title: 'Your Name', theme: { ...pal('Plaster'), ...fonts('Editorial'), hover: 'zoom', motion: 'fade', btnStyle: 'text', headingScale: 112 },
+      title: 'Your Name', theme: { ...pal('Plaster'), ...fonts('Editorial'), motion: 'fade', btnStyle: 'text', headingScale: 112 },
       header: { layout: 'split', nameSize: 24 }, footer: { layout: 'center' }, social,
       pages: [
         page('home', 'Home', [
@@ -198,7 +198,7 @@ const T = [
   {
     id: 'reel', name: 'Reel', blurb: 'For film and video, wide frames on black',
     doc: {
-      title: 'Your Studio', theme: { ...pal('Blackout'), ...fonts('Film title'), headingCase: 'uppercase', tracking: 2, hover: 'lift' },
+      title: 'Your Studio', theme: { ...pal('Blackout'), ...fonts('Film title'), headingCase: 'uppercase', tracking: 2 },
       header: { layout: 'left', navCase: 'uppercase' }, footer: { layout: 'row' }, social: [{ type: 'Vimeo', url: 'https://vimeo.com/' }, ...social],
       pages: [
         page('home', 'Work', [
@@ -240,7 +240,7 @@ const T = [
   {
     id: 'sidecar', name: 'Sidecar', blurb: 'Fixed sidebar with a masonry wall',
     doc: {
-      title: 'Your Name', theme: { ...pal('Lichen'), ...fonts('Literary'), hover: 'dim', radius: 2, gutter: 28 },
+      title: 'Your Name', theme: { ...pal('Lichen'), ...fonts('Literary'), radius: 2, gutter: 28 },
       header: { layout: 'side', nameSize: 26, social: true }, footer: { layout: 'row', social: false }, social,
       pages: [
         page('work', 'Selected work', [newSection('gallery', { variant: 'masonry', columns: 2, gap: 18, captions: 'below', images: imgs('ridge', 'peaks', 'arch', 'cloth', 'vessels', 'colonnade', 'monoliths', 'discs').map((x, i) => ({ ...x, caption: i % 3 ? '' : 'Untitled, 2026' })), style: { width: 'wide', padTop: 's' } })]),
@@ -264,7 +264,7 @@ const T = [
   {
     id: 'booking', name: 'Booking', blurb: 'Services, prices and testimonials for client work',
     doc: {
-      title: 'Your Studio', theme: { ...pal('Lilac'), ...fonts('Soft'), radius: 14, btnRadius: 40, hover: 'zoom', card: 'fill', headingScale: 108 },
+      title: 'Your Studio', theme: { ...pal('Lilac'), ...fonts('Soft'), radius: 14, btnRadius: 40, card: 'fill', headingScale: 108 },
       header: { layout: 'left', sticky: true, transparent: false, nameSize: 24 }, footer: { layout: 'row', scheme: 'inverse', nav: true }, social,
       pages: [
         page('home', 'Home', [
