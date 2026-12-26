@@ -344,9 +344,11 @@ main:has(>.eg:last-child)+.ft,main:has(>.eg:last-child)+div>.ft{padding-top:calc
 /* ===== dropdown menus ===== */
 .fold{position:relative}.fold>button{background:none;border:0;padding:4px 0;text-transform:inherit;letter-spacing:inherit;font:inherit;display:inline-flex;align-items:center;gap:6px}.fold svg{transition:rotate .2s}
 .fold>button[aria-expanded=true] svg{rotate:180deg}
-@media(min-width:861px){.hd:not(.hd-overlay):not(.hd-side) .drop{position:absolute;top:calc(100% + 10px);left:-18px;min-width:200px;background:var(--pg);color:var(--fgp,inherit);padding:12px 18px;border-radius:min(var(--rad),14px);border:1px solid color-mix(in srgb,currentColor 18%,transparent);box-shadow:0 18px 40px -12px rgba(0,0,0,.4);display:grid;gap:4px;opacity:0;visibility:hidden;translate:0 -6px;transition:opacity .16s,translate .16s,visibility .16s;z-index:40}
+@media(min-width:861px){.hd:not(.hd-overlay):not(.hd-side) .drop{position:absolute;top:calc(100% + 10px);left:-18px;min-width:200px;background:var(--pg);color:var(--fgp,inherit);padding:10px 0;border-radius:min(var(--rad),14px);border:1px solid color-mix(in srgb,currentColor 18%,transparent);box-shadow:0 18px 40px -12px rgba(0,0,0,.4);display:grid;gap:0;opacity:0;visibility:hidden;translate:0 -6px;transition:opacity .16s,translate .16s,visibility .16s;z-index:40}
 .hd:not(.hd-overlay):not(.hd-side) .drop::before{content:"";position:absolute;inset:-12px 0 auto;height:12px}
 .fold:hover .drop,.fold>button[aria-expanded=true]+.drop{opacity:1!important;visibility:visible!important;translate:0 0!important}.drop a{width:max-content}
+/* Each dropdown link fills its whole row, padding and gaps included, so anywhere on the row opens it. */
+.hd:not(.hd-overlay):not(.hd-side) .drop a{display:block;width:auto;padding:6px 18px;border:0;text-underline-offset:.3em;text-decoration-thickness:1px;transition:background .15s}.hd:not(.hd-overlay):not(.hd-side) .drop a:is(:hover,:focus-visible){background:color-mix(in srgb,currentColor 8%,transparent)}.hd:not(.hd-overlay):not(.hd-side) .drop a:is(:hover,[aria-current]){text-decoration-line:underline}
 .hd nav>.fold:last-of-type .drop{left:auto;right:-18px}}
 /* A folder menu sits on the page's own background, so it takes the page's colors too, whatever color the header has. */
 @media(min-width:861px){.hd:not(.hd-overlay):not(.hd-side) .drop{--bg:var(--pg);--fg:var(--tx);--link:var(--tx);--muted:color-mix(in srgb,var(--tx) 70%,var(--pg));--line:color-mix(in srgb,var(--tx) 18%,var(--pg));color:var(--tx)}.hd:not(.hd-overlay):not(.hd-side) .drop a{color:inherit}}
