@@ -81,7 +81,7 @@ export const THEME_FIELDS = [
     { key: 'frame', type: 'range', label: 'Frame around the page', min: 0, max: 40, step: 2, unit: 'px', def: 0 }] },
   { group: 'Images', fields: [
     { key: 'radius', type: 'range', label: 'Corner radius', min: 0, max: 40, step: 1, unit: 'px', def: 0 },
-    { key: 'hover', type: 'select', label: 'On hover', options: [['none', 'Nothing'], ['zoom', 'Zoom in'], ['dim', 'Dim'], ['lift', 'Brighten'], ['color', 'Black and white to color'], ['tilt', 'Tilt']], def: 'none' },
+    { key: 'hover', type: 'select', label: 'On hover', options: [['none', 'Nothing'], ['zoom', 'Zoom in'], ['dim', 'Dim'], ['color', 'Black and white to color'], ['tilt', 'Tilt']], def: 'none' },
     { key: 'imgShadow', type: 'select', label: 'Shadow', options: [['none', 'None'], ['soft', 'Soft'], ['hard', 'Hard']], def: 'none' },
     { key: 'protect', type: 'toggle', label: 'Discourage saving images', hint: 'Blocks right-click and drag on images. A determined visitor can still save them.', def: false }] },
   { group: 'Buttons', fields: [

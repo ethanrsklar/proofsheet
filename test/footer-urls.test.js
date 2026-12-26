@@ -60,3 +60,8 @@ test('static sites ask for fresh site.css and site.js after an update', () => {
   assert.match(text['work/index.html'], /href="\.\.\/_ps\/site\.css\?v=v42"/);
   assert.match(text['work/index.html'], /src="\.\.\/_ps\/site\.js\?v=v42"/);
 });
+
+test('sites that had the Brighten hover effect lose it', () => {
+  assert.equal(cleanDoc({ title: 'T', theme: { hover: 'lift' }, pages: [{ title: 'H' }] }).theme.hover, 'none');
+  assert.equal(cleanDoc({ title: 'T', theme: { hover: 'zoom' }, pages: [{ title: 'H' }] }).theme.hover, 'zoom');
+});

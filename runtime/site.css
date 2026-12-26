@@ -164,8 +164,7 @@ button.lb{cursor:zoom-in}
  .g-mosaic .gi:nth-child(n){grid-column:span 6}
 }
 .hv-zoom .im>img{transition:transform .7s cubic-bezier(.2,.7,.2,1)}.hv-zoom .im:hover>img,.hv-zoom .pj:hover .im>img{transform:scale(1.035)}
-.hv-dim .im>img,.hv-lift .im>img{transition:opacity .25s,filter .25s}.hv-dim .im:hover>img,.hv-dim .pj:hover .im>img{opacity:.72}
-.hv-lift .im>img{opacity:.8}.hv-lift .im:hover>img,.hv-lift .pj:hover .im>img{opacity:1}
+.hv-dim .im>img{transition:opacity .25s,filter .25s}.hv-dim .im:hover>img,.hv-dim .pj:hover .im>img{opacity:.72}
 @media(hover:hover){.hv-color .s-gallery .im>img,.hv-color .pj .im>img{filter:grayscale(1);transition:filter .35s}.hv-color .im:hover>img,.hv-color .pj:hover .im>img{filter:none}}
 .prot .ps-img,.prot main img{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
 
