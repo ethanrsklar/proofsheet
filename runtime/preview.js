@@ -226,7 +226,9 @@
     m.sections.forEach(function (s) {
       cur.html[s.id] = s.html;
       var n = old[s.id];
-      if (n && (prev[s.id] === s.html || (editing && n.contains(editing)))) { keep.push(n); return; }
+      if (n && prev[s.id] === s.html) { keep.push(n); return; }
+      // The section being typed in stays as it is, and is marked out of date so that it is drawn afresh once typing ends.
+      if (n && editing && n.contains(editing)) { cur.html[s.id] = null; keep.push(n); return; }
       var t = d.createElement('template'); t.innerHTML = s.html; n = t.content.firstElementChild;
       if (n) { if (!m.thumb) arm(n); keep.push(n); }
     });
@@ -354,7 +356,8 @@
   fmt.addEventListener('mousedown', function (e) { if (!e.target.closest('select')) e.preventDefault(); else if (getSelection().rangeCount) saved = getSelection().getRangeAt(0).cloneRange(); });
   fmt.addEventListener('change', function (e) {
     var t = e.target, n = editing; if (!n) return; var b = owner(n);
-    if (t.dataset.c === 'size' && b) return post({ type: 'blockset', id: idOf(b), block: b.dataset.b, key: 'size', value: t.value });
+    // Size and alignment show at once on the block being typed in, which is not redrawn until typing ends.
+    if (t.dataset.c === 'size' && b) { b.dataset.sz = t.value; Array.prototype.forEach.call(b.querySelectorAll('[class*="sz-"]'), function (x) { x.className = x.className.replace(/\bsz-\w+/, 'sz-' + t.value); }); tools(); return post({ type: 'blockset', id: idOf(b), block: b.dataset.b, key: 'size', value: t.value }); }
     if (t.dataset.c === 'block') { n.focus(); if (saved) { var s = getSelection(); s.removeAllRanges(); s.addRange(saved); } style(t.value); send(); tools(); }
   });
   fmt.addEventListener('click', function (e) {
@@ -362,7 +365,7 @@
     if (t) { d.execCommand('styleWithCSS', false, true); d.execCommand('foreColor', false, MARK[t.dataset.tc]); d.execCommand('styleWithCSS', false, false); recolor(n); fmt.classList.remove('pal'); send(); return; }
     if (c === 'color') { fmt.classList.toggle('pal'); return; }
     if (/^v-/.test(c)) { var hb = n.closest('[data-b]'); if (hb) { hb.classList.remove('va-mid', 'va-end'); if (c !== 'v-top') hb.classList.add('va-' + c.slice(2)); tools(); post({ type: 'blockset', id: idOf(hb), block: hb.dataset.b, key: 'va', value: c.slice(2) }); } return; }
-    if (/^a-/.test(c)) { var bk = owner(n); return bk && post({ type: 'blockset', id: idOf(bk), block: bk.dataset.b, key: 'align', value: c.slice(2) }); }
+    if (/^a-/.test(c)) { var bk = owner(n); if (!bk) return; bk.classList.remove('al-left', 'al-center', 'al-right'); bk.classList.add('al-' + c.slice(2)); tools(); return post({ type: 'blockset', id: idOf(bk), block: bk.dataset.b, key: 'align', value: c.slice(2) }); }
     if (c === 'link') { range = { r: getSelection().getRangeAt(0).cloneRange(), n: n }; return post({ type: 'askLink' }); }
     if (c === 'mark') { var s = getSelection(), el = s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentNode), mk = el && el.closest('mark'); if (mk) mk.replaceWith.apply(mk, Array.prototype.slice.call(mk.childNodes)); else if (!s.isCollapsed) d.execCommand('insertHTML', false, '<mark>' + s.toString().replace(/[&<>]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]; }) + '</mark>'); }
     else if (c === 'clear') { d.execCommand('removeFormat'); d.execCommand('unlink'); d.execCommand('formatBlock', false, 'p'); n.querySelectorAll('[class]').forEach(function (x) { x.removeAttribute('class'); }); n.querySelectorAll('span,mark,code').forEach(function (x) { x.replaceWith.apply(x, Array.prototype.slice.call(x.childNodes)); }); }
