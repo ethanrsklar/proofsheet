@@ -24,7 +24,6 @@
     return reply(400, { error: /_ps\/(quote|checkout)$/.test(p.pathname) ? 'Checkout opens on your published site.' : 'This part works on your published site.' });
   };
 
-  w.PS_STILL = true;
   function wire() {
     w.addEventListener('click', function (e) {
       if (e.defaultPrevented) return;
