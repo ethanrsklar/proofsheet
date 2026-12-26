@@ -223,14 +223,15 @@ export function renderOverlays(c) {
 }
 const EXTRA = new Set(['listing', 'newsletter', 'booking', 'plans', 'donate', 'search', 'calendar', 'countdown', 'tabs', 'archive']);
 export const needsExtras = (c, extra) => !!extra || c.doc.bar.on || c.doc.popup.on || c.doc.cookie.on || c.doc.header.search || c.page?.kind === 'item' || hasCart(c) || (c.doc.footer.join && !c.static) || allSections(c.page).some((s) => EXTRA.has(s.type));
-const navLink = (c, p, top) => `<a ${top ? 'class="nk" ' : ''}${c.href('page:' + p.id)}${p.id === c.page?.id ? ' aria-current="page"' : ''}>${top ? nkText(c, p.title) : esc(p.title)}</a>`;
+// Dropdown links wrap their words in a span, so a link style can draw under or around the words alone.
+const navLink = (c, p, top, drop) => `<a ${top ? 'class="nk" ' : ''}${c.href('page:' + p.id)}${p.id === c.page?.id ? ' aria-current="page"' : ''}>${top ? nkText(c, p.title) : drop ? `<span class="dt">${esc(p.title)}</span>` : esc(p.title)}</a>`;
 // The rolling effect shows the same words twice, the second time from an attribute so that they are read out once.
 const nkText = (c, t) => (c.doc.header.active === 'roll' ? `<span class="rl"><span data-t="${esc(t)}">${esc(t)}</span></span>` : esc(t));
 const navLinks = (c, flat) => c.doc.pages.filter((p) => p.inNav && (flat ? p.kind !== 'folder' : !p.folder)).map((p) => {
   if (p.kind !== 'folder') return navLink(c, p, !flat);
   const kids = c.doc.pages.filter((x) => x.folder === p.id && x.inNav);
   // On phones the dropdown opens as its own panel over the menu, with a Back button that only shows there.
-  return kids.length ? `<div class="fold"><button type="button" class="nk" aria-expanded="false">${nkText(c, p.title)}<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><div class="drop">${flat ? '' : `<button type="button" class="dback" hidden><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M8 2 4 6l4 4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span>Back</span></button>`}${kids.map((k) => navLink(c, k)).join('')}</div></div>` : '';
+  return kids.length ? `<div class="fold"><button type="button" class="nk" aria-expanded="false">${nkText(c, p.title)}<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><div class="drop">${flat ? '' : `<button type="button" class="dback" hidden><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M8 2 4 6l4 4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span>Back</span></button>`}${kids.map((k) => navLink(c, k, false, true)).join('')}</div></div>` : '';
 }).filter(Boolean).join(!flat && SEP[c.doc.header.sep] ? `<i class="sp" aria-hidden="true">${SEP[c.doc.header.sep]}</i>` : '');
 const SEP = { line: '|', slash: '/', dot: '·' };
 
