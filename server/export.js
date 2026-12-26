@@ -1,3 +1,4 @@
+import { VERSION } from './public.js';
 // Exports a published or draft site as a folder of plain HTML that works on any host.
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -18,7 +19,7 @@ export async function exportSite(site, doc, res) {
   const locked = new Set(all('SELECT page_id FROM locks WHERE site_id=?', site.id).map((l) => l.page_id));
   let out;
   const keys = keysOf(site.id);
-  try { out = await sealStatic(buildStatic({ doc, media, siteId: site.id, locked, keys, allowCode: config.allowCode, appUrl: config.baseUrl }), keys); } catch { out = { text: {}, files: [] }; } // Every page has a password, so there are no web pages. The zip can still be opened in Proofsheet.
+  try { out = await sealStatic(buildStatic({ doc, media, siteId: site.id, locked, keys, allowCode: config.allowCode, appUrl: config.baseUrl, version: VERSION }), keys); } catch { out = { text: {}, files: [] }; } // Every page has a password, so there are no web pages. The zip can still be opened in Proofsheet.
   res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${site.slug}.zip"` });
   const zip = new Zip(res);
   for (const [name, body] of Object.entries(out.text)) await zip.add(name, body);

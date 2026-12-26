@@ -118,7 +118,7 @@ export async function output(site, doc, opts) {
   // Pages behind a password stay out of that public copy too. Only their encrypted web pages are published.
   const saved = opts.origin ? { ...doc, pages: doc.pages.filter((p) => isLive(doc, p) && !shut(p) && !lockOf(doc, p)), store: { ...doc.store, discounts: [] } } : doc;
   const lockKeys = site.lockKeys || {};
-  let built; try { built = await sealStatic(buildStatic({ doc, locked, keys: lockKeys, media: Object.fromEntries(rows.map((r) => [r.id, r])), siteId: site.id, appUrl: location.origin + BASE.replace(/\/v\/\w+$/, '') + '/', ...opts }), lockKeys); } catch (e) { if (opts.origin) throw e; built = { text: {}, files: [] }; }
+  let built; try { built = await sealStatic(buildStatic({ doc, locked, keys: lockKeys, media: Object.fromEntries(rows.map((r) => [r.id, r])), siteId: site.id, appUrl: location.origin + BASE.replace(/\/v\/\w+$/, '') + '/', version: (/\/v\/(\w+)$/.exec(BASE) || [])[1] || String(Date.now()), ...opts }), lockKeys); } catch (e) { if (opts.origin) throw e; built = { text: {}, files: [] }; }
   const { text, files } = built, bin = {};
   for (const f of files) {
     const m = f.match(/^\/media\/(\w+)\/(\w+)\/([\w.]+)$/);

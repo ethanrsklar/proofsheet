@@ -443,7 +443,7 @@ header.hd-center.over+main>.s:first-child .ht,div:has(>.hd-center.over,>.hw>.hd-
 
 /* ===== bar, tools, overlays ===== */
 .ps dialog{color:var(--fg)}.alt2{background:none;border:0;padding:.2em 0;text-decoration:underline;text-underline-offset:.25em;text-decoration-thickness:1px}.ps .alt2:disabled{opacity:.35;cursor:default}
-.ps [hidden]{display:none!important}
+.ps [hidden]:not(.dback){display:none!important}
 .abar{background:var(--bg);color:var(--fg);display:flex;align-items:center;justify-content:center;padding:10px 44px;position:relative;z-index:21;font-size:.92em;text-align:center}.abar button,.px{position:absolute;right:10px;top:50%;translate:0 -50%;background:none;border:0;font-size:24px;line-height:1;padding:8px}
 .hw{position:relative;z-index:21;height:0}.hw>.hd.over{position:absolute;inset:0 0 auto}.has-side>.abar,.has-side>#h>.abar{grid-column:1/-1}
 .tools{display:flex;align-items:center;gap:16px}.tools button,.tools a{position:relative;background:none;border:0;padding:6px 2px;display:flex;color:inherit}.tools b{position:absolute;right:-8px;top:-3px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--accent);color:var(--on-accent);font:600 11px/17px var(--font-b);text-align:center}

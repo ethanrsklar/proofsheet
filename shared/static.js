@@ -8,7 +8,9 @@ import { lockOf, lockScreen, sealText, STAY } from './locks.js';
 // site is opened from disk, where no web server does it.
 // keys: the key for each password the owner has set. A page behind a password goes out encrypted with its key, and the
 // page's own script opens it once a visitor enters the password. A page whose password has no key stays out.
-export function buildStatic({ doc, media, siteId, locked = new Set(), allowCode = true, appUrl = '', origin = '', pretty = true, keys = {} }) {
+export function buildStatic({ doc, media, siteId, locked = new Set(), allowCode = true, appUrl = '', origin = '', pretty = true, keys = {}, version = '' }) {
+  // version goes on the site.css and site.js addresses, so browsers fetch fresh copies after an update instead of pairing
+  // new pages with an old cached stylesheet.
   const shut = (p) => { const l = lockOf(doc, p); return l && !keys[l.id]; };
   const open = { ...doc, pages: doc.pages.filter((p) => !locked.has('*') && !locked.has(p.id) && !locked.has(p.parent) && !shut(p) && isLive(doc, p) && accessOf(doc, p) === 'public') }; // Plain files cannot check server passwords or members, so those pages stay out.
   open.pages = open.pages.filter((p) => p.kind !== 'folder' || open.pages.some((x) => x.folder === p.id));
@@ -20,7 +22,7 @@ export function buildStatic({ doc, media, siteId, locked = new Set(), allowCode 
   const make = (page, up, opts, inner) => {
     const at = (p) => { const x = pathOf(open, p); return pretty ? (x ? `${up}${x}/` : up || './') : `${up}${x ? x + '/' : ''}index.html`; };
     const ctx = makeCtx({ doc: open, page, media, siteId, isStatic: true, allowCode, url: at, appUrl });
-    let html = renderPage(ctx, { origin, search: up + 'search.json', ...opts, ...(inner ? { main: inner(ctx) } : {}) });
+    let html = renderPage(ctx, { origin, version, search: up + 'search.json', ...opts, ...(inner ? { main: inner(ctx) } : {}) });
     if (origin) for (const m of html.matchAll(new RegExp(`content="${esc(origin).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(${FILE})"`, 'g'))) files.add(m[1]);
     return html.replace(new RegExp(`(["'(,;]\\s*)(${FILE})`, 'g'), (_, a, u) => { files.add(u); return a + up + u.slice(1); });
   };

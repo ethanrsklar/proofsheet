@@ -54,3 +54,9 @@ test('no image hover effects unless asked for', async () => {
   assert.ok(html(true).includes('class="im2"'), 'the swap still works when turned on');
   assert.ok(!html(false).includes('class="im2"'));
 });
+
+test('static sites ask for fresh site.css and site.js after an update', () => {
+  const { text } = buildStatic({ doc: site(), media: {}, version: 'v42' });
+  assert.match(text['work/index.html'], /href="\.\.\/_ps\/site\.css\?v=v42"/);
+  assert.match(text['work/index.html'], /src="\.\.\/_ps\/site\.js\?v=v42"/);
+});

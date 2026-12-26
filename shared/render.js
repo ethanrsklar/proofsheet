@@ -230,7 +230,7 @@ const navLinks = (c, flat) => c.doc.pages.filter((p) => p.inNav && (flat ? p.kin
   if (p.kind !== 'folder') return navLink(c, p, !flat);
   const kids = c.doc.pages.filter((x) => x.folder === p.id && x.inNav);
   // On phones the dropdown opens as its own panel over the menu, with a Back button that only shows there.
-  return kids.length ? `<div class="fold"><button type="button" class="nk" aria-expanded="false">${nkText(c, p.title)}<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><div class="drop">${flat ? '' : `<button type="button" class="dback"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8 2 4 6l4 4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span>Back</span></button>`}${kids.map((k) => navLink(c, k)).join('')}</div></div>` : '';
+  return kids.length ? `<div class="fold"><button type="button" class="nk" aria-expanded="false">${nkText(c, p.title)}<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><div class="drop">${flat ? '' : `<button type="button" class="dback" hidden><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M8 2 4 6l4 4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span>Back</span></button>`}${kids.map((k) => navLink(c, k)).join('')}</div></div>` : '';
 }).filter(Boolean).join(!flat && SEP[c.doc.header.sep] ? `<i class="sp" aria-hidden="true">${SEP[c.doc.header.sep]}</i>` : '');
 const SEP = { line: '|', slash: '/', dot: '·' };
 
