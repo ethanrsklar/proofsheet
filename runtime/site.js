@@ -130,10 +130,13 @@ function boot() {
   // YouTube and Vimeo videos in the background. The player fades in over the still once it has loaded and had a moment to
   // start. It does not wait on messages from the player, which some browsers and players never send. If the player reports an
   // error (a video whose owner blocks embedding, say), it is removed and the still stays.
+  var wakes = [];
   function film(w) {
     var yt = w.dataset.wv === 'youtube', home = new URL(w.dataset.src).origin, f = d.createElement('iframe'), shown = false, poll;
     var say = function (m) { if (f.contentWindow) f.contentWindow.postMessage(yt ? JSON.stringify(m) : m, home); };
     var show = function () { if (shown || !f.isConnected) return; shown = true; f.classList.add('on'); };
+    var go = function () { if (yt) { say({ event: 'command', func: 'mute', args: [], id: 1, channel: 'widget' }); say({ event: 'command', func: 'playVideo', args: [], id: 1, channel: 'widget' }); } else say({ method: 'play' }); };
+    wakes.push(function () { if (f.isConnected) go(); });
     f.src = w.dataset.src; f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.title = 'Background video'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true'); f.referrerPolicy = 'strict-origin-when-cross-origin';
     f.addEventListener('load', function () {
       setTimeout(show, yt ? 1200 : 600);
@@ -142,11 +145,21 @@ function boot() {
     });
     addEventListener('message', function (e) {
       if (e.source !== f.contentWindow || e.origin !== home) return; var m = e.data; try { if (typeof m === 'string') m = JSON.parse(m); } catch (x) { return; } if (!m) return;
-      if (yt) { clearInterval(poll); if (m.event === 'onError') return f.remove(); if (m.info && m.info.playerState === 1) show(); return; }
+      if (yt) { clearInterval(poll); if (m.event === 'onError') return f.remove(); if (m.info && m.info.playerState === 1) show();
+        // Visitors can't pause a background video, so a pause while the page is on screen came from the browser: play on.
+        if (m.info && m.info.playerState === 2 && !d.hidden) setTimeout(go, 300); return; }
       if (m.event === 'error') return f.remove(); if (m.event === 'ready') say({ method: 'addEventListener', value: 'play' }); if (m.event === 'play') show();
     });
     w.appendChild(f);
   }
+  // Phones pause videos while the site is in the background and don't always start them again on return. Every looping
+  // background video, uploaded or from YouTube or Vimeo, picks up again when the page is back on screen.
+  function wake() {
+    if (d.hidden) return;
+    $$('video[autoplay][muted]').forEach(function (v) { if (v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } });
+    wakes.forEach(function (fn) { fn(); });
+  }
+  d.addEventListener('visibilitychange', wake); addEventListener('pageshow', function (e) { if (e.persisted) wake(); }); addEventListener('focus', wake);
   if (!calm && !window.PS_STILL) {
     var films = $$('.wv[data-src]'), fo = 'IntersectionObserver' in window && new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { fo.unobserve(e.target); film(e.target); } }); }, { rootMargin: '200px' });
     films.forEach(function (w) { if (fo) fo.observe(w); else film(w); });
