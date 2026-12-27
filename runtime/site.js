@@ -128,7 +128,7 @@ function boot() {
   d.addEventListener('click', function (e) {
     var lb = e.target.closest('.lb'); if (lb) return openBox(lb);
     var yt = e.target.closest('.yt');
-    if (yt) {
+    if (yt && !yt.classList.contains('vout')) {
       var f = d.createElement('iframe');
       f.src = yt.dataset.src + (yt.dataset.src.indexOf('?') < 0 ? '?' : '&') + 'autoplay=1'; f.title = yt.getAttribute('aria-label').slice(5);
       f.referrerPolicy = 'strict-origin-when-cross-origin'; f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; f.style.cssText = yt.style.cssText + ';width:100%;height:auto;border:0;display:block';

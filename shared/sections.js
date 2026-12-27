@@ -116,8 +116,13 @@ export function videoItem(c, it, r) {
     if (c.edit) return `<figure class="vi"><div class="ph" style="aspect-ratio:${er}"><span>This embed code runs on your published site</span></div>${fc}</figure>`;
     if (c.allowCode) return `<figure class="vi"><div class="im vemb vraw" style="aspect-ratio:${er}">${it.embed}</div>${fc}</figure>`;
   }
+  // A video that can't be embedded: the cover looks and acts like a player, but opens the link (a new tab for other sites).
+  if (it.out && c.resolve(it.out)) {
+    const or = r === 'auto' ? (poster?.w && poster?.h ? `${poster.w}/${poster.h}` : '16/9') : r, ext = /^https?:/i.test(c.resolve(it.out));
+    return `<figure class="vi"><div class="im"><a class="yt vout" ${c.href(it.out)} aria-label="${esc(`Watch ${it.title || 'video'}${ext ? ' (opens in a new tab)' : ''}`)}" style="aspect-ratio:${or}">${poster ? c.img(poster, { sizes: '100vw', r: '' }) : ''}${PLAY}${ext ? '<i class="vx" aria-hidden="true"></i>' : ''}</a></div>${fc}</figure>`;
+  }
   if (poster) return `<figure class="vi"><div class="im">${c.img(poster, { sizes: '100vw', r: r === 'auto' ? '16/9' : r })}</div>${fc}</figure>`;
-  return c.edit ? `<figure class="vi"><div class="ph"${st}><span>Paste a YouTube or Vimeo link or an embed code, or upload a video</span></div>${fc}</figure>` : '';
+  return c.edit ? `<figure class="vi"><div class="ph"${st}><span>Paste a YouTube or Vimeo link or an embed code, upload a video, or link to one</span></div>${fc}</figure>` : '';
 }
 
 /* ---------- definitions ---------- */
@@ -253,7 +258,7 @@ export const SECTIONS = {
     variants: opt(['grid', 'Grid'], ['feature', 'First one large']),
     style: { width: 'wide' },
     fields: [HEAD, { key: 'items', type: 'items', label: 'Videos', max: 60, title: 'title', fields: [
-      { key: 'url', type: 'text', label: 'YouTube or Vimeo link' }, { key: 'embed', type: 'textarea', label: 'Or paste an embed code', hint: 'The embed or iframe code from any video site (Loom, Wistia, Dailymotion, Streamable and more). It is resized to fit the grid.', max: 6000 }, { key: 'media', type: 'media', label: 'Or an uploaded video', accept: 'video' }, { key: 'poster', type: 'media', label: 'Cover image', accept: 'image' },
+      { key: 'url', type: 'text', label: 'YouTube or Vimeo link' }, { key: 'embed', type: 'textarea', label: 'Or paste an embed code', hint: 'The embed or iframe code from any video site (Loom, Wistia, Dailymotion, Streamable and more). It is resized to fit the grid.', max: 6000 }, { key: 'media', type: 'media', label: 'Or an uploaded video', accept: 'video' }, { key: 'out', type: 'link', label: 'Or link to the video', hint: 'For videos that cannot be embedded. The cover image shows with a play button and opens this link instead.' }, { key: 'poster', type: 'media', label: 'Cover image', accept: 'image' },
       { key: 'title', type: 'text', label: 'Title' }, { key: 'caption', type: 'text', label: 'Caption' }, { key: 'loop', type: 'toggle', label: 'Play silently on a loop', hint: 'Good for showreels and moving stills' }] },
       { key: 'columns', type: 'range', label: 'Columns', min: 1, max: 4, step: 1, def: 1 }, { key: 'gap', type: 'range', label: 'Gap', min: 0, max: 80, step: 2, unit: 'px', def: 28 }, { key: 'ratio', type: 'select', label: 'Shape', options: RATIOS.slice(1), def: '16/9' }],
     preset: { items: [{}] },

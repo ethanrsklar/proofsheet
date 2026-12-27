@@ -97,3 +97,10 @@ test('a pasted embed code fills its spot in the video grid', async () => {
   assert.ok(!/onload=/.test(h), 'attributes from the code are not copied');
   assert.match(h, /youtube/, 'a YouTube embed plays like a pasted YouTube link');
 });
+
+test('a video cover can link out for videos that cannot be embedded', () => {
+  const doc = cleanDoc({ title: 'V', pages: [{ title: 'Home', sections: [{ type: 'video', ratio: '16/9', items: [{ title: 'Reel', out: 'https://www.instagram.com/reel/abc/' }] }] }] });
+  const h = renderPage(makeCtx({ doc, page: doc.pages[0], isStatic: true }), {});
+  assert.match(h, /<a class="yt vout" href="https:\/\/www\.instagram\.com\/reel\/abc\/" target="_blank" rel="noopener" aria-label="Watch Reel \(opens in a new tab\)"/);
+  assert.ok(!/data-src/.test(h), 'it is a link, not a player');
+});

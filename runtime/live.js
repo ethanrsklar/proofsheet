@@ -46,7 +46,7 @@
     w.addEventListener('submit', function (e) { if (e.defaultPrevented) return; e.preventDefault(); note('This is a preview, so nothing was sent.'); });
     // YouTube and Vimeo need more access than this frame has, so Preview plays their videos on top of it.
     d.addEventListener('click', function (e) {
-      var y = e.target.closest('.yt'); if (!y) return; e.stopPropagation(); e.preventDefault();
+      var y = e.target.closest('.yt'); if (!y || y.classList.contains('vout')) return; e.stopPropagation(); e.preventDefault();
       post({ type: 'watch', src: y.dataset.src });
     }, true);
     w.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !e.defaultPrevented && !d.querySelector('dialog[open]') && !d.body.classList.contains('menu-open')) post({ type: 'esc' }); }, true);
