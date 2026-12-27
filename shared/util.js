@@ -30,6 +30,19 @@ export function setPath(o, p, v) {
 }
 
 // Converts YouTube, Vimeo, Spotify, SoundCloud and Google Maps links to embeddable URLs.
+// A pasted embed code (or a bare link): the player's address, its own proportions and title, read from the first iframe.
+// Anything else in the code (scripts, styles, fixed sizes) is dropped, so the player can be rebuilt to fit its spot.
+export function embedCode(code) {
+  const t = String(code || '').trim(); if (!t) return null;
+  const tag = /<iframe\b[^>]*>/i.exec(t);
+  if (!tag) { const u = safeUrl(t); return /^https:\/\/\S+$/.test(u) ? { src: u } : { raw: true }; }
+  const at = (n) => { const m = new RegExp(`\\s${n}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag[0]); return m ? (m[1] ?? m[2] ?? m[3]).replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'") : ''; };
+  let src = at('src').trim(); if (src.startsWith('//')) src = 'https:' + src;
+  if (!/^https:\/\/[^\s"'<>]+$/i.test(src)) return null;
+  const w = parseFloat(at('width')), h = parseFloat(at('height'));
+  return { src, ratio: w > 0 && h > 0 && !/%/.test(at('width') + at('height')) ? `${Math.round(w)}/${Math.round(h)}` : '', title: at('title').slice(0, 120) };
+}
+
 export function embedInfo(url) {
   const u = safeUrl(url);
   let m;

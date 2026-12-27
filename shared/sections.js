@@ -1,7 +1,7 @@
 // Section types. Each one declares its editable fields (the editor builds its form from
 // these) and a render function that returns HTML. Rendering runs in Node for published
 // sites and in the browser for the live preview, so nothing here may touch the DOM.
-import { esc, uid, clamp, safeUrl, embedInfo, isHex, webId, webVideo, WEB_ID } from './util.js';
+import { esc, uid, clamp, safeUrl, embedInfo, embedCode, isHex, webId, webVideo, WEB_ID } from './util.js';
 import { cleanRich } from './sanitize.js';
 import { cleanField } from './theme.js';
 import { more } from './blocks.js';
@@ -100,15 +100,24 @@ export function videoItem(c, it, r) {
   const cap = (it.title ? `<strong>${esc(it.title)}</strong>` : '') + (it.caption ? `<span>${esc(it.caption)}</span>` : '');
   const fc = cap ? `<figcaption>${cap}</figcaption>` : '';
   const st = ` style="aspect-ratio:${r === 'auto' ? '16/9' : r}"`;
-  const w = m?.web ? m : webVideo(webId(it.url));
+  // A pasted embed code: a YouTube or Vimeo player inside it is treated like a pasted link. Any other player is rebuilt as a
+  // clean iframe at the grid's shape (or the embed's own shape when the grid keeps originals).
+  const e = !m && !webId(it.url) ? embedCode(it.embed) : null;
+  const w = m?.web ? m : webVideo(webId(it.url)) || (e?.src ? webVideo(webId(e.src)) : null);
   if (m && m.kind === 'video' && !m.web) {
     const p = poster ? ` poster="${esc(poster.src(1600))}"` : '';
     const attrs = it.loop ? 'autoplay muted loop playsinline' : `controls playsinline preload="${poster ? 'none' : 'metadata'}"`;
     return `<figure class="vi"><div class="im"><video src="${m.src()}" ${attrs}${p}${st}></video></div>${fc}</figure>`;
   }
   if (w) return `<figure class="vi"><div class="im">${it.loop ? clip(c, { ...w, still: poster }, r === 'auto' ? '16/9' : r) : playBtn(c, w, it.title, r === 'auto' ? '16/9' : r, poster)}</div>${fc}</figure>`;
+  if (e) {
+    const er = r === 'auto' ? e.ratio || '16/9' : r;
+    if (e.src) return `<figure class="vi"><div class="im vemb" style="aspect-ratio:${er}"><iframe src="${esc(e.src)}" title="${esc(it.title || e.title || 'Video')}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media; clipboard-write" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>${fc}</figure>`;
+    if (c.edit) return `<figure class="vi"><div class="ph" style="aspect-ratio:${er}"><span>This embed code runs on your published site</span></div>${fc}</figure>`;
+    if (c.allowCode) return `<figure class="vi"><div class="im vemb vraw" style="aspect-ratio:${er}">${it.embed}</div>${fc}</figure>`;
+  }
   if (poster) return `<figure class="vi"><div class="im">${c.img(poster, { sizes: '100vw', r: r === 'auto' ? '16/9' : r })}</div>${fc}</figure>`;
-  return c.edit ? `<figure class="vi"><div class="ph"${st}><span>Paste a YouTube or Vimeo link, or upload a video</span></div>${fc}</figure>` : '';
+  return c.edit ? `<figure class="vi"><div class="ph"${st}><span>Paste a YouTube or Vimeo link or an embed code, or upload a video</span></div>${fc}</figure>` : '';
 }
 
 /* ---------- definitions ---------- */
@@ -244,7 +253,7 @@ export const SECTIONS = {
     variants: opt(['grid', 'Grid'], ['feature', 'First one large']),
     style: { width: 'wide' },
     fields: [HEAD, { key: 'items', type: 'items', label: 'Videos', max: 60, title: 'title', fields: [
-      { key: 'url', type: 'text', label: 'YouTube or Vimeo link' }, { key: 'media', type: 'media', label: 'Or an uploaded video', accept: 'video' }, { key: 'poster', type: 'media', label: 'Cover image', accept: 'image' },
+      { key: 'url', type: 'text', label: 'YouTube or Vimeo link' }, { key: 'embed', type: 'textarea', label: 'Or paste an embed code', hint: 'The embed or iframe code from any video site (Loom, Wistia, Dailymotion, Streamable and more). It is resized to fit the grid.', max: 6000 }, { key: 'media', type: 'media', label: 'Or an uploaded video', accept: 'video' }, { key: 'poster', type: 'media', label: 'Cover image', accept: 'image' },
       { key: 'title', type: 'text', label: 'Title' }, { key: 'caption', type: 'text', label: 'Caption' }, { key: 'loop', type: 'toggle', label: 'Play silently on a loop', hint: 'Good for showreels and moving stills' }] },
       { key: 'columns', type: 'range', label: 'Columns', min: 1, max: 4, step: 1, def: 1 }, { key: 'gap', type: 'range', label: 'Gap', min: 0, max: 80, step: 2, unit: 'px', def: 28 }, { key: 'ratio', type: 'select', label: 'Shape', options: RATIOS.slice(1), def: '16/9' }],
     preset: { items: [{}] },

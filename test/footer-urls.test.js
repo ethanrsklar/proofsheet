@@ -86,3 +86,14 @@ test('a loading screen shows the logo on a site color, never in the editor', asy
   assert.equal(loader(makeCtx({ doc: off, page: off.pages[0], isStatic: true })), '');
   assert.match(buildStatic({ doc, media: {} }).text['index.html'], /sessionStorage\.getItem\('ps-ld'\)/);
 });
+
+test('a pasted embed code fills its spot in the video grid', async () => {
+  const { embedCode } = await import('../shared/util.js');
+  assert.deepEqual(embedCode('<iframe src="https://player.example.com/v/9" width="640" height="360" onload="x()"></iframe>'), { src: 'https://player.example.com/v/9', ratio: '640/360', title: '' });
+  assert.equal(embedCode('<iframe src="javascript:alert(1)"></iframe>'), null);
+  const doc = cleanDoc({ title: 'V', pages: [{ title: 'Home', sections: [{ type: 'video', ratio: '16/9', items: [{ embed: '<iframe width="560" height="315" src="https://www.loom.com/embed/abc" onload="x()"></iframe>' }, { embed: '<iframe src="https://www.youtube.com/embed/aqz-KE-bpKQ"></iframe>' }] }] }] });
+  const h = renderPage(makeCtx({ doc, page: doc.pages[0], isStatic: true }), {});
+  assert.match(h, /<div class="im vemb" style="aspect-ratio:16\/9"><iframe src="https:\/\/www\.loom\.com\/embed\/abc"/);
+  assert.ok(!/onload=/.test(h), 'attributes from the code are not copied');
+  assert.match(h, /youtube/, 'a YouTube embed plays like a pasted YouTube link');
+});
