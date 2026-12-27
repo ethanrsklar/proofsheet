@@ -10,13 +10,13 @@ const opt = (...a) => a.map((x) => (Array.isArray(x) ? x : [x.toLowerCase().repl
 const RATIOS = opt(['auto', 'Original'], ['1/1', 'Square'], ['4/5', '4:5'], ['3/4', '3:4'], ['2/3', '2:3'], ['3/2', '3:2'], ['4/3', '4:3'], ['16/9', '16:9'], ['21/9', '21:9']);
 const ratio = (r) => (r && r !== 'auto' ? ` style="aspect-ratio:${r}"` : '');
 const HEAD = { key: 'heading', type: 'text', label: 'Heading' };
-const BTN = [{ key: 'btn', type: 'text', label: 'Button text' }, { key: 'href', type: 'link', label: 'Button link' }];
+const BTN = [{ key: 'btn', type: 'text', label: 'Button text' }, { key: 'href', type: 'link', label: 'Button link' }, { key: 'newTab', type: 'toggle', label: 'Open in a new tab', def: false }];
 
 /* ---------- shared pieces ---------- */
 const heading = (c, s, tag = 'h2', cls = 'h2') => c.bare && !s.heading ? '' : c.text(s, 'heading', tag, cls, 'Heading');
 const button = (c, s, p = '') => {
   const t = p ? s : s;
-  return t.btn || (c.edit && t.href) ? `<a class="btn" ${c.href(t.href)}>${esc(t.btn || 'Button')}</a>` : '';
+  return t.btn || (c.edit && t.href) ? `<a class="btn" ${c.href(t.href, !!t.newTab)}>${esc(t.btn || 'Button')}</a>` : '';
 };
 const buttons = (c, list) => {
   const h = (list || []).map((b) => button(c, b)).join('');

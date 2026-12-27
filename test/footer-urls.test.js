@@ -104,3 +104,17 @@ test('a video cover can link out for videos that cannot be embedded', () => {
   assert.match(h, /<a class="yt vout" href="https:\/\/www\.instagram\.com\/reel\/abc\/" target="_blank" rel="noopener" aria-label="Watch Reel \(opens in a new tab\)"/);
   assert.ok(!/data-src/.test(h), 'it is a link, not a player');
 });
+
+test('buttons open in the same tab unless set to open a new one', () => {
+  const doc = cleanDoc({ title: 'B', header: { cta: 'Book', ctaHref: 'https://cal.com/x', ctaNew: true, cta2: 'Shop', cta2Href: 'https://shop.example.com' }, pages: [{ id: 'hh', title: 'Home', sections: [
+    { type: 'cta', buttons: [{ btn: 'Same', href: 'https://a.example.com' }, { btn: 'New', href: 'https://b.example.com', newTab: true }, { btn: 'Page', href: 'page:hh', newTab: true }] },
+    { type: 'free', blocks: [{ kind: 'button', btn: 'Grid', href: 'https://c.example.com', newTab: true, x: 0, y: 0, w: 4, h: 2 }, { kind: 'button', btn: 'Grid2', href: 'https://d.example.com', x: 0, y: 3, w: 4, h: 2 }] }] }] });
+  const h = renderPage(makeCtx({ doc, page: doc.pages[0], isStatic: true }), {});
+  assert.match(h, /href="https:\/\/a\.example\.com">Same/);
+  assert.match(h, /href="https:\/\/b\.example\.com" target="_blank" rel="noopener">New/);
+  assert.match(h, /target="_blank" rel="noopener">Page/);
+  assert.match(h, /href="https:\/\/c\.example\.com" target="_blank" rel="noopener">Grid</);
+  assert.match(h, /href="https:\/\/d\.example\.com">Grid2/);
+  assert.match(h, /class="btn hcta" href="https:\/\/cal\.com\/x" target="_blank"/);
+  assert.match(h, /class="btn hcta two" href="https:\/\/shop\.example\.com">/);
+});
