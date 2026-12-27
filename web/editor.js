@@ -186,15 +186,16 @@ function StylesPanel({ S, c, back, view, setView }) {
   const F = (g) => html`<${Fields} fields=${G[g]} value=${t} onChange=${set} c=${c} />`;
   if (!view) return html`<${Head} title="Styles" back=${back} /><div class="qbody"><div class="qrows">
     <${Row} label="Colors" on=${() => setView('Colors')} end=${html`<i class="dots">${['bg', 'fg', 'accent', 'accent2'].map((k) => html`<b style=${`background:${t[k]}`}></b>`)}</i>`} /><${Row} label="Fonts" on=${() => setView('Fonts')} end=${html`<i class="aa" style=${`font-family:${fontStack(t.heading)}`}>${fontById(t.heading).name}</i>`} />
-    <${Row} label="Buttons" on=${() => setView('Buttons')} /><${Row} label="Images and hover effects" on=${() => setView('Images')} /><${Row} label="Spacing and cards" on=${() => setView('Layout')} /><${Row} label="Animations" on=${() => setView('Motion')} /></div>
+    <${Row} label="Buttons" on=${() => setView('Buttons')} /><${Row} label="Images and hover effects" on=${() => setView('Images')} /><${Row} label="Spacing and cards" on=${() => setView('Layout')} /><${Row} label="Animations" on=${() => setView('Motion')} /><${Row} label="Loading screen" sub=${t.loader ? 'On' : 'Off'} on=${() => setView('Loading')} /></div>
     <div class="qrows"><${Row} label="Site header" sub="Name, logo, menu" on=${() => setView('header')} /><${Row} label="Site footer" sub="Text, social links" on=${() => setView('footer')} /></div></div>`;
   const B = {
     Colors: () => html`<h3>Palettes</h3><div class="pals">${PALETTES.map((p) => html`<button type="button" aria-pressed=${is(p)} title=${p.name} onClick=${() => many(p)}><i style=${`background:${p.bg}`}></i><i style=${`background:${p.tint}`}></i><i style=${`background:${p.accent}`}></i><i style=${`background:${p.accent2}`}></i><i style=${`background:${p.fg}`}></i><span>${p.name}</span></button>`)}</div><h3>Edit palette</h3>${F('Colors')}`,
     Fonts: () => html`<h3>Font packs</h3><div class="pairs">${FONT_PAIRS.map((p) => html`<button type="button" aria-pressed=${is(p)} onClick=${() => many(p)}><strong style=${`font-family:${fontStack(p.heading)};font-weight:${p.headingWeight};letter-spacing:${p.tracking / 100}em`}>${p.name}</strong><span style=${`font-family:${fontStack(p.body)}`}>${fontById(p.heading).name}${p.body !== p.heading ? ', ' + fontById(p.body).name : ''}</span></button>`)}</div><h3>Customize</h3>${F('Type')}`,
     Buttons: () => F('Buttons'), Images: () => F('Images'), Layout: () => F('Layout'), Motion: () => F('Motion'),
+    Loading: () => html`${F('Loading')}${t.loader ? html`<p class="hint">The loading screen shows on your published site and in Preview, not while you edit.</p>` : ''}`,
     header: () => html`<${HeaderForm} S=${S} c=${c} />`, footer: () => html`<${FooterForm} S=${S} c=${c} />`
   };
-  return html`<${Head} title=${{ Images: 'Images and hover effects', Layout: 'Spacing and cards', Motion: 'Animations', header: 'Site header', footer: 'Site footer' }[view] || view} back=${() => setView('')} /><div class="qbody" key=${view}>${B[view]()}</div>`;
+  return html`<${Head} title=${{ Images: 'Images and hover effects', Layout: 'Spacing and cards', Motion: 'Animations', Loading: 'Loading screen', header: 'Site header', footer: 'Site footer' }[view] || view} back=${() => setView('')} /><div class="qbody" key=${view}>${B[view]()}</div>`;
 }
 const Tabs = ({ list, tab, set, label }) => html`<div class="ptabs" role="group" aria-label=${label}>${list.map((k) => html`<button type="button" aria-pressed=${k === tab} onClick=${() => set(k)}>${k}</button>`)}</div>`;
 const inTab = (F, t) => F.filter((f) => f.tab === t);

@@ -5,6 +5,15 @@ function boot() {
   var $$ = function (s, r) { return Array.prototype.slice.call((r || d).querySelectorAll(s)); };
   var calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
+  // The loading screen leaves once the page has loaded (or after 5 seconds) and has shown for at least its minimum time.
+  var ldr = d.querySelector('.ldr');
+  if (ldr) {
+    var lmin = +ldr.dataset.min || 0, gone = false;
+    var off = function () { if (gone) return; gone = true; setTimeout(function () { ldr.classList.add('out'); setTimeout(function () { ldr.remove(); }, 750); }, Math.max(0, lmin - performance.now())); };
+    if (ldr.hasAttribute('data-once')) try { sessionStorage.setItem('ps-ld', '1'); } catch (e) {}
+    if (d.readyState === 'complete') off(); else { addEventListener('load', off); setTimeout(off, 5000); }
+  }
+
   // Clean addresses. Pages link to folders (/work/ rather than /work/index.html). Opened from disk there is no web server to
   // find the index.html inside a folder, so links get it added back. On the web, an old .../index.html address is tidied.
   if (location.protocol === 'file:') $$('a[href]').forEach(function (a) { var h = a.getAttribute('href'), m = /^([^?#]*)(.*)$/.exec(h); if (!h || /^[a-z][\w+.-]*:|^\/\/|^#/i.test(h) || !/(^|\/)\.{0,2}\/?$/.test(m[1]) || /\.\w+$/.test(m[1])) return; a.setAttribute('href', (m[1] && !/\/$/.test(m[1]) ? m[1] + '/' : m[1]) + 'index.html' + m[2]); });

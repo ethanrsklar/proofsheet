@@ -89,6 +89,16 @@ export const THEME_FIELDS = [
     { key: 'btnCase', type: 'select', label: 'Letters', options: [['none', 'As typed'], ['uppercase', 'Uppercase'], ['lowercase', 'Lowercase']], def: 'none' },
     { key: 'btnRadius', type: 'range', label: 'Corner radius', min: 0, max: 40, step: 1, unit: 'px', def: 0 },
     { key: 'btnSize', type: 'select', label: 'Size', options: [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']], def: 'm' }] },
+  // A loading screen: the logo alone on one of the site's colors while a page loads.
+  { group: 'Loading', fields: [
+    { key: 'loader', type: 'toggle', label: 'Show a loading screen', hint: 'Your logo on one of your colors while the page loads', def: false },
+    { key: 'loaderLogo', type: 'media', label: 'Logo', accept: 'image', hint: 'Empty uses the site logo, or the site name if there is none', when: (t) => t.loader },
+    { key: 'loaderBg', type: 'select', label: 'Background', options: [['bg', 'Background color'], ['fg', 'Text color'], ['accent', 'Accent'], ['accent2', 'Second accent'], ['tint', 'Tint']], def: 'bg', when: (t) => t.loader },
+    { key: 'loaderAnim', type: 'select', label: 'Logo animation', options: [['pulse', 'Pulse'], ['breathe', 'Fade in and out'], ['spin', 'Spin'], ['bounce', 'Bounce'], ['flip', 'Flip'], ['wipe', 'Wipe in'], ['rise', 'Rise in'], ['zoom', 'Zoom in'], ['none', 'Still']], def: 'pulse', when: (t) => t.loader },
+    { key: 'loaderOut', type: 'select', label: 'Leaves by', options: [['fade', 'Fading away'], ['up', 'Sliding up'], ['zoom', 'Zooming through'], ['wipe', 'Wiping away']], def: 'fade', when: (t) => t.loader },
+    { key: 'loaderSize', type: 'range', label: 'Logo size', min: 32, max: 320, step: 4, unit: 'px', def: 120, when: (t) => t.loader },
+    { key: 'loaderMin', type: 'range', label: 'Show for at least', min: 0, max: 3000, step: 100, unit: 'ms', def: 800, when: (t) => t.loader },
+    { key: 'loaderOnce', type: 'toggle', label: 'Only on the first page of a visit', def: true, when: (t) => t.loader }]},
   { group: 'Motion', fields: [
     { key: 'motion', type: 'select', label: 'As sections scroll in', options: [['none', 'Nothing'], ['fade', 'Fade'], ['rise', 'Rise'], ['wipe', 'Wipe images'], ['pop', 'Pop'], ['slide', 'Slide in']], def: 'none' }] }
 ];
@@ -100,6 +110,7 @@ export function cleanField(f, v) {
     case 'font': return FONTS.some((x) => x.id === v) || /^c:\w{4,40}$/.test(v || '') ? v : f.def;
     case 'range': return v == null || !Number.isFinite(+v) ? f.def : clamp(v, f.min, f.max);
     case 'toggle': return v == null ? !!f.def : !!v;
+    case 'media': return typeof v === 'string' && /^(demo:)?[\w-]{1,40}$/.test(v) ? v : '';
     case 'select': return f.options.some(([o]) => o === v) ? v : f.def ?? f.options[0][0];
     default: return v;
   }

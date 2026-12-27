@@ -74,3 +74,15 @@ test('zip downloads include a 404.html that works at any depth', () => {
   assert.match(buildStatic({ doc: site(), media: {} }).text['404.html'], /Page not found/);
   assert.match(buildStatic({ doc, media: {}, origin: 'https://ada.github.io/site' }).text['404.html'], /href="\/site\/work\/"/);
 });
+
+test('a loading screen shows the logo on a site color, never in the editor', async () => {
+  const { loader } = await import('../shared/render.js');
+  const doc = cleanDoc({ title: 'Ada', theme: { loader: true, loaderBg: 'accent', loaderAnim: 'spin', loaderOut: 'up', accent: '#0038ff' }, pages: [{ title: 'Home' }] });
+  const h = loader(makeCtx({ doc, page: doc.pages[0], isStatic: true }));
+  assert.match(h, /class="ldr ld-spin lo-up"[^>]*data-once[^>]*style="background:#0038ff;color:#ffffff"/);
+  assert.match(h, /<span class="ldt"[^>]*>Ada<\/span>/, 'the site name stands in without a logo');
+  assert.equal(loader(makeCtx({ doc, page: doc.pages[0], edit: true })), '');
+  const off = cleanDoc({ title: 'Ada', pages: [{ title: 'Home' }] });
+  assert.equal(loader(makeCtx({ doc: off, page: off.pages[0], isStatic: true })), '');
+  assert.match(buildStatic({ doc, media: {} }).text['index.html'], /sessionStorage\.getItem\('ps-ld'\)/);
+});

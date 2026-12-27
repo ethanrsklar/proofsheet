@@ -694,3 +694,26 @@ div:has(>.hd.flo,>.hw>.hd.flo)+main>.s:first-child>.in{padding-top:var(--hh,96px
   .hd.ha-shine:not(.hd-overlay):not(.hd-side) .drop a:is(:hover,:focus-visible) .dt,.hcs.ha-shine:not(.hd-overlay):not(.hd-side) .drop a[aria-current] .dt{background-position:0 0}
   .hd.ha-fade:not(.hd-overlay):not(.hd-side) .drop:hover a:not(:hover){opacity:.5}
 }
+
+/* Loading screen: the logo on one of the site's colors until the page has loaded. Only with scripts on, and gone after 8
+   seconds whatever happens, so a slow image or blocked script never traps a visitor. */
+.ldr{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;clip-path:inset(0);animation:ld-safe .4s 8s forwards}
+html:not(.js) .ldr,.ps-ld .ldr{display:none}
+.ldm{display:grid;place-items:center}
+.ldm img{display:block;height:auto;max-width:72vw;max-height:60vh;object-fit:contain}
+.ldt{font-family:var(--font-h);font-weight:var(--hw,700);letter-spacing:var(--ht,0);line-height:1.1;text-align:center;max-width:80vw}
+@keyframes ld-safe{to{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:no-preference){
+  .ld-pulse .ldm{animation:ld-pulse 1.4s ease-in-out infinite}@keyframes ld-pulse{50%{scale:1.08}}
+  .ld-breathe .ldm{animation:ld-breathe 1.6s ease-in-out infinite}@keyframes ld-breathe{50%{opacity:.3}}
+  .ld-spin .ldm{animation:ld-spin 1.3s linear infinite}@keyframes ld-spin{to{rotate:360deg}}
+  .ld-bounce .ldm{animation:ld-bounce .45s cubic-bezier(.3,0,.5,1) infinite alternate}@keyframes ld-bounce{to{translate:0 -18px}}
+  .ld-flip .ldm{animation:ld-flip 1.8s cubic-bezier(.6,0,.4,1) infinite}@keyframes ld-flip{to{transform:perspective(700px) rotateY(360deg)}}
+  .ld-wipe .ldm{animation:ld-wipe .9s cubic-bezier(.6,0,.2,1) both}@keyframes ld-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+  .ld-rise .ldm{animation:ld-rise .8s cubic-bezier(.2,.8,.2,1) both}@keyframes ld-rise{from{opacity:0;translate:0 26px}}
+  .ld-zoom .ldm{animation:ld-zoom .8s cubic-bezier(.2,.8,.2,1) both}@keyframes ld-zoom{from{opacity:0;scale:.55}}
+  .ldr.out{transition:opacity .5s ease,translate .65s cubic-bezier(.7,0,.2,1),scale .6s ease,clip-path .65s cubic-bezier(.7,0,.2,1)}
+  .lo-up.out{translate:0 -100%}.lo-zoom.out{opacity:0;scale:1.3}.lo-wipe.out{clip-path:inset(0 0 100% 0)}
+}
+.ldr.out{pointer-events:none;transition:opacity .5s ease}.lo-fade.out{opacity:0}
+@media(prefers-reduced-motion:reduce){.ldr.out{opacity:0}}

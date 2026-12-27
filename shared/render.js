@@ -306,6 +306,14 @@ const safeCss = (s) => String(s || '').replace(/<\/?(style|script)/gi, '').repla
 const customFonts = (c) => c.doc.fonts.map((f) => { const m = c.media(f.media); return m ? `@font-face{font-family:"c-${f.media}";src:url("${esc(m.src())}");font-display:swap;font-weight:100 900}` : ''; }).join('');
 // Under an announcement bar, a header that sits on the cover image gets a holder, so that it starts below the bar.
 const head = (c) => { const b = renderBar(c), h = renderHeader(c); return b + (b && / (over|flo)\b/.test(/class="([^"]*)"/.exec(h)?.[1] || '') ? `<div class="hw">${h}</div>` : h); };
+// The loading screen: the logo (or the site name) alone on one of the site's colors, drawn first on the page and taken away
+// by site.js once the page has loaded. Never in the editor.
+export function loader(c) {
+  const t = c.doc.theme; if (!t.loader || c.edit) return '';
+  const bg = t[t.loaderBg] || t.bg, m = c.media(t.loaderLogo) || c.media(c.doc.logo), ink = readableOn(bg, t.fg, t.bg);
+  const mark = m ? `<img src="${esc(m.src(Math.min(1600, t.loaderSize * 3)))}" alt="" style="width:${t.loaderSize}px">` : `<span class="ldt" style="font-size:${Math.round(t.loaderSize / 3)}px">${esc(c.doc.title)}</span>`;
+  return `<div class="ldr ld-${t.loaderAnim} lo-${t.loaderOut}" role="status" aria-label="Loading" data-min="${t.loaderMin}"${t.loaderOnce ? ' data-once' : ''} style="background:${bg};color:${ink}"><div class="ldm">${mark}</div></div>\n`;
+}
 export function renderParts(c) {
   const item = c.page.kind === 'item', pre = item ? [{ id: 'itop', html: itemTop(c) }] : [], post = item ? [{ id: 'iend', html: itemEnd(c) }].filter((x) => x.html) : [];
   return {
@@ -335,12 +343,12 @@ ${desc ? `<meta name="description" content="${esc(desc)}">\n` : ''}${noindex ? '
 <meta property="og:type" content="website">
 ${desc ? `<meta property="og:description" content="${esc(desc)}">\n` : ''}${img ? `<meta property="og:image" content="${esc(abs(img.src(1600)))}">\n<meta name="twitter:card" content="summary_large_image">\n` : ''}${ico ? `<link rel="icon" href="${esc(ico.src(480))}">\n` : ''}<link rel="stylesheet" href="/_ps/site.css${version ? `?v=${version}` : ''}">
 ${rss && origin ? `<link rel="alternate" type="application/rss+xml" title="${esc(rss.title)}" href="${esc(origin + '/' + rss.slug + '/rss.xml')}">\n` : ''}${status ? '' : jsonLd(c, origin, path)}<style>${p.css}</style>
-<script>document.documentElement.classList.add('js')</script>${unlock ? `\n<script>try{var x=JSON.parse(${unlock.stay === 'tab' ? 'sessionStorage' : 'localStorage'}.getItem('ps-lock-${unlock.id}'));if(x&&(!x.u||x.u>Date.now()))document.documentElement.classList.add('ps-opening')}catch(e){}</script>` : ''}
+<script>document.documentElement.classList.add('js')${doc.theme.loader && doc.theme.loaderOnce && !c.edit ? ";try{if(sessionStorage.getItem('ps-ld'))document.documentElement.classList.add('ps-ld')}catch(e){}" : ''}</script>${unlock ? `\n<script>try{var x=JSON.parse(${unlock.stay === 'tab' ? 'sessionStorage' : 'localStorage'}.getItem('ps-lock-${unlock.id}'));if(x&&(!x.u||x.u>Date.now()))document.documentElement.classList.add('ps-opening')}catch(e){}</script>` : ''}
 <script src="/_ps/site.js${version ? `?v=${version}` : ''}" defer></script>
 ${ex ? `<script src="/_ps/extras.js${version ? `?v=${version}` : ''}" defer data-mode="${c.static ? 'static' : 'live'}" data-search="${esc(search)}" data-cur="${esc(doc.store.currency)}" data-lang="${esc(doc.lang)}"${doc.store.note ? ' data-note' : ''}${doc.store.terms ? ` data-terms="${esc(c.resolve(doc.store.terms))}"` : ''}${c.static && doc.store.email ? ` data-email="${esc(doc.store.email)}" data-shop="${esc(doc.title)}"` : ''}></script>` : ''}${held ? '' : code}
 </head>
 <body class="${p.bodyClass}">
-<a class="skip" href="#main">Skip to content</a>
+${unlock ? '' : loader(c)}<a class="skip" href="#main">Skip to content</a>
 ${p.header}
 <main id="main">${main ?? p.sections.map((s) => s.html).join('\n')}</main>
 ${p.footer}
