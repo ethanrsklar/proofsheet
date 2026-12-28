@@ -112,9 +112,12 @@ export function videoItem(c, it, r) {
   if (w) return `<figure class="vi"><div class="im">${it.loop ? clip(c, { ...w, still: poster }, r === 'auto' ? '16/9' : r) : playBtn(c, w, it.title, r === 'auto' ? '16/9' : r, poster)}</div>${fc}</figure>`;
   if (e) {
     const er = r === 'auto' ? e.ratio || '16/9' : r;
+    // With a cover image the embedded player waits behind it, like a YouTube one, and loads when the cover is clicked.
+    if (e.src && poster) return `<figure class="vi"><div class="im">${playBtn(c, { embed: e.src }, it.title || e.title, er, poster)}</div>${fc}</figure>`;
     if (e.src) return `<figure class="vi"><div class="im vemb" style="aspect-ratio:${er}"><iframe src="${esc(e.src)}" title="${esc(it.title || e.title || 'Video')}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media; clipboard-write" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>${fc}</figure>`;
     if (c.edit) return `<figure class="vi"><div class="ph" style="aspect-ratio:${er}"><span>This embed code runs on your published site</span></div>${fc}</figure>`;
-    if (c.allowCode) return `<figure class="vi"><div class="im vemb vraw" style="aspect-ratio:${er}">${it.embed}</div>${fc}</figure>`;
+    // A script-based player can't wait to load, so its cover sits on top and goes away when clicked.
+    if (c.allowCode) return `<figure class="vi"><div class="im vemb vraw" style="aspect-ratio:${er}">${it.embed}${poster ? `<button type="button" class="yt vcov" aria-label="${esc(`Play ${it.title || 'video'}`)}">${c.img(poster, { sizes: '100vw', r: '' })}${PLAY}</button>` : ''}</div>${fc}</figure>`;
   }
   // A video that can't be embedded: the cover looks and acts like a player, but opens the link (a new tab for other sites).
   if (it.out && c.resolve(it.out)) {

@@ -125,3 +125,11 @@ test('the footer makes room for the edge above it even when a script sits betwee
   assert.match(css, /\.eg-curve\+\.s,main:has\(>section\.eg-curve:last-of-type\)~\.ft[^{]*\{--et:clamp\(34px,7\.4vw,130px\)\}/);
   assert.ok(!/main:has\(>\.eg:last-child\)\+\.ft/.test(css));
 });
+
+test('a cover image sits in front of an embedded player until it is clicked', () => {
+  const media = { m1: { id: 'm1', kind: 'image', name: 'c.jpg', w: 1200, h: 800, mime: 'image/jpeg', widths: [800] } };
+  const doc = cleanDoc({ title: 'V', media, pages: [{ title: 'Home', sections: [{ type: 'video', ratio: '16/9', items: [{ title: 'Loom', poster: 'm1', embed: '<iframe src="https://www.loom.com/embed/abc"></iframe>' }, { title: 'Raw', poster: 'm1', embed: '<div class="x">p</div>' }] }] }] });
+  const h = renderPage(makeCtx({ doc, page: doc.pages[0], isStatic: true, allowCode: true, media }), {});
+  assert.match(h, /<button type="button" class="yt" data-src="https:\/\/www\.loom\.com\/embed\/abc" aria-label="Play Loom" style="aspect-ratio:16\/9"><img/);
+  assert.ok(!/<iframe src="https:\/\/www\.loom/.test(h), 'the player waits behind the cover');
+});

@@ -732,7 +732,8 @@ html:not(.js) .ldr,.ps-ld .ldr{display:none}
 /* Embedded players fill their spot in the video grid, whatever size the embed code asked for. */
 .vemb{position:relative;overflow:hidden;background:#000}
 .vemb>iframe,.vraw iframe,.vraw video,.vraw object,.vraw embed{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:none!important;border:0}
-.vraw>*{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;padding:0!important;margin:0!important}
+.vraw>:not(.vcov){position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;padding:0!important;margin:0!important}
+.vcov{position:absolute;inset:0;z-index:2;display:block;width:100%;height:100%;padding:0;border:0;margin:0;cursor:pointer;background:#000}.vcov>img{width:100%;height:100%;object-fit:cover;display:block}
 .vraw>script,.vraw>style{display:none!important}
 .ps-edit .vemb iframe{pointer-events:none}
 

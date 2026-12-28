@@ -180,6 +180,7 @@ function boot() {
 
   d.addEventListener('click', function (e) {
     var lb = e.target.closest('.lb'); if (lb) return openBox(lb);
+    var cov = e.target.closest('.vcov'); if (cov) { cov.remove(); return; }
     var yt = e.target.closest('.yt');
     if (yt && !yt.classList.contains('vout')) {
       var f = d.createElement('iframe');
