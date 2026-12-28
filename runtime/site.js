@@ -75,7 +75,58 @@ function boot() {
       g.style.setProperty('--off', g.classList.contains('vp-end') ? spare : Math.floor(spare / 2));
     });
   }
-  offset(); addEventListener('resize', offset);
+  // Phone and tablet block layouts are made at one width in the editor: 390px for phones, 820px for tablets. Rows are a share
+  // of the width, but text keeps its size, so on a wider phone the rows get taller while the text takes fewer lines, and a
+  // gap opens under it. Text, headings and quotes give back the rows they no longer need, measured against what they needed
+  // in the editor, and the blocks below move up. Room the layout left on purpose stays. Rows another block still uses stay too.
+  var FITS = /(^|\s)fb-(text|heading|quote)(\s|$)/;
+  function compact() {
+    var phone = matchMedia('(max-width:720px)').matches;
+    document.querySelectorAll('.fg').forEach(function (g) {
+      var kids = Array.prototype.filter.call(g.children, function (n) { return n.classList.contains('fb'); });
+      kids.forEach(function (n) { if (n.dataset.cy) { n.style.setProperty('--' + n.dataset.cm + 'y', n.dataset.cy); n.style.setProperty('--' + n.dataset.cm + 'h', n.dataset.ch); delete n.dataset.cy; delete n.dataset.ch; delete n.dataset.cm; } });
+      if (g.dataset.cr) { g.style.setProperty(g.dataset.cv, g.dataset.cr); delete g.dataset.cr; delete g.dataset.cv; }
+      var m = phone && g.classList.contains('ph-custom') ? 'm' : !phone && tab.matches && g.classList.contains('tb-custom') ? 'k' : '';
+      if (!m || !kids.length) return;
+      var D = m === 'm' ? 390 : 820, A = m === 'm' ? 6 : 2.5, cols = m === 'm' ? 8 : 24;
+      var pr = d.createElement('i'); g.appendChild(pr);
+      var size = function (w, h) { pr.style.cssText = 'position:absolute;display:block;visibility:hidden;pointer-events:none;left:0;top:0;padding:0;border:0;box-sizing:content-box;width:' + w + ';height:' + h; var q = pr.getBoundingClientRect(); return [q.width, q.height]; };
+      var a = size('calc(var(--u)*100)', 'var(--g)'), u = a[0] / 100, gap = a[1], gut = size('var(--gut)', '0')[0], cw = size('var(--cw)', '0')[0] || 1e6; pr.remove();
+      var cq = g.parentNode.clientWidth, uD = Math.min(cw, cq - (d.documentElement.clientWidth - D) - 2 * gut) / 100;
+      if (!(u > 0) || !(uD > 0) || Math.abs(uD - u) < 0.02) return;
+      var rh = Math.max(6, A * u - gap), rhD = Math.max(6, A * uD - gap), colw = (100 * u - (cols - 1) * gap) / cols, colwD = (100 * uD - (cols - 1) * gap) / cols;
+      var tall = function (n, w, uu) { var c = n.cloneNode(true); c.removeAttribute('id'); c.setAttribute('aria-hidden', 'true'); c.style.position = 'absolute'; c.style.visibility = 'hidden'; c.style.left = '0'; c.style.top = '0'; c.style.height = 'auto'; c.style.minHeight = '0'; c.style.width = w + 'px'; c.style.gridArea = 'auto'; c.style.animation = 'none'; if (uu) c.style.setProperty('--u', uu + 'px'); g.appendChild(c); var h = c.getBoundingClientRect().height; c.remove(); return h; };
+      var B = kids.filter(function (n) { return getComputedStyle(n).display !== 'none'; }).map(function (n) {
+        var y = +n.style.getPropertyValue('--' + m + 'y'), h = +n.style.getPropertyValue('--' + m + 'h'), w = +n.style.getPropertyValue('--' + m + 'w'), b = { n: n, y: y, h: h, e: h };
+        if (y && h && FITS.test(n.className) && !/(^|\s)va-(mid|end)(\s|$)/.test(n.className)) {
+          // In rows, with fractions: what the text needs now, and what it needed in the editor. The block keeps the room it had
+          // beyond the text there, and never less than the text needs.
+          var W = n.getBoundingClientRect().width, now = (tall(n, W) + gap) / (rh + gap), was = (tall(n, Math.max(1, W + (colwD - colw) * (w || 1)), uD) + gap) / (rhD + gap);
+          b.e = Math.min(h, Math.max(Math.ceil(now - 0.02), Math.round(h - (was - now))));
+        }
+        return b;
+      }).filter(function (b) { return b.y && b.h; });
+      var end = 0; B.forEach(function (b) { end = Math.max(end, b.y + b.h); });
+      var used = [], freed = [], cut = [], r, i;
+      B.forEach(function (b) { for (r = b.y; r < b.y + b.e; r++) used[r] = 1; for (r = b.y + b.e; r < b.y + b.h; r++) freed[r] = 1; });
+      var n0 = 0; for (r = 0; r <= end; r++) { if (freed[r] && !used[r]) n0++; cut[r] = n0; }
+      if (!n0) return;
+      var before = function (line) { return line > 0 ? cut[line - 1] || 0 : 0; };
+      B.forEach(function (b) {
+        var ny = b.y - before(b.y), nh = b.h - (before(b.y + b.h) - before(b.y));
+        if (ny === b.y && nh === b.h) return;
+        b.n.dataset.cm = m; b.n.dataset.cy = b.y; b.n.dataset.ch = b.h;
+        b.n.style.setProperty('--' + m + 'y', ny); b.n.style.setProperty('--' + m + 'h', Math.max(1, nh));
+      });
+      // The section's own height in rows shrinks by the same amount.
+      var v = m === 'm' ? '--mrows' : '--trows', was = +g.style.getPropertyValue(v);
+      if (was > 0) { g.dataset.cv = v; g.dataset.cr = was; g.style.setProperty(v, Math.max(m === 'm' ? 0 : 1, was - n0)); }
+    });
+  }
+  var lay = function () { compact(); offset(); }, lt;
+  lay(); addEventListener('resize', function () { clearTimeout(lt); lt = setTimeout(lay, 120); });
+  if (d.fonts && d.fonts.ready) d.fonts.ready.then(lay);
+  addEventListener('load', lay);
   // Floating headers: room for them at the top of the page, and an adaptive one takes the colors of the section under it.
   var flo = d.querySelector('.hd.flo');
   if (flo) {

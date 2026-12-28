@@ -39,6 +39,9 @@
       var path = /^([a-z]+:|\/)/i.test(raw) ? u.pathname.replace(/^\/~(?=\/|$)/, '') : '/' + raw.split(/[?#]/)[0];
       post({ type: 'go', path: path, hash: u.hash });
     });
+    // Phones and tablets show no scrollbar beside the page, so the preview at those widths takes none either and lays the page
+    // out at the full width, as the device would.
+    d.addEventListener('DOMContentLoaded', function () { var st = d.createElement('style'); st.textContent = '@media(max-width:1024px){html{scrollbar-width:none}html::-webkit-scrollbar{display:none}}'; d.head.appendChild(st); });
     d.addEventListener('DOMContentLoaded', function () {
       var ws = d.querySelectorAll('.wv[data-src]'); if (!ws.length) return; post({ type: 'still' });
       Array.prototype.forEach.call(ws, function (v) { var id = /\/embed\/([\w-]{11})/.exec(v.dataset.src); if (id && !v.querySelector('img')) { var i = d.createElement('img'); i.src = 'https://i.ytimg.com/vi/' + id[1] + '/hqdefault.jpg'; i.alt = ''; v.appendChild(i); } });

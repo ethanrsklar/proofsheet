@@ -118,3 +118,10 @@ test('buttons open in the same tab unless set to open a new one', () => {
   assert.match(h, /class="btn hcta" href="https:\/\/cal\.com\/x" target="_blank"/);
   assert.match(h, /class="btn hcta two" href="https:\/\/shop\.example\.com">/);
 });
+
+test('the footer makes room for the edge above it even when a script sits between the page and the footer', async () => {
+  const css = (await import('node:fs')).readFileSync(new URL('../runtime/site.css', import.meta.url), 'utf8');
+  assert.match(css, /main:has\(>section\.eg:last-of-type\)~\.ft[^{]*\{padding-top:calc\(var\(--et\) \+ 48px\)\}/);
+  assert.match(css, /\.eg-curve\+\.s,main:has\(>section\.eg-curve:last-of-type\)~\.ft[^{]*\{--et:clamp\(34px,7\.4vw,130px\)\}/);
+  assert.ok(!/main:has\(>\.eg:last-child\)\+\.ft/.test(css));
+});

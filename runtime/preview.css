@@ -66,3 +66,7 @@ body:not(.browse):not(.thumb) [contenteditable=true],body:not(.browse):not(.thum
 .ps-id{position:absolute;display:flex;align-items:center;gap:6px;max-width:min(520px,90vw);border:0;border-bottom:2px solid;background:#fff;color:#0e0e0e;font:500 12px/1 ui-monospace,Menlo,Consolas,monospace;padding:6px 9px 5px;box-shadow:0 2px 10px rgba(0,0,0,.22);cursor:copy;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ps-id::before{content:"";width:8px;height:8px;flex:none;background:currentColor}.ps-id.sec{border-color:#1a6dff}.ps-id.sec::before{background:#1a6dff}.ps-id.blk{border-color:#f0506e}.ps-id.blk::before{background:#f0506e}
 .ps-id:hover{background:#eef4ff}
+
+/* The phone and tablet views take no scrollbar, as on the devices, so a layout is made at the width visitors will see:
+   390px for phones and 820px for tablets. */
+@media(max-width:1024px){html{scrollbar-width:none}html::-webkit-scrollbar{display:none}}

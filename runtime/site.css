@@ -305,9 +305,16 @@ body.ps{overflow-x:clip;--e:clamp(26px,4.6vw,84px)}.ps main{isolation:isolate;ov
 /* ===== section edges ===== */
 .s{--e:clamp(26px,4.6vw,84px)}
 .eg{margin-bottom:calc(var(--e)*-1);position:relative}
-.eg:not(.s-hero,:has(.s-hero))>.in{padding-bottom:var(--e)}.eg+.s:not(.s-hero,:has(.s-hero))>.in{padding-top:var(--e)}.eg+.s:is(.s-hero,:has(.s-hero)) .ht{padding-top:calc(var(--e) + 40px)}
+.eg:not(.s-hero,:has(.s-hero))>.in{padding-bottom:var(--e)}.eg+.s:not(.s-hero,:has(.s-hero))>.in{padding-top:var(--et)}.eg+.s:is(.s-hero,:has(.s-hero)) .ht{padding-top:calc(var(--et) + 40px)}
 .eg:is(.s-hero,:has(.s-hero)) .ht{padding-bottom:calc(var(--e) + clamp(28px,4vw,56px))}
-main:has(>.eg:last-child)+.ft,main:has(>.eg:last-child)+div>.ft{padding-top:calc(var(--e) + 48px)}
+/* What follows an edge makes room for the whole edge: the section below, or the footer after the last section. --et is the
+   height of the edge above, which depends on its shape. The footer is found with ~, because embed scripts such as Tally's
+   can be placed between the page and the footer. */
+main:has(>section.eg:last-of-type)~.ft,main:has(>section.eg:last-of-type)~div>.ft{padding-top:calc(var(--et) + 48px)}
+.eg+.s,main:has(>section.eg:last-of-type)~.ft,main:has(>section.eg:last-of-type)~div>.ft{--et:clamp(26px,4.6vw,84px)}
+.eg-curve+.s,main:has(>section.eg-curve:last-of-type)~.ft,main:has(>section.eg-curve:last-of-type)~div>.ft{--et:clamp(34px,7.4vw,130px)}
+.eg-zig+.s,main:has(>section.eg-zig:last-of-type)~.ft,main:has(>section.eg-zig:last-of-type)~div>.ft{--et:clamp(22px,3vw,48px)}
+.eg-torn+.s,main:has(>section.eg-torn:last-of-type)~.ft,main:has(>section.eg-torn:last-of-type)~div>.ft{--et:clamp(20px,2.8vw,44px)}
 .s.eg:last-child{--k:1}
 .eg-slant{clip-path:polygon(0 0,100% 0,100% calc(100% - var(--e)),0 100%)}.eg-slant2{clip-path:polygon(0 0,100% 0,100% 100%,0 calc(100% - var(--e)))}
 .eg-curve{--em:radial-gradient(58% 100% at 50% 0,#000 98.5%,transparent 100%) bottom/100% var(--e) no-repeat;--e:clamp(34px,7.4vw,130px)}
