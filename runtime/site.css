@@ -585,9 +585,13 @@ div:has(>.hd.flo,>.hw>.hd.flo)+main>.s:first-child>.in{padding-top:var(--hh,96px
 .js :is(.menu-open,.menu-closing) .hd.flo{color:var(--fg)}
 /* Links in the middle sit in the middle of the page, whatever the width of the name or the tools beside them */
 @media(min-width:861px){.hd.np-center:not(.hd-side){display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);column-gap:24px}.hd.np-center>.brand{grid-area:1/1;justify-self:start}.hd.np-center>nav{grid-area:1/2;margin:0!important;justify-content:center}.hd.np-center>.tools{grid-area:1/3;justify-self:end}.hd.np-center>.mb{grid-area:1/3;justify-self:end}}
-/* A section that fills the screen is filled with rows of the same size. --off moves the blocks down whole rows to sit in
+/* A section that fills the screen is filled with rows of the same size. A row only grows when text needs more room than it
+   had where the layout was made, so nothing overlaps on a narrower screen. --off moves the blocks down whole rows to sit in
    the middle or at the bottom; the page script works it out from the height of the screen. */
-@media(min-width:721px){.fg.fill{grid-template-rows:repeat(auto-fill,var(--rh));grid-auto-rows:var(--rh)}}
+@media(min-width:721px){.fg.fill{grid-template-rows:repeat(auto-fill,minmax(var(--rh),auto));grid-auto-rows:minmax(var(--rh),auto);align-content:start}}
+/* Tablets, 721 to 1024px wide. A section with its own tablet layout places blocks with --kx, --ky, --kw and --kh. Rows still
+   grow when text wraps onto more lines than it did where the layout was made, so nothing overlaps. */
+@media(min-width:721px) and (max-width:1024px){.fg.tb-custom:not(.fill){grid-template-rows:repeat(var(--trows),minmax(var(--rh),auto))}.tb-custom>.fb{grid-area:calc(var(--ky) + var(--off,0))/var(--kx)/span var(--kh)/span var(--kw)}}
 /* Motion built into every site. All of it stands still for visitors who ask for less motion. */
 /* The menu icon scales with the logo: about two thirds of its height, within 18 to 44px. Line weight and the X follow. */
 .mb-i .mbl{--w:var(--bw,clamp(18px,calc(var(--mh,36px) * .67),44px));--t:clamp(1.5px,calc(var(--w) / 15),3px);--h:calc(var(--w) * .58);position:relative;display:block;width:var(--w);height:var(--h);background:linear-gradient(currentColor,currentColor) center/100% var(--t) no-repeat}

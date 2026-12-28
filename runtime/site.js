@@ -63,12 +63,14 @@ function boot() {
   var bk = d.querySelector('.hd.back');
   if (bk) { var ly = scrollY; addEventListener('scroll', function () { var y = Math.max(0, scrollY); if (Math.abs(y - ly) < 6) return; bk.classList.toggle('away', y > ly && y > 140 && !bk.contains(d.activeElement)); ly = y; }, { passive: true }); }
   // Blocks in a screen-filling section sit in the middle or at the bottom by whole rows, so every cell stays the same size.
+  var tab = matchMedia('(min-width:721px) and (max-width:1024px)');
   function offset() {
     var phone = matchMedia('(max-width:720px)').matches;
     document.querySelectorAll('.fg.vp-center,.fg.vp-end').forEach(function (g) {
       if (phone) { g.style.removeProperty('--off'); return; }
       var cs = getComputedStyle(g), gap = parseFloat(cs.rowGap) || 0, rh = parseFloat(cs.gridTemplateRows) || 0, min = parseFloat(cs.minHeight) || 0, used = 0;
-      Array.prototype.forEach.call(g.children, function (n) { var y = +n.style.getPropertyValue('--y'), h = +n.style.getPropertyValue('--h'); if (y && h) used = Math.max(used, y + h - 1); });
+      // A section with its own tablet layout counts the tablet places on tablets.
+      var k = tab.matches && g.classList.contains('tb-custom') ? 'k' : ''; Array.prototype.forEach.call(g.children, function (n) { var y = +n.style.getPropertyValue('--' + k + 'y'), h = +n.style.getPropertyValue('--' + k + 'h'); if (y && h) used = Math.max(used, y + h - 1); });
       var fit = rh ? Math.floor((min + gap) / (rh + gap)) : 0, spare = Math.max(0, fit - used);
       g.style.setProperty('--off', g.classList.contains('vp-end') ? spare : Math.floor(spare / 2));
     });

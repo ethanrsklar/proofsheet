@@ -45,3 +45,28 @@ test('every template is laid out on the grid, and older sites join it', () => {
   for (const t of TEMPLATES) { for (const p of t.doc.pages) for (const s of p.sections || []) assert.equal(s.type, 'free', t.id); if (t.id !== 'blank') { assert.ok(t.type.length && t.topic.length, t.id); assert.match(html(t.doc), /data-year=/); } }
   const old = page([{ id: 'abc', type: 'contact' }, { id: 'def', type: 'hero', heading: 'Hi' }]), [a] = old.pages[0].sections; assert.equal(a.type, 'free'); assert.equal(a.blocks[0].sec.id, 'abc'); assert.deepEqual(cleanDoc(structuredClone(old)), old); assert.equal(page([{ id: 'abc', type: 'contact' }]).pages[0].sections[0].id, a.id);
 });
+
+test('tablets have their own layout that desktop changes leave alone, and the other way round', async () => {
+  const { tabletOn, runOn, addBlocks, newBlock } = await import('../shared/grid.js');
+  const { cleanSection } = await import('../shared/sections.js');
+  const { renderPage, makeCtx, cleanDoc } = await import('../shared/render.js');
+  const s = cleanSection({ type: 'free', rows: 4, blocks: [{ id: 'h1', kind: 'heading', words: 'Hi', x: 0, y: 3, w: 13, h: 2 }, { id: 'i1', kind: 'image', x: 14, y: 0, w: 10, h: 19 }] });
+  assert.equal(s.tablet, 'auto'); assert.equal(s.blocks[0].tw, 0);
+  const html = (sec) => { const doc = cleanDoc({ title: 'T', pages: [{ title: 'Home', sections: [sec] }] }); return renderPage(makeCtx({ doc, page: doc.pages[0], isStatic: true }), {}); };
+  assert.ok(!/tb-custom|--kx/.test(html(s)), 'following desktop adds nothing');
+  runOn(s, 'wide', ['h1'], false); assert.deepEqual([s.blocks[0].x, s.blocks[0].w, s.blocks[0].tw, s.tablet], [0, 24, 0, 'auto'], 'a desktop command stays on desktop');
+  s.blocks[0].w = 13;
+  runOn(s, 'wide', ['i1'], true);
+  assert.equal(s.tablet, 'custom'); assert.equal(s.trows, 4);
+  assert.deepEqual(['x', 'y', 'w', 'h', 'tx', 'ty', 'tw', 'th'].map((k) => s.blocks[1][k]), [14, 0, 10, 19, 0, 0, 24, 19], 'a tablet command changes only the tablet place');
+  assert.deepEqual(['tx', 'ty', 'tw', 'th'].map((k) => s.blocks[0][k]), [0, 3, 13, 2], 'other blocks start from their desktop place');
+  runOn(s, 'right', ['h1'], false); assert.deepEqual([s.blocks[0].x, s.blocks[0].tx], [11, 0]);
+  runOn(s, 'middle', ['h1'], true); assert.equal(s.blocks[0].y, 3, 'desktop row kept');
+  const h = html(s);
+  assert.match(h, /class="fg ph-auto tb-custom/); assert.match(h, /--trows:4;/);
+  assert.match(h, /id="block-i1"[^>]*--x:16;--y:1;--w:10;--h:19;--kx:2;--ky:1;--kw:24;--kh:19;/);
+  addBlocks(s, [newBlock('text', { x: 2, y: 0, w: 6, h: 3 })]); const t = s.blocks.at(-1);
+  assert.deepEqual([t.tx, t.ty, t.tw, t.th], [2, 19, 6, 3], 'a new block goes below the tablet layout too');
+  const again = cleanSection(structuredClone(s)); assert.equal(again.tablet, 'custom'); assert.equal(again.blocks[1].tw, 24);
+  s.tablet = 'auto'; assert.ok(!/--kx/.test(html(s))); tabletOn(s); assert.equal(s.blocks[1].tw, 24, 'switching back keeps the tablet layout');
+});

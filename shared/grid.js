@@ -26,8 +26,9 @@ export function wrap(s, rows = 1) {
 export const unwrap = (s) => { const b = s.type === 'free' && s.blocks.length === 1 && s.blocks[0]; return b && b.kind === 'section' ? { ...structuredClone(b.sec), style: { ...structuredClone(s.style), width: b.sec.style.width }, hidden: s.hidden } : null; };
 // Adds blocks below the others, or over the middle of a cover.
 export function addBlocks(s, list, at) {
+  const ty = s.tablet === 'custom' ? Math.max(0, ...s.blocks.map((b) => (b.tw > 0 ? b.ty + b.th : b.y + b.h))) : 0, top0 = Math.min(...list.map((b) => b.y));
   const over = s.blocks.find((b) => b.sec?.type === 'hero'), y = at ?? (over ? over.y + Math.max(0, Math.round(over.h / 2) - 2) : bottom(s.blocks, 'y', 'h')), my = bottom(s.blocks, 'my', 'mh'); const top = Math.min(...list.map((b) => b.y)), mtop = Math.min(...list.map((b) => b.my));
-  for (const b of list) { b.y += y - top; b.my += my - mtop; b.ord = -1; if (over && at == null && list.length === 1) b.x = Math.max(0, Math.round((24 - b.w) / 2)); if (s.blocks.some((x) => x.ord >= 0)) b.ord = Math.max(...s.blocks.map((x) => x.ord)) + 1; s.blocks.push(b); } return s;
+  for (const b of list) { const rel = b.y - top0; b.y += y - top; b.my += my - mtop; b.ord = -1; if (over && at == null && list.length === 1) b.x = Math.max(0, Math.round((24 - b.w) / 2)); if (s.blocks.some((x) => x.ord >= 0)) b.ord = Math.max(...s.blocks.map((x) => x.ord)) + 1; if (s.tablet === 'custom') Object.assign(b, { tx: b.x, ty: ty + rel, tw: b.w, th: b.h }); s.blocks.push(b); } return s;
 }
 const copyBlock = (b) => ({ ...structuredClone(b), id: uid(), ...(b.sec ? { sec: { ...structuredClone(b.sec), id: uid() } } : {}) });
 export const copyBlocks = (l) => { const g = {}; return l.map(copyBlock).map((b) => (b.grp ? { ...b, grp: (g[b.grp] ||= uid()) } : b)); };
@@ -75,7 +76,7 @@ export function run(s, cmd, ids) {
   const shift = (f) => mine.forEach((b) => Object.assign(b, f(b)));
   switch (cmd) {
     case 'del': s.blocks = l.filter((b) => !on(b)); if (!s.blocks.length) s.rows = Math.max(8, s.rows); return [];
-    case 'dup': { const c = copyBlocks(mine); c.forEach((b) => { b.y += 1; b.x = Math.min(b.x + 1, Math.max(b.x, 24 - b.w)); b.my += b.mh; b.ord = -1; }); if (l.some((b) => b.ord >= 0)) stackOrder(l).forEach((id, i) => { l.find((b) => b.id === id).ord = i; }); c.forEach((b, i) => { if (l.some((x) => x.ord >= 0)) b.ord = l.length + i; }); l.push(...c); return c.map((b) => b.id); }
+    case 'dup': { const c = copyBlocks(mine); c.forEach((b) => { b.y += 1; b.x = Math.min(b.x + 1, Math.max(b.x, 24 - b.w)); b.my += b.mh; b.ord = -1; if (b.tw > 0) { b.ty += 1; b.tx = Math.min(b.tx + 1, Math.max(b.tx, 24 - b.tw)); } }); if (l.some((b) => b.ord >= 0)) stackOrder(l).forEach((id, i) => { l.find((b) => b.id === id).ord = i; }); c.forEach((b, i) => { if (l.some((x) => x.ord >= 0)) b.ord = l.length + i; }); l.push(...c); return c.map((b) => b.id); }
     case 'group': { const g = uid(); shift(() => ({ grp: g })); return ids; }
     case 'ungroup': shift(() => ({ grp: '' })); return ids;
     case 'front': s.blocks = [...l.filter((b) => !on(b)), ...mine]; return ids;
@@ -95,6 +96,26 @@ export function run(s, cmd, ids) {
     case 'across': { const o = [...mine].sort((a, b) => a.x - b.x), room = x1 - x0 - o.reduce((n, b) => n + b.w, 0); let x = x0; if (room >= 0) o.forEach((b, i) => { b.x = Math.round(x); x += b.w + room / Math.max(1, o.length - 1); }); return ids; }
     default: return ids;
   }
+}
+
+// Gives a grid its own tablet layout, starting from where every block sits on desktop. Blocks that already have a tablet
+// place keep it, so switching back and forth loses nothing.
+export function tabletOn(s) {
+  if (!s || s.type !== 'free') return s;
+  s.tablet = 'custom'; if (!(s.trows > 0)) s.trows = s.rows;
+  for (const b of s.blocks) if (!(b.tw > 0)) Object.assign(b, { tx: b.x, ty: b.y, tw: b.w, th: b.h });
+  return s;
+}
+// The commands that move or size blocks act on the tablet layout when they are given in the tablet view. The others (delete,
+// duplicate, layers, groups) are the same everywhere.
+const PLACE = new Set(['left', 'center', 'right', 'top', 'middle', 'bottom', 'wide', 'bleed', 'across']), K = [['x', 'tx'], ['y', 'ty'], ['w', 'tw'], ['h', 'th']];
+export function runOn(s, cmd, ids, tablet) {
+  if (!tablet || !PLACE.has(cmd)) return run(s, cmd, ids);
+  tabletOn(s); const keep = new Map(s.blocks.map((b) => [b, K.map(([d]) => b[d])])), rows = s.rows;
+  for (const b of s.blocks) for (const [d, t] of K) b[d] = b[t];
+  s.rows = s.trows; const out = run(s, cmd, ids); s.rows = rows;
+  for (const b of s.blocks) { for (const [d, t] of K) b[t] = b[d]; const was = keep.get(b); if (was) K.forEach(([d], i) => { b[d] = was[i]; }); }
+  return out;
 }
 
 // Small arrangements in the block picker.

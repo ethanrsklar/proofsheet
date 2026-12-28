@@ -13,7 +13,7 @@ import { ItemsPanel, ItemSettings, addCollection } from './items.js';
 import { COLLECTIONS, GROUPS } from '../shared/collections.js';
 import { LOCAL } from './env.js';
 import { SECTIONS, STYLE_FIELDS, newSection } from '../shared/sections.js';
-import { BLOCK, SIMPLE, NESTS, newBlock, wrap, unwrap, split, canSplit, toGrid, READY, addBlocks, copyBlocks, copySection, run } from '../shared/grid.js';
+import { BLOCK, SIMPLE, NESTS, newBlock, wrap, unwrap, split, canSplit, toGrid, READY, addBlocks, copyBlocks, copySection, run, runOn, tabletOn } from '../shared/grid.js';
 import { HEADER_FIELDS, FOOTER_FIELDS, SOCIAL, copyright } from '../shared/render.js';
 import { THEME_FIELDS, PALETTES, FONT_PAIRS, scheme } from '../shared/theme.js';
 import { fontStack, fontById } from '../shared/fonts.js';
@@ -35,9 +35,10 @@ function Canvas({ S, device, edit, add, onEvent, covered, blocks, ids }) {
       const { S, add, onEvent } = live.current, m = e.data;
       if (m.type === 'ready') { ready.current = true; resetFrame(frame.current); return S.resend.current(); }
       if (['select', 'header', 'footer', 'enter', 'bar', 'copy'].includes(m.type)) onEvent(m);
-      if (m.type === 'blocks') S.update((d) => { const s = S.findSection(d, m.id); if (!s) return; if (m.phone) s.phone = 'custom'; if (m.top) s.vpos = 'start'; for (const b of s.blocks) { const p = m.pos[b.id]; if (p) Object.assign(b, m.phone ? { mx: p.x, my: p.y, mw: p.w, mh: p.h } : p); } }, '', m.quiet);
+      // What moves in the tablet view goes into the section's tablet layout, which it gets the first time.
+      if (m.type === 'blocks') S.update((d) => { const s = S.findSection(d, m.id); if (!s) return; if (m.phone) s.phone = 'custom'; if (m.tablet) tabletOn(s); else if (m.top) s.vpos = 'start'; for (const b of s.blocks) { const p = m.pos[b.id]; if (p) Object.assign(b, m.phone ? { mx: p.x, my: p.y, mw: p.w, mh: p.h } : m.tablet ? { tx: p.x, ty: p.y, tw: p.w, th: p.h } : p); } }, '', m.quiet);
       if (m.type === 'blockset' && ['size', 'align', 'va'].includes(m.key)) S.update((d) => { const b = S.findSection(d, m.id)?.blocks?.find((x) => x.id === m.block); const ok = { align: ['left', 'center', 'right'], size: ['s', 'm', 'l', 'xl', 'xxl'], va: ['top', 'mid', 'end'] }[m.key]; if (b && (m.key === 'va' ? !['shape', 'line', 'image'].includes(b.kind) : ['heading', 'quote'].includes(b.kind)) && ok.includes(m.value)) b[m.key] = m.value; });
-      if (m.type === 'rows') S.update((d) => { const s = S.findSection(d, m.id); if (s) s.rows = Math.max(1, Math.min(120, m.rows)); });
+      if (m.type === 'rows') S.update((d) => { const s = S.findSection(d, m.id); if (!s) return; const n = Math.max(1, Math.min(120, m.rows)); if (m.tablet) tabletOn(s).trows = n; else s.rows = n; });
       if (m.type === 'mrows') S.update((d) => { const s = S.findSection(d, m.id); if (s) s.mrows = Math.max(0, Math.min(120, Math.round(+m.rows) || 0)); });
       if (m.type === 'blockcmd') onEvent(m);
       if (m.type === 'page') S.openPage(m.id);
@@ -276,17 +277,20 @@ function ManyBlocks({ n, cmd, grouped }) {
 }
 // Asks the canvas to play a block's animation, after the change that set it has reached the canvas.
 const play = (id, wait = 0) => setTimeout(() => dispatchEvent(new CustomEvent('ps-play', { detail: id })), wait);
-function BlockTabs({ S, s, b, c, cmd, phone }) {
+function BlockTabs({ S, s, b, c, cmd, phone, tablet }) {
   const [tab, setTab] = useState('Content'); const q = b.sec, d = q && SECTIONS[q.type];
   const edit = (f, key) => S.update((x) => { const t = S.findSection(x, s.id)?.blocks.find((y) => y.id === b.id); if (t) f(t); }, key && b.id + key);
   const F = (t) => html`<${Fields} c=${c} fields=${BLOCK.filter((f) => (f.tab || 'Content') === t)} value=${b} onChange=${(k, v, live) => edit((y) => { y[k] = v; }, live && k)} />`;
   const N = (fs) => d && html`<${Fields} c=${c} fields=${fs} value=${q} onChange=${(k, v, live) => edit((y) => { y.sec[k] = v; }, live && 'n' + k)} />`; const of = (t) => (d ? d.fields.filter((f) => (t === 'Layout' ? LAYOUT.has(f.key) : t === 'Design' ? LOOK.has(f.key) : !LAYOUT.has(f.key) && !LOOK.has(f.key))) : []);
-  const P = phone && s.phone === 'custom' ? [['mx', 'Column', -1, 8], ['my', 'Row', 0, 400], ['mw', 'Width', 1, 10], ['mh', 'Height', 1, 400]] : [['x', 'Column', -1, 24], ['y', 'Row', 0, 400], ['w', 'Width', 1, 26], ['h', 'Height', 1, 400]]; const off = (k) => (/[xy]$/.test(k) ? 1 : 0);
+  const P = phone && s.phone === 'custom' ? [['mx', 'Column', -1, 8], ['my', 'Row', 0, 400], ['mw', 'Width', 1, 10], ['mh', 'Height', 1, 400]] : tablet ? [['tx', 'Column', -1, 24], ['ty', 'Row', 0, 400], ['tw', 'Width', 1, 26], ['th', 'Height', 1, 400]] : [['x', 'Column', -1, 24], ['y', 'Row', 0, 400], ['w', 'Width', 1, 26], ['h', 'Height', 1, 400]]; const off = (k) => (/[xy]$/.test(k) ? 1 : 0);
+  // On a tablet, a block without a tablet place yet shows its desktop one. Typing a number gives the section its tablet layout.
+  const at = (k) => (tablet && !(s.tablet === 'custom' && b.tw > 0) ? b[k.slice(1)] : b[k]);
+  const place = (k, v) => (tablet ? S.update((x) => { const t = tabletOn(S.findSection(x, s.id)); const y = t?.blocks.find((q) => q.id === b.id); if (y) y[k] = v; }) : edit((y) => { y[k] = v; }));
   const T = {
     Content: () => html`${N(of('Content'))}${F('Content')}`,
     Design: () => html`${N(of('Design'))}${F('Design')}`,
     Layout: () => html`${d?.variants?.length > 1 && html`<div class="f" role="group" aria-label="Layout"><span>Layout</span><div class="radios">${d.variants.map(([k, l]) => html`<button type="button" aria-pressed=${q.variant === k} onClick=${() => edit((y) => { y.sec.variant = k; })}>${l}</button>`)}</div></div>`}${N(of('Layout'))}${d && html`<${Fields} c=${c} fields=${pick('align')} value=${q.style} onChange=${(k, v) => edit((y) => { y.sec.style[k] = v; })} />`}
-      <div class="f" role="group" aria-label="Place on the grid"><span>${phone && s.phone === 'custom' ? 'Place on the phone grid' : 'Place on the grid'}</span><div class="place">${P.map(([k, l, lo, hi]) => html`<label>${l}<input type="number" value=${b[k] + off(k)} min=${lo + off(k)} max=${hi} onChange=${(e) => { const v = Math.round(+e.target.value) - off(k); if (Number.isFinite(v)) edit((y) => { y[k] = Math.max(lo, Math.min(hi, v)); }); }} /></label>`)}</div></div>
+      <div class="f" role="group" aria-label="Place on the grid"><span>${phone && s.phone === 'custom' ? 'Place on the phone grid' : tablet ? 'Place on the tablet grid' : 'Place on the grid'}</span><div class="place">${P.map(([k, l, lo, hi]) => html`<label>${l}<input type="number" value=${at(k) + off(k)} min=${lo + off(k)} max=${hi} onChange=${(e) => { const v = Math.round(+e.target.value) - off(k); if (Number.isFinite(v)) place(k, Math.max(lo, Math.min(hi, v))); }} /></label>`)}</div></div>
       <${LineUp} cmd=${cmd} /><div class="stackb two"><button type="button" class="b ghost" onClick=${() => cmd('wide')}>Full width</button><button type="button" class="b ghost" onClick=${() => cmd('bleed')}>To the page edges</button><button type="button" class="b ghost" onClick=${() => cmd('front')}>Bring to front</button><button type="button" class="b ghost" onClick=${() => cmd('back')}>Send to back</button>${s.phone !== 'custom' && html`<button type="button" class="b ghost" onClick=${() => cmd('up')}>Earlier on phones</button><button type="button" class="b ghost" onClick=${() => cmd('down')}>Later on phones</button>`}</div>${F('Layout')}`,
     // How the block arrives on the published site. Changing a setting plays it once on the canvas.
     Animation: () => html`<${Fields} c=${c} fields=${BLOCK.filter((f) => f.tab === 'Animation')} value=${b} onChange=${(k, v, live) => { edit((y) => { y[k] = v; }, live && k); if (!live || k !== 'animd') play(b.id, 160); }} />
@@ -300,7 +304,7 @@ function BlockList({ S, s, choose, add }) {
 }
 
 /* ---------- floating section editor ---------- */
-const LAYOUT = new Set(['height', 'pos', 'size', 'columns', 'cols', 'gap', 'ratio', 'captions', 'split', 'shape', 'valign', 'rows', 'mrows', 'fill', 'vpos', 'guide', 'phone', 'stack', 'showImage', 'showText', 'showDate', 'showPrice', 'monday', 'flip', 'lightbox', 'autoplay', 'speed', 'angle', 'reverse', 'mark', 'outline', 'mono', 'start']);
+const LAYOUT = new Set(['height', 'pos', 'size', 'columns', 'cols', 'gap', 'ratio', 'captions', 'split', 'shape', 'valign', 'rows', 'mrows', 'fill', 'vpos', 'guide', 'tablet', 'phone', 'stack', 'showImage', 'showText', 'showDate', 'showPrice', 'monday', 'flip', 'lightbox', 'autoplay', 'speed', 'angle', 'reverse', 'mark', 'outline', 'mono', 'start']);
 const LOOK = new Set(['overlay', 'treat', 'zoom', 'pshape', 'bshape', 'look']);
 const SF = Object.fromEntries(STYLE_FIELDS.map((f) => [f.key, f])); const pick = (...k) => k.map((x) => SF[x]);
 const FX = { none: '#fff', glow: 'radial-gradient(70% 90% at 0 0,#0e0e0e,transparent),#eee', aurora: 'radial-gradient(40% 50% at 25% 30%,#0e0e0e,transparent),radial-gradient(40% 50% at 80% 75%,#777,transparent),#eee', horizon: 'radial-gradient(120% 110% at 50% -20%,#0e0e0e 50%,#999 75%,#fff 92%)', orbit: 'radial-gradient(circle at 50% 50%,transparent 33%,#0e0e0e 34% 36%,transparent 37%),#eee', beams: 'conic-gradient(from 160deg at 30% -10%,transparent,#0e0e0e 14deg,transparent 30deg),conic-gradient(from 170deg at 72% -10%,transparent,#777 14deg,transparent 30deg),#eee', dots: 'radial-gradient(circle,#0e0e0e 28%,transparent 31%) 0 0/8px 8px,#eee', grid: 'linear-gradient(#999 1px,transparent 1px) 0 0/10px 10px,linear-gradient(90deg,#999 1px,transparent 1px) 0 0/10px 10px,#fff', stripes: 'repeating-linear-gradient(-58deg,#bbb 0 8px,#eee 8px 16px)', burst: 'repeating-conic-gradient(from 0deg at 50% 60%,#bbb 0 10deg,#eee 10deg 20deg)' };
@@ -308,7 +312,7 @@ const EDGE = { none: 'M0 0H60V30H0z', slant: 'M0 0H60V20L0 32z', slant2: 'M0 0H6
 const Tiles = ({ f, v, set, draw }) => html`<div class="f" role="group" aria-label=${f.label}><span>${f.label}</span><div class="vis">${f.options.map(([k, l]) => html`<button type="button" aria-pressed=${v === k} onClick=${() => set(k)}>${draw(k)}<span>${l}</span></button>`)}</div></div>`;
 function SectionTabs({ S, s, c, choose, add, swap }) {
   const [tab, setTab] = useState('Content'); const d = SECTIONS[s.type]; const t = S.doc.theme;
-  const set = (k, v, live) => S.update((x) => { S.findSection(x, s.id)[k] = v; }, live && s.id + k);
+  const set = (k, v, live) => S.update((x) => { const t = S.findSection(x, s.id); t[k] = v; if (k === 'tablet' && v === 'custom') tabletOn(t); }, live && s.id + k);
   const setStyle = (k, v, live) => S.update((x) => { S.findSection(x, s.id).style[k] = v; }, live && s.id + 'st' + k);
   const F = (fields) => html`<${Fields} c=${c} fields=${fields} value=${s} onChange=${set} />`; const ST = (fields) => html`<${Fields} c=${c} fields=${fields} value=${s.style} onChange=${setStyle} />`;
   const T = {
@@ -352,7 +356,7 @@ export function Workspace({ S, c, tab, sub, tabs, settings, allowCode, publish, 
     const s = page?.sections?.find((x) => x.id === id), l = s?.blocks?.filter((b) => ids?.includes(b.id)) || [];
     if (cmd === 'copy' || cmd === 'cut') { clip = structuredClone(l); if (cmd === 'copy') return toast(l.length === 1 ? 'Block copied' : `${l.length} blocks copied`); cmd = 'del'; }
     if (cmd === 'paste') return clip.length && place(id, copyBlocks(clip), rows);
-    let next = ids; S.update((d) => { const t = S.findSection(d, id); if (t?.blocks) next = run(t, cmd, ids); }); setBlocks(next);
+    let next = ids; S.update((d) => { const t = S.findSection(d, id); if (t?.blocks) next = runOn(t, cmd, ids, device === 'tablet'); }); setBlocks(next);
     if (cmd === 'del') { if (float === 'section') setFloat(''); toast(l.length === 1 ? 'Block deleted. Undo brings it back.' : `${l.length} blocks deleted. Undo brings them back.`); }
   };
   const swap = (n) => { const old = S.sel; S.update((d) => { const p = d.pages.find((x) => x.id === S.pageId), i = p.sections.findIndex((x) => x.id === old); if (i >= 0) p.sections[i] = structuredClone(n); }); setBlocks([]); S.setSel(n.id); };
@@ -372,7 +376,7 @@ export function Workspace({ S, c, tab, sub, tabs, settings, allowCode, publish, 
       ${tab ? html`<div class="qread">${children}</div>` : html`<div class="stage"><${Canvas} S=${S} device=${device} edit=${edit} add=${setAdding} onEvent=${onEvent} covered=${!!float || side} blocks=${blocks} ids=${ids && panel === 'css'} />
         ${edit && side && html`<aside class="qstyles" aria-label="Styles"><${StylesPanel} S=${S} c=${c} back=${() => setSide(false)} view=${view} setView=${setView} /></aside>`}
         ${edit && float === 'picker' && html`<${Float} key="sec" title="Add a block" onClose=${() => setFloat('')}><${BlockPicker} onPick=${addBlock} allowCode=${allowCode} /><//>`}
-        ${edit && float === 'section' && s && html`<${Float} key="sec" title=${chosen.length > 1 ? `${chosen.length} blocks` : b1 ? called(b1) : SECTIONS[s.type].label} back=${chosen.length ? () => setBlocks([]) : null} onClose=${() => setFloat('')} menu=${chosen.length ? '' : html`<${Menu} label="Section options" items=${[{ label: 'Move up', run: act('up') }, { label: 'Move down', run: act('down') }, { label: 'Duplicate', run: act('dup') }, { label: s.hidden ? 'Show' : 'Hide', run: act('eye') }, { label: 'Delete', danger: true, run: act('del') }]} />`}>${chosen.length > 1 ? html`<${ManyBlocks} n=${chosen.length} cmd=${cmd} grouped=${!!chosen[0].grp && chosen.every((b) => b.grp === chosen[0].grp)} />` : b1 ? html`<${BlockTabs} key=${b1.id} S=${S} s=${s} b=${b1} c=${c} cmd=${cmd} phone=${device === 'phone'} />` : html`<${SectionTabs} key=${s.id} S=${S} s=${s} c=${c} choose=${(id) => { setBlocks([id]); S.scroll.current = id; }} add=${addTo} swap=${swap} />`}<//>`}
+        ${edit && float === 'section' && s && html`<${Float} key="sec" title=${chosen.length > 1 ? `${chosen.length} blocks` : b1 ? called(b1) : SECTIONS[s.type].label} back=${chosen.length ? () => setBlocks([]) : null} onClose=${() => setFloat('')} menu=${chosen.length ? '' : html`<${Menu} label="Section options" items=${[{ label: 'Move up', run: act('up') }, { label: 'Move down', run: act('down') }, { label: 'Duplicate', run: act('dup') }, { label: s.hidden ? 'Show' : 'Hide', run: act('eye') }, { label: 'Delete', danger: true, run: act('del') }]} />`}>${chosen.length > 1 ? html`<${ManyBlocks} n=${chosen.length} cmd=${cmd} grouped=${!!chosen[0].grp && chosen.every((b) => b.grp === chosen[0].grp)} />` : b1 ? html`<${BlockTabs} key=${b1.id} S=${S} s=${s} b=${b1} c=${c} cmd=${cmd} phone=${device === 'phone'} tablet=${device === 'tablet'} />` : html`<${SectionTabs} key=${s.id} S=${S} s=${s} c=${c} choose=${(id) => { setBlocks([id]); S.scroll.current = id; }} add=${addTo} swap=${swap} />`}<//>`}
         ${edit && float === 'bar' && html`<${Float} key="bar" title="Announcement bar" onClose=${() => setFloat('')}><div class="pbody"><${Fields} c=${c} fields=${GROUPS.bar} value=${doc.bar} onChange=${(k, v, live) => S.update((d) => { d.bar[k] = v; }, live && 'bar' + k)} /></div><//>`}
         ${edit && (float === 'header' || float === 'footer') && html`<${Float} key=${float} low=${float === 'header'} title=${float === 'header' ? 'Site header' : 'Site footer'} onClose=${() => setFloat('')}>${float === 'header' ? html`<${HeaderForm} S=${S} c=${c} />` : html`<${FooterForm} S=${S} c=${c} />`}<//>`}</div>`}</div>
     ${live && html`<${Live} S=${S} allowCode=${allowCode} onClose=${() => setLive(false)} />`}

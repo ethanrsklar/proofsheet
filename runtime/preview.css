@@ -39,7 +39,9 @@ body:not(.browse):not(.thumb) [data-b]{touch-action:none}body:not(.browse):not(.
 .ps dialog:not([open]){display:none}
 
 /* Every row of a grid is the same height while editing. Blocks get more rows when their content needs them. */
-@media(min-width:721px){body:not(.thumb):not(.browse) .fg{grid-template-rows:repeat(var(--rows),var(--rh));grid-auto-rows:var(--rh)}}
+@media(min-width:1025px){body:not(.thumb):not(.browse) .fg{grid-template-rows:repeat(var(--rows),var(--rh));grid-auto-rows:var(--rh)}}
+/* On tablets the same holds for a section with its own tablet layout. One that follows the desktop layout looks as it will on the site. */
+@media(min-width:721px) and (max-width:1024px){body:not(.thumb):not(.browse) .fg.tb-custom{grid-template-rows:repeat(var(--trows),var(--rh));grid-auto-rows:var(--rh)}}
 @media(max-width:720px){body:not(.thumb):not(.browse) .fg.ph-custom{grid-auto-rows:var(--rh)}}
 /* Nothing gets highlighted by accident: only text being typed can be selected. */
 body.ps{-webkit-user-select:none;user-select:none}body.ps [contenteditable=true],body.ps [contenteditable=true] *{-webkit-user-select:text;user-select:text}body.ps img,body.ps svg,body.ps video{-webkit-user-drag:none;user-drag:none}

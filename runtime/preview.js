@@ -58,6 +58,9 @@
   var el = function (id) { return id && $('[data-b="' + id + '"]'); };
   var els = function () { return blk.map(el).filter(Boolean); };
   var onPhone = function () { return matchMedia('(max-width:720px)').matches; };
+  // Tablets are 721 to 1024px wide. What is moved there goes into the section's tablet layout, never the desktop one.
+  var onTab = function () { return matchMedia('(min-width:721px) and (max-width:1024px)').matches; };
+  var own = function (g) { return onTab() && g.classList.contains('tb-custom'); };
   var idOf = function (n) { return n.closest('[data-s]').dataset.s; };
   // A section with a shaped bottom edge (curve, slant, wave) reaches down into the top of the next section. That strip belongs
   // to the next section for pointing and clicking, so its outline, toolbar and settings stay within reach.
@@ -90,22 +93,24 @@
       /* Content has stretched some rows. Work on an even grid instead, and note where each block really is. */
       loose = t.some(function (x) { return x > rh * 1.3; }); if (loose) Y.push([from, from + rh]); else run(t, rg, from, Y); }
     i = Y.length ? Y[Y.length - 1][1] + rg : 0; while (Y.length < 620) { Y.push([i, i + rh]); i += rh + rg; }
-    return { g: g, p: p, auto: auto, loose: loose, rh: rh, rg: rg, n: n, X: X, Y: Y, o: p ? 0 : +g.style.getPropertyValue('--off') || 0, l: r.left + scrollX, t: r.top + scrollY };
+    var tab = !p && onTab();
+    return { g: g, p: p, tab: tab, k: p ? 'm' : tab && own(g) ? 'k' : '', auto: auto, loose: loose, rh: rh, rg: rg, n: n, X: X, Y: Y, o: p ? 0 : +g.style.getPropertyValue('--off') || 0, l: r.left + scrollX, t: r.top + scrollY };
   }
   // The index of the line nearest to v. k is 0 for where cells start and 1 for where they end.
   function near(L, k, v) { var b = 0; for (var i = 1; i < L.length; i++) if (Math.abs(L[i][k] - v) < Math.abs(L[b][k] - v)) b = i; return b; }
   function cell(b, G) {
     if (G.auto || G.loose) { var r = b.getBoundingClientRect(), l = r.left + scrollX - G.l, t = r.top + scrollY - G.t, x = near(G.X, 0, l), y = near(G.Y, 0, t); return { x: x - 1, y: y, w: Math.max(1, near(G.X, 1, l + r.width) - x + 1), h: Math.max(1, G.auto ? near(G.Y, 1, t + r.height) - y + 1 : Math.ceil((r.height - 3 + G.rg) / (G.rh + G.rg))) }; }
-    var v = function (k) { return +b.style.getPropertyValue('--' + (G.p ? 'm' : '') + k); }; return { x: v('x') - 2, y: v('y') - 1, w: v('w'), h: v('h') };
+    var v = function (k) { return +b.style.getPropertyValue('--' + G.k + k); }; return { x: v('x') - 2, y: v('y') - 1, w: v('w'), h: v('h') };
   }
   var box = function (G, c) { return { l: G.X[c.x + 1][0], t: G.Y[Math.max(0, c.y + G.o)][0], r: G.X[c.x + c.w][1], b: G.Y[Math.max(0, c.y + c.h - 1 + G.o)][1] }; };
   function commit(G, list) {
     var pos = {}; if (G.auto || G.loose) G.g.querySelectorAll('[data-b]').forEach(function (n) { pos[n.dataset.b] = cell(n, G); });
-    list.forEach(function (q) { var c = q.c; c.x = Math.max(-1, Math.min(G.n, c.x)); c.w = Math.max(1, Math.min(G.n + 1 - c.x, c.w)); c.y = Math.max(-G.o, c.y); c.h = Math.max(1, c.h); pos[q.b.dataset.b] = c; });
+    // On tablets a block stops at the top of the blocks, because moving the whole section's blocks down would change the desktop too.
+    list.forEach(function (q) { var c = q.c; c.x = Math.max(-1, Math.min(G.n, c.x)); c.w = Math.max(1, Math.min(G.n + 1 - c.x, c.w)); c.y = Math.max(G.tab ? 0 : -G.o, c.y); c.h = Math.max(1, c.h); pos[q.b.dataset.b] = c; });
     // A block placed above the others in a section that sits low: the rows stay exactly where they are seen, from the top.
     var bake = false; for (var k in pos) if (pos[k].y < 0) bake = true;
     if (bake) { G.g.querySelectorAll('[data-b]').forEach(function (n) { if (!pos[n.dataset.b]) pos[n.dataset.b] = cell(n, G); }); for (k in pos) pos[k].y += G.o; }
-    post({ type: 'blocks', id: idOf(G.g), phone: G.p, pos: pos, top: bake });
+    post({ type: 'blocks', id: idOf(G.g), phone: G.p, tablet: G.tab, pos: pos, top: bake });
   }
   // Blocks in a group are chosen together. A second click picks just the one.
   var mates = function (b) { var l = [b.dataset.b]; if (b.dataset.g) b.closest('.fg').querySelectorAll('[data-g="' + b.dataset.g + '"]').forEach(function (n) { if (n !== b) l.push(n.dataset.b); }); return l; };
@@ -117,12 +122,12 @@
   // rows and everything below it moves down by the same amount, so nothing overlaps and the rows stay even.
   var FIT = /^(heading|text|quote|button|social|section)$/, tries = {};
   function fitGrid(g, quiet) {
-    if (!g || onPhone() || innerWidth < 1000 || opts.thumb || opts.browse || drag || (editing && g.contains(editing))) return;
+    if (!g || onPhone() || (onTab() ? !own(g) : innerWidth < 1000) || opts.thumb || opts.browse || drag || (editing && g.contains(editing))) return;
     var G = geo(g); if (G.auto || G.loose) return; var kids = Array.prototype.filter.call(g.children, function (n) { return n.dataset.b; }), pos = {}, grow = [];
     kids.forEach(function (n) { var c = cell(n, G); pos[n.dataset.b] = c; if (FIT.test(n.dataset.k)) { var need = least(n, G); if (need > c.h) grow.push({ id: n.dataset.b, d: need - c.h }); } });
     if (!grow.length) return; var id = idOf(g); tries[id] = (tries[id] || 0) + 1; if (tries[id] > 6) return; setTimeout(function () { tries[id] = 0; }, 4000);
     grow.sort(function (a, b) { return pos[a.id].y - pos[b.id].y; }).forEach(function (q) { var p = pos[q.id], end = p.y + p.h; p.h += q.d; for (var k in pos) if (k !== q.id && pos[k].y >= end) pos[k].y += q.d; });
-    post({ type: 'blocks', id: id, phone: false, pos: pos, quiet: quiet });
+    post({ type: 'blocks', id: id, phone: false, tablet: G.tab, pos: pos, quiet: quiet });
   }
   var fitT = 0; function fitAll() { clearTimeout(fitT); fitT = setTimeout(function () { d.querySelectorAll('main .fg').forEach(function (g) { fitGrid(g, true); }); }, 120); }
   if (d.fonts && d.fonts.ready) d.fonts.ready.then(fitAll);
@@ -132,7 +137,7 @@
     d.querySelectorAll('.fg.vp-center,.fg.vp-end').forEach(function (g) {
       if (phone) { g.style.removeProperty('--off'); return; }
       var cs = getComputedStyle(g), gap = parseFloat(cs.rowGap) || 0, rh = parseFloat(cs.gridTemplateRows) || 0, min = parseFloat(cs.minHeight) || 0, used = 0;
-      Array.prototype.forEach.call(g.children, function (n) { var y = +n.style.getPropertyValue('--y'), h = +n.style.getPropertyValue('--h'); if (y && h) used = Math.max(used, y + h - 1); });
+      var k = own(g) ? 'k' : ''; Array.prototype.forEach.call(g.children, function (n) { var y = +n.style.getPropertyValue('--' + k + 'y'), h = +n.style.getPropertyValue('--' + k + 'h'); if (y && h) used = Math.max(used, y + h - 1); });
       var fit = rh ? Math.floor((min + gap) / (rh + gap)) : 0, spare = Math.max(0, fit - used);
       g.style.setProperty('--off', g.classList.contains('vp-end') ? spare : Math.floor(spare / 2));
     });
@@ -194,7 +199,7 @@
     hush = true; setTimeout(function () { hush = false; }, 60);
     if (q.mq) { if (!q.r) return; var ids = []; q.mq.querySelectorAll('[data-b]').forEach(function (n) { var r = n.getBoundingClientRect(), l = r.left + scrollX, t = r.top + scrollY; if (l < q.r.r && l + r.width > q.r.l && t < q.r.b && t + r.height > q.r.t) ids.push(n.dataset.b); }); return choose(ids, q.mq.dataset.s, { quiet: ids.length < 2 }); }
     if (q.phone) return post({ type: 'mrows', id: idOf(q.phone), rows: q.to || 0 });
-    if (q.rows) return q.to && post({ type: 'rows', id: idOf(q.G.g), rows: q.to }); if (!q.to) return frame();
+    if (q.rows) return q.to && post({ type: 'rows', id: idOf(q.G.g), rows: q.to, tablet: q.G.tab }); if (!q.to) return frame();
     choose(blk, idOf(q.G.g), { quiet: true }); if (q.h) commit(q.G, [{ b: q.b, c: q.to }]); else if (q.to[0] || q.to[1]) commit(q.G, q.list.map(function (n) { return { b: n.b, c: { x: n.c.x + q.to[0], y: n.c.y + q.to[1], w: n.c.w, h: n.c.h } }; })); else frame();
   }
   d.addEventListener('dragstart', function (e) { if (!opts.thumb) e.preventDefault(); });
