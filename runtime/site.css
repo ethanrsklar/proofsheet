@@ -587,7 +587,9 @@ html:has(.hd.shr){overflow-anchor:none}.hd.shr{transition:padding .25s,translate
 .hd.flo{position:absolute;inset:0 0 auto;background:none;box-shadow:none}.hd.flo.sticky{position:fixed}.hw>.hd.flo{position:absolute}.hw>.hd.flo.sticky{position:fixed}
 .hd.hg-gradient{background:linear-gradient(to bottom,var(--bg) 0%,color-mix(in srgb,var(--bg) 82%,transparent) 45%,transparent 100%);padding-bottom:calc(22px + 2.2em)}
 .hd.hg-adaptive{transition:color .3s}.hd.ondark{color:#fff}
-div:has(>.hd.flo,>.hw>.hd.flo)+main>.s:first-child>.in{padding-top:var(--hh,96px)}
+/* A header that floats needs room above the first section, unless a full-width cover photo opens the page: that runs up behind it, and only words at its top move down. */
+:is(.hd.flo,.hw:has(>.hd.flo),div:has(>.hd.flo,>.hw>.hd.flo))+main>.s:first-child{--top:var(--hh,96px)}:is(.hd.flo,.hw:has(>.hd.flo),div:has(>.hd.flo,>.hw>.hd.flo))+main>.s:first-child:not(:has(.fb.bl.br[style*="--y:1;"]>.nest>.h-cover.has-m))>.in{padding-top:var(--top)}
+:is(.hd.flo,.hw:has(>.hd.flo),div:has(>.hd.flo,>.hw>.hd.flo))+main>.s:first-child:has(.fb.bl.br[style*="--y:1;"]>.nest>.h-cover.has-m) .hero:is(.p-tl,.p-tc,.p-tr)>.ht{padding-top:calc(var(--top) + 1vw)}
 .hd.flo.ht-s,.hd.flo.ht-m,.hd.flo.ht-l{background-color:transparent}
 .js :is(.menu-open,.menu-closing) .hd.flo{color:var(--fg)}
 /* Links in the middle sit in the middle of the page, whatever the width of the name or the tools beside them */
