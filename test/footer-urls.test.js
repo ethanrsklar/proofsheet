@@ -133,3 +133,20 @@ test('a cover image sits in front of an embedded player until it is clicked', ()
   assert.match(h, /<button type="button" class="yt" data-src="https:\/\/www\.loom\.com\/embed\/abc" aria-label="Play Loom" style="aspect-ratio:16\/9"><img/);
   assert.ok(!/<iframe src="https:\/\/www\.loom/.test(h), 'the player waits behind the cover');
 });
+
+test('a cover or background can have its own picture or video on phones, and each device loads only its own', async () => {
+  const { webId } = await import('../shared/util.js');
+  for (const [u, id] of [['https://vimeo.com/manage/videos/76979871/9f8e7d6c5b', 'vm:76979871:9f8e7d6c5b'], ['https://player.vimeo.com/video/76979871?badge=0&h=abc123def', 'vm:76979871:abc123def'], ['https://vimeo.com/showcase/123456/video/76979871', 'vm:76979871'], ['https://vimeo.com/user12345', '']]) assert.equal(webId(u), id, u);
+  const media = { v1: { id: 'v1', kind: 'video', name: 'wide.mp4', w: 1920, h: 1080, mime: 'video/mp4', ext: 'mp4' }, v2: { id: 'v2', kind: 'video', name: 'tall.mp4', w: 1080, h: 1920, mime: 'video/mp4', ext: 'mp4' } };
+  const doc = cleanDoc({ title: 'B', media, pages: [{ title: 'Home', sections: [
+    { type: 'free', style: { image: 'yt:aqz-KE-bpKQ', mimage: 'vm:76979871' }, blocks: [{ kind: 'heading', words: 'A', x: 0, y: 0, w: 8, h: 2 }] },
+    { type: 'hero', variant: 'cover', heading: 'Hi', media: 'v1', mmedia: 'v2' },
+    { type: 'free', style: { image: 'v1' }, blocks: [{ kind: 'heading', words: 'B', x: 0, y: 0, w: 8, h: 2 }] }] }] });
+  const h = renderPage(makeCtx({ doc, page: doc.pages[0], isStatic: true, media }), {});
+  assert.match(h, /<div data-dev="d" class="wv" data-wv="youtube"/); assert.match(h, /<div data-dev="m" class="wv" data-wv="vimeo"/);
+  assert.match(h, /<video data-dev="d" data-src="[^"]*v1[^"]*" autoplay muted loop playsinline>/); assert.match(h, /<video data-dev="m" data-src="[^"]*v2[^"]*" autoplay muted loop playsinline>/);
+  assert.match(h, /<div class="bgi"><video src="[^"]*v1/, 'without a phone version nothing changes');
+  const e = renderPage(makeCtx({ doc, page: doc.pages[0], edit: true, media }), {});
+  assert.match(e, /<video data-dev="m" src="/, 'the editor plays both, and shows the one for its width');
+  assert.match(e, /<img data-vt="https:\/\/vimeo\.com\/api\/oembed\.json/, 'the editor shows a Vimeo still');
+});

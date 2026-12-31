@@ -47,6 +47,11 @@
     d.addEventListener('DOMContentLoaded', function () {
       var ws = d.querySelectorAll('.wv[data-src]'); if (!ws.length) return; post({ type: 'still' });
       Array.prototype.forEach.call(ws, function (v) { var id = /\/embed\/([\w-]{11})/.exec(v.dataset.src); if (id && !v.querySelector('img')) { var i = d.createElement('img'); i.src = 'https://i.ytimg.com/vi/' + id[1] + '/hqdefault.jpg'; i.alt = ''; v.appendChild(i); } });
+      // Vimeo has no still at a fixed address, so its oEmbed answer gives one.
+      Array.prototype.forEach.call(ws, function (v) {
+        var vm = /player\.vimeo\.com\/video\/(\d+)(?:\?h=(\w+))?/.exec(v.dataset.src); if (!vm || v.querySelector('img')) return;
+        fetch('https://vimeo.com/api/oembed.json?width=1280&url=' + encodeURIComponent('https://vimeo.com/' + vm[1] + (vm[2] ? '/' + vm[2] : ''))).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { if (!j.thumbnail_url || v.querySelector('img')) return; var i = d.createElement('img'); i.src = j.thumbnail_url; i.alt = ''; i.setAttribute('data-vt', ''); v.appendChild(i); }).catch(function () {});
+      });
     });
     w.addEventListener('submit', function (e) { if (e.defaultPrevented) return; e.preventDefault(); note('This is a preview, so nothing was sent.'); });
     // YouTube and Vimeo need more access than this frame has, so Preview plays their videos on top of it.

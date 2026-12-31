@@ -2,7 +2,7 @@
 import { esc, safeUrl, slugify, uid, isHex, getPath, isTz, allSections, wordsOf, webVideo, WEB_ID } from './util.js';
 import { cleanRich, plain } from './sanitize.js';
 import { cleanTheme, cleanField, themeCss, readableOn, contrast, scheme, mix } from './theme.js';
-import { SECTIONS, cleanSection, cleanFields, clip } from './sections.js';
+import { SECTIONS, cleanSection, cleanFields, clip, devices } from './sections.js';
 import { wrap } from './grid.js';
 import { COLLECTIONS, GROUPS, itemTop, itemEnd, isLive, accessOf, pathOf, parentOf, usesStore, jsonLd } from './collections.js';
 import { cleanLocks } from './locks.js';
@@ -197,7 +197,7 @@ export function renderSection(s, c, i) {
   if (st.edge !== 'none') css = css ? css.replace('style="', `style="z-index:${120 - i};`) : ` style="z-index:${120 - i}"`;
   const fx = st.fx && st.fx !== 'none' ? `<div class="fx fx-${st.fx}" aria-hidden="true"><i></i><b></b></div>` : '';
   // data-section-id and the block ids below are fixed for the life of a section or block, so custom CSS can target them.
-  return `<section class="${cls}" data-section-id="${esc(s.id)}"${st.anchor ? ` id="${esc(st.anchor)}"` : ''}${c.edit ? ` data-s="${s.id}" data-label="${esc(d.label)}"` : ''}${css}>${pic ? `<div class="bgi">${pic.kind === 'video' ? clip(c, pic) : c.img(pic, { r: '', eager: i === 0 })}${st.dim ? `<i style="opacity:${st.dim / 100}"></i>` : ''}</div>` : ''}${fx}<div class="in">${inner || `<div class="ph"><span>${esc(d.label)}</span></div>`}</div></section>`;
+  return `<section class="${cls}" data-section-id="${esc(s.id)}"${st.anchor ? ` id="${esc(st.anchor)}"` : ''}${c.edit ? ` data-s="${s.id}" data-label="${esc(d.label)}"` : ''}${css}>${pic ? `<div class="bgi">${devices(c, pic, c.media(st.mimage), (x) => (x.kind === 'video' ? clip(c, x) : c.img(x, { r: '', eager: i === 0 })))}${st.dim ? `<i style="opacity:${st.dim / 100}"></i>` : ''}</div>` : ''}${fx}<div class="in">${inner || `<div class="ph"><span>${esc(d.label)}</span></div>`}</div></section>`;
 }
 
 const socials = (c) => {

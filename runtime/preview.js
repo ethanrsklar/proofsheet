@@ -45,6 +45,14 @@
   }
 
   // headings set to fill the width
+  // Vimeo stills come from Vimeo's oEmbed answer, fetched once per video while the editor shows it.
+  var vt = {};
+  function stills() {
+    d.querySelectorAll('img[data-vt]:not([src])').forEach(function (i) {
+      var u = i.getAttribute('data-vt'); vt[u] = vt[u] || fetch(u).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { return j.thumbnail_url || ''; }).catch(function () { return ''; });
+      vt[u].then(function (src) { if (src && i.isConnected) i.src = src; });
+    });
+  }
   function fit() { d.querySelectorAll('.sz-fit,.fbig').forEach(function (h) { var p = h.parentNode, cs = getComputedStyle(p), w = p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); h.style.fontSize = '100px'; h.style.display = 'inline-block'; var k = h.offsetWidth; h.style.display = ''; if (k && w) h.style.fontSize = Math.min(100 * w / k * 0.995, innerHeight * 0.5) + 'px'; }); }
   addEventListener('resize', fit); if (d.fonts) d.fonts.addEventListener('loadingdone', fit);
 
@@ -243,7 +251,7 @@
     sel = m.selected || null;
     if (page) scrollTo(0, 0);
     if (m.scroll) { var t = bySid(m.scroll) || el(m.scroll); if (t) t.scrollIntoView({ block: 'nearest' }); }
-    if (!drag) blk = m.blocks || []; fit(); offset(); room(); outline(); frame(); requestAnimationFrame(function () { offset(); room(); outline(); frame(); }); fitAll();
+    if (!drag) blk = m.blocks || []; stills(); fit(); offset(); room(); outline(); frame(); requestAnimationFrame(function () { offset(); room(); outline(); frame(); }); fitAll();
   }
   // Plays a block's animation once on the canvas, the way it plays on the published site.
   addEventListener('message', function (e) {

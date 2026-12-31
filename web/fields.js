@@ -8,10 +8,16 @@ import { DEMO } from '../shared/demo.js';
 import { uid, webId, webVideo } from '../shared/util.js';
 import { variantsOf, COLLECTIONS } from '../shared/collections.js';
 
+// Vimeo stills, from Vimeo's oEmbed answer, once each.
+const vimeoStill = {}, vimeoAsk = {};
+function useVimeoStill(w) {
+  const [, tick] = useState(0);
+  useEffect(() => { if (!w?.oembed || vimeoStill[w.oembed]) return; (vimeoAsk[w.oembed] ||= fetch(w.oembed).then((r) => (r.ok ? r.json() : {})).then((j) => { if (j.thumbnail_url) vimeoStill[w.oembed] = j.thumbnail_url; }).catch(() => {})).then(() => tick((n) => n + 1)); }, [w?.oembed]);
+}
 export function thumbUrl(id, media, siteId) {
   if (!id) return null;
   if (id.startsWith('demo:')) { const d = DEMO[id.slice(5)]; return d && `${BASE}/_ps/demo/${id.slice(5)}-${d.widths[0]}.webp`; }
-  const w = webVideo(id); if (w) return w.poster || null;
+  const w = webVideo(id); if (w) return w.poster || vimeoStill[w.oembed] || null;
   const m = media[id]; return m && m.kind === 'image' ? mediaFrom(m, siteId).src(480) : null;
 }
 
@@ -49,7 +55,7 @@ export function VideoLink({ onAdd }) {
   return html`<div class="vlk"><input type="text" inputmode="url" aria-label="YouTube or Vimeo link" placeholder="Or paste a YouTube or Vimeo link" value=${t} onInput=${(e) => { const x = e.target.value, i = webId(x.trim()); if (i && e.inputType === 'insertFromPaste') { setT(''); onAdd(i); } else setT(x); }} onKeyDown=${(e) => { if (e.key === 'Enter' && id) { e.preventDefault(); setT(''); onAdd(id); } }} />${id && html`<button type="button" class="b sm" onClick=${() => { setT(''); onAdd(id); }}>Use video</button>`}${bad && html`<small>That is not a link to one YouTube or Vimeo video.</small>`}</div>`;
 }
 export function MediaField({ f, v, set, c }) {
-  const web = webVideo(v), u = thumbUrl(v, c.media, c.siteId), m = web || c.media[v], films = f.accept === 'visual' || !f.accept;
+  const web = webVideo(v); useVimeoStill(web); const u = thumbUrl(v, c.media, c.siteId), m = web || c.media[v], films = f.accept === 'visual' || !f.accept;
   const pick = () => c.pickMedia({ accept: f.accept || 'visual' }).then((r) => r && set(r[0]));
   return html`<${Wrap} f=${f} group><div class="med">${v ? html`<button type="button" class="mth" onClick=${pick} aria-label=${'Change ' + f.label.toLowerCase()}>${u ? html`<img src=${u} alt="" />` : html`<span>${m ? m.name : 'File removed'}</span>`}</button><div><button type="button" class="b ghost sm" onClick=${pick}>Change</button><button type="button" class="b ghost sm" onClick=${() => set('')}>Remove</button>${web && html`<a class="b ghost sm" href=${web.page} target="_blank" rel="noopener">Watch</a>`}${u && !web && c.setFocus && html`<button type="button" class="b ghost sm" onClick=${() => c.setFocus(v, u)}>Focal point</button>`}${m?.kind === 'image' && c.editImage && m.ext !== 'svg' && html`<button type="button" class="b ghost sm" onClick=${() => c.editImage(m).then((id) => id && set(id))}>Edit image</button>`}</div>` : html`<button type="button" class="b ghost full" onClick=${pick}>Choose ${f.accept === 'audio' ? 'audio' : f.accept === 'video' ? 'a video' : 'a file'}</button>`}</div>${films && !v && html`<${VideoLink} onAdd=${set} />`}<//>`;
 }

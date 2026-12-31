@@ -49,8 +49,10 @@ export function embedInfo(url) {
   if ((m = u.match(/^https?:\/\/(?:www\.|m\.|music\.)?(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/i))) {
     return { type: 'youtube', src: `https://www.youtube-nocookie.com/embed/${m[1]}`, poster: `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` };
   }
-  if ((m = u.match(/^https?:\/\/(?:www\.|player\.)?vimeo\.com\/(?:video\/|channels\/\w+\/)?(\d+)(?:\/(\w+)|\?h=(\w+))?/i))) {
-    const h = m[2] || m[3];
+  // Any Vimeo address with the video's number: vimeo.com/123, /123/hash, player links, channels, groups, showcases, albums and
+  // the vimeo.com/manage/videos/123 links from a Vimeo account. Unlisted videos carry a hash, after a slash or as ?h= anywhere.
+  if ((m = u.match(/^https?:\/\/(?:www\.|player\.)?vimeo\.com\/(?:(?:video|channels\/[\w-]+|groups\/[\w-]+\/videos|showcase\/\d+\/video|album\/\d+\/video|manage\/videos)\/)?(\d{3,})(?:\/([0-9a-f]{6,}))?(?=[/?#]|$)/i))) {
+    const h = m[2] || (u.match(/[?&]h=([0-9a-f]+)/i) || [])[1];
     return { type: 'vimeo', src: `https://player.vimeo.com/video/${m[1]}${h ? `?h=${h}` : ''}` };
   }
   if ((m = u.match(/^https?:\/\/open\.spotify\.com\/(?:intl-\w+\/)?(track|album|playlist|artist|episode|show)\/(\w+)/i))) {
@@ -70,9 +72,12 @@ export function webId(url) {
   const e = embedInfo(url), m = e && /\/(?:embed|video)\/([\w-]+)(?:\?h=(\w+))?/.exec(e.src); if (!m) return '';
   return e.type === 'youtube' ? (/\/shorts\//i.test(url) ? 'ys:' : 'yt:') + m[1] : e.type === 'vimeo' ? `vm:${m[1]}${m[2] ? ':' + m[2] : ''}` : '';
 }
+// Vimeo backgrounds use the muted, looping, autoplaying player rather than background=1, which Vimeo refuses outright for
+// videos on free and Basic accounts. On paid accounts controls=0 hides the player's controls just as background mode does.
+// oembed is where Vimeo answers with the video's still, shown in the editor and Preview, which can't play it.
 export function webVideo(id) {
   if (!WEB_ID.test(id || '')) return null; const [k, v, h] = id.split(':'), tall = k === 'ys', base = { id, kind: 'video', widths: [], alt: '', tall, w: tall ? 9 : 16, h: tall ? 16 : 9 };
-  if (k === 'vm') { const src = `https://player.vimeo.com/video/${v}?${h ? `h=${h}&` : ''}`; return { ...base, web: 'vimeo', name: 'Vimeo video', poster: '', page: `https://vimeo.com/${v}${h ? '/' + h : ''}`, embed: `https://player.vimeo.com/video/${v}${h ? `?h=${h}` : ''}`, loop: src + 'background=1&dnt=1', src: () => `https://vimeo.com/${v}${h ? '/' + h : ''}` }; }
+  if (k === 'vm') { const src = `https://player.vimeo.com/video/${v}?${h ? `h=${h}&` : ''}`; return { ...base, web: 'vimeo', name: 'Vimeo video', poster: '', page: `https://vimeo.com/${v}${h ? '/' + h : ''}`, embed: `https://player.vimeo.com/video/${v}${h ? `?h=${h}` : ''}`, loop: src + 'autoplay=1&muted=1&loop=1&autopause=0&playsinline=1&controls=0&title=0&byline=0&portrait=0&dnt=1', oembed: `https://vimeo.com/api/oembed.json?width=1280&url=${encodeURIComponent(`https://vimeo.com/${v}${h ? '/' + h : ''}`)}`, src: () => `https://vimeo.com/${v}${h ? '/' + h : ''}` }; }
   const page = tall ? `https://www.youtube.com/shorts/${v}` : `https://www.youtube.com/watch?v=${v}`, embed = `https://www.youtube-nocookie.com/embed/${v}`;
   return { ...base, web: 'youtube', name: 'YouTube video', poster: `https://i.ytimg.com/vi/${v}/hqdefault.jpg`, page, embed, loop: `${embed}?autoplay=1&mute=1&controls=0&loop=1&playlist=${v}&playsinline=1&rel=0&disablekb=1&fs=0&iv_load_policy=3&enablejsapi=1`, src: () => page };
 }

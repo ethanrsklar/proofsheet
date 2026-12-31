@@ -86,7 +86,7 @@ test('a YouTube or Vimeo link works wherever a picture or video does', () => {
   for (const bad of ['yt:"onload="x', 'vm:1:"><script>', 'yt:short', '__proto__']) assert.equal(webVideo(bad), null);
   const yt = 'yt:' + id, d = cleanDoc({ title: 'T', pages: [{ id: 'homehome', kind: 'page', title: 'Home', slug: 'home', sections: [newSection('hero', { media: yt }), { ...newSection('text'), style: { image: 'vm:76979871:abc' } }, newSection('gallery', { images: [{ id: 'a', media: yt }] }), newSection('tiles', { items: [{ title: 'x', media: yt }] }), newSection('projects', { items: [{ title: 'x', media: yt }] }), newSection('video', { items: [{ url: 'https://youtu.be/' + id }, { url: 'https://youtu.be/' + id, loop: true }] }), newSection('hero', { media: 'yt:"><script>' })] }] });
   const h = renderPage(makeCtx({ doc: d, page: d.pages[0] }));
-  assert.equal(h.match(/class="wv"/g).length, 5); assert.equal(h.match(/class="yt"/g).length, 2); assert.doesNotMatch(h, /<video|"><script>"/); assert.match(h, /data-wv="vimeo" data-src="https:\/\/player\.vimeo\.com\/video\/76979871\?h=abc&amp;background=1/);
+  assert.equal(h.match(/class="wv"/g).length, 5); assert.equal(h.match(/class="yt"/g).length, 2); assert.doesNotMatch(h, /<video|"><script>"/); assert.match(h, /data-wv="vimeo" data-src="https:\/\/player\.vimeo\.com\/video\/76979871\?h=abc&amp;autoplay=1&amp;muted=1&amp;loop=1&amp;autopause=0&amp;playsinline=1&amp;controls=0/); assert.doesNotMatch(h, /background=1/);
   assert.doesNotMatch(h, /wvt/); assert.match(renderPage(makeCtx({ doc: d, page: d.pages[0], edit: true })), /wvt/); assert.deepEqual(cleanDoc(d), d);
 });
 

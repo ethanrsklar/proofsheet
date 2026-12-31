@@ -211,7 +211,8 @@ function boot() {
       if (yt) { clearInterval(poll); if (m.event === 'onError') return f.remove(); if (m.info && m.info.playerState === 1) show();
         // Visitors can't pause a background video, so a pause while the page is on screen came from the browser: play on.
         if (m.info && m.info.playerState === 2 && !d.hidden) setTimeout(go, 300); return; }
-      if (m.event === 'error') return f.remove(); if (m.event === 'ready') say({ method: 'addEventListener', value: 'play' }); if (m.event === 'play') show();
+      if (m.event === 'error') return f.remove(); if (m.event === 'ready') { say({ method: 'addEventListener', value: 'play' }); say({ method: 'addEventListener', value: 'pause' }); go(); }
+      if (m.event === 'play') show(); if (m.event === 'pause' && !d.hidden) setTimeout(go, 300);
     });
     w.appendChild(f);
   }
@@ -222,6 +223,12 @@ function boot() {
     $$('video[autoplay][muted]').forEach(function (v) { if (v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } });
     wakes.forEach(function (fn) { fn(); });
   }
+  // A cover or background with its own phone video: only the one on screen gets its address, so each device downloads one.
+  var phoneMq = matchMedia('(max-width:720px)');
+  function pickDev() {
+    $$('video[data-dev][data-src]').forEach(function (v) { if (v.getAttribute('data-dev') === (phoneMq.matches ? 'm' : 'd') && !v.getAttribute('src')) { v.src = v.dataset.src; var p = v.play(); if (p && p.catch) p.catch(function () {}); } });
+  }
+  pickDev(); if (phoneMq.addEventListener) phoneMq.addEventListener('change', pickDev); else if (phoneMq.addListener) phoneMq.addListener(pickDev);
   d.addEventListener('visibilitychange', wake); addEventListener('pageshow', function (e) { if (e.persisted) wake(); }); addEventListener('focus', wake);
   if (!calm && !window.PS_STILL) {
     var films = $$('.wv[data-src]'), fo = 'IntersectionObserver' in window && new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { fo.unobserve(e.target); film(e.target); } }); }, { rootMargin: '200px' });

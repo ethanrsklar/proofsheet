@@ -569,7 +569,7 @@ html:has(.hd.shr){overflow-anchor:none}.hd.shr{transition:padding .25s,translate
 .acct h3,.acct .h3{margin-bottom:.8em!important}.acct p+p,.acct form+p{margin-top:1em!important}.gate>*+*{margin-top:.9em!important}
 @media(max-width:860px){.hd .mb{order:4}.hd .tools~nav,.hd nav{order:5}}
 /* YouTube and Vimeo videos used as pictures: a still first, then the player, sized to cover the box */
-.wv{--r:1.7778;position:relative;width:100%;height:100%;overflow:hidden;container-type:size;background:#000;pointer-events:none}.wv.tall{--r:.5625}.wv>img{position:absolute;inset:0;width:100%;height:100%!important;max-width:none;object-fit:cover;scale:1.36}.wv.own>img{scale:1}
+.wv{--r:1.7778;position:relative;width:100%;height:100%;overflow:hidden;container-type:size;background:#000;pointer-events:none}.wv.tall{--r:.5625}.wv>img{position:absolute;inset:0;width:100%;height:100%!important;max-width:none;object-fit:cover;scale:1.36}.wv.own>img,.wv>img[data-vt]{scale:1}
 @container (min-aspect-ratio:1/1){.tall>img{scale:2.4}}
 .ps .wv>iframe{position:absolute;left:50%;top:50%;translate:-50% -50%;width:max(100cqw,100cqh*var(--r));height:max(100cqh,100cqw/var(--r));max-width:none;border:0;opacity:0;transition:opacity .7s}.ps .wv>iframe.on{opacity:1}
 .wvt{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.62);color:#fff;font:500 12px/1.3 system-ui,sans-serif;letter-spacing:0;text-transform:none;padding:5px 9px;border-radius:4px;z-index:1}.fb-image .im>.wv{height:100%}
@@ -742,3 +742,6 @@ html:not(.js) .ldr,.ps-ld .ldr{display:none}
 /* A cover that links out to a video on another site: a small corner mark says it leaves the page. */
 .vout{color:inherit;text-decoration:none}
 .vx{position:absolute;top:10px;right:10px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 7h8v8M17 7 7 17'/%3E%3C/svg%3E") center/14px no-repeat}
+
+/* A background or cover with its own picture or video on phones: data-dev="d" shows on wider screens, data-dev="m" on phones. */
+@media(max-width:720px){[data-dev="d"]{display:none!important}}@media(min-width:721px){[data-dev="m"]{display:none!important}}

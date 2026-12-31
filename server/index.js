@@ -50,7 +50,7 @@ server.use('/web', express.static(path.join(ROOT, 'web'), web));
 server.use('/shared', express.static(path.join(ROOT, 'shared'), web));
 server.get('/vendor/preact.js', (_, res) => res.sendFile(path.join(ROOT, 'node_modules/htm/preact/standalone.module.js'), { dotfiles: 'allow' }));
 server.get('/preview', (_, res) => res.set({
-  'Content-Security-Policy': `sandbox allow-scripts; default-src 'none'; script-src ${config.baseUrl}/_ps/; style-src ${config.baseUrl}/_ps/ 'unsafe-inline'; font-src ${config.baseUrl}; img-src ${config.baseUrl} https://i.ytimg.com data:; media-src ${config.baseUrl}; frame-ancestors 'self'`
+  'Content-Security-Policy': `sandbox allow-scripts; default-src 'none'; script-src ${config.baseUrl}/_ps/; style-src ${config.baseUrl}/_ps/ 'unsafe-inline'; font-src ${config.baseUrl}; img-src ${config.baseUrl} https://i.ytimg.com https://i.vimeocdn.com data:; connect-src https://vimeo.com; media-src ${config.baseUrl}; frame-ancestors 'self'`
 }).type('html').send(preview));
 // The Preview button. It runs the site's own scripts and custom code, so it is sandboxed away from the editor and its sign-in.
 server.get('/live-preview', (_, res) => res.set({
@@ -60,7 +60,7 @@ server.get('/robots.txt', (_, res) => res.type('text').send('User-agent: *\nDisa
 server.use((req, res, next) => {
   if (req.method !== 'GET' || /\.\w+$/.test(req.path)) return next();
   res.set({
-    'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i.ytimg.com; media-src 'self' blob:; font-src 'self'; connect-src 'self'; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i.ytimg.com https://i.vimeocdn.com; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://vimeo.com; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
     'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'Cache-Control': 'no-cache', ...(config.scheme === 'https' ? { 'Strict-Transport-Security': 'max-age=31536000' } : {})
   }).type('html').send(html);
 });
