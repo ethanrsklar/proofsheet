@@ -53,6 +53,11 @@
       vt[u].then(function (src) { if (src && i.isConnected) i.src = src; });
     });
   }
+  // As on the site: a first section as tall as the screen leaves room for a header above it that is not floating over it.
+  function screenTop() {
+    var m = d.querySelector('main'), f = m && m.firstElementChild; if (!f || !f.classList.contains('scr')) return;
+    f.style.removeProperty('--scr-top'); var top = f.getBoundingClientRect().top + scrollY; if (top > 0 && top < innerHeight / 2) f.style.setProperty('--scr-top', Math.round(top) + 'px');
+  }
   function fit() { d.querySelectorAll('.sz-fit,.fbig').forEach(function (h) { var p = h.parentNode, cs = getComputedStyle(p), w = p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); h.style.fontSize = '100px'; h.style.display = 'inline-block'; var k = h.offsetWidth; h.style.display = ''; if (k && w) h.style.fontSize = Math.min(100 * w / k * 0.995, innerHeight * 0.5) + 'px'; }); }
   addEventListener('resize', fit); if (d.fonts) d.fonts.addEventListener('loadingdone', fit);
 
@@ -140,16 +145,10 @@
   var fitT = 0; function fitAll() { clearTimeout(fitT); fitT = setTimeout(function () { d.querySelectorAll('main .fg').forEach(function (g) { fitGrid(g, true); }); }, 120); }
   if (d.fonts && d.fonts.ready) d.fonts.ready.then(fitAll);
   // Blocks in a screen-filling section sit in the middle or at the bottom by whole rows, so every cell stays the same size.
-  function offset() {
-    var phone = matchMedia('(max-width:720px)').matches;
-    d.querySelectorAll('.fg.vp-center,.fg.vp-end').forEach(function (g) {
-      if (phone) { g.style.removeProperty('--off'); return; }
-      var cs = getComputedStyle(g), gap = parseFloat(cs.rowGap) || 0, rh = parseFloat(cs.gridTemplateRows) || 0, min = parseFloat(cs.minHeight) || 0, used = 0;
-      var k = own(g) ? 'k' : ''; Array.prototype.forEach.call(g.children, function (n) { var y = +n.style.getPropertyValue('--' + k + 'y'), h = +n.style.getPropertyValue('--' + k + 'h'); if (y && h) used = Math.max(used, y + h - 1); });
-      var fit = rh ? Math.floor((min + gap) / (rh + gap)) : 0, spare = Math.max(0, fit - used);
-      g.style.setProperty('--off', g.classList.contains('vp-end') ? spare : Math.floor(spare / 2));
-    });
-  }
+  // Blocks set to sit in the middle or at the bottom of a section are placed by the grid itself (see site.css), exactly,
+  // rather than moved down by whole rows, so this only clears a shift left by an older page.
+  function offset() { d.querySelectorAll('.fg').forEach(function (g) { if (g.style.getPropertyValue('--off')) g.style.removeProperty('--off'); }); }
+
   function room() { var f = $('.hd.flo'); if (f) d.documentElement.style.setProperty('--hh', f.offsetHeight + 'px'); }
   function choose(ids, sid, o) { blk = ids; sel = sid; outline(); frame(); post(Object.assign({ type: 'select', id: sid, block: ids.length === 1 ? ids[0] : '', blocks: ids }, o)); }
   // The grid is drawn as separate cells, like a contact sheet, whenever its section is chosen, while a block moves, and on
@@ -161,7 +160,7 @@
     // Inside the grid, ahead of the blocks, so the cells sit behind what is on the page.
     if (gl.parentNode !== g) g.insertBefore(gl, g.firstChild); gl.style.cssText = 'display:block;left:0;top:0;width:' + r.width + 'px;height:' + h + 'px';
     var j = 0; for (; j < G.Y.length && G.Y[j][1] <= h + 1; j++) for (var i = 1; i <= G.n; i++) o += '<i style="left:' + G.X[i][0] + 'px;top:' + G.Y[j][0] + 'px;width:' + (G.X[i][1] - G.X[i][0]) + 'px;height:' + (G.Y[j][1] - G.Y[j][0]) + 'px"></i>';
-    var z = drag && drag.on && drag.z; if (z) { var cx = (G.X[1][0] + G.X[G.n][1]) / 2, cy = j ? (G.Y[0][0] + G.Y[j - 1][1]) / 2 : h / 2;
+    var z = drag && drag.on && drag.z; if (z) { var cx = (G.X[1][0] + G.X[G.n][1]) / 2, cy = h / 2; // the middle of the section's grid, which holds only the used rows when they are centered
       if (Math.abs((z.l + z.r) / 2 - cx) < 1.5) o += '<u class="cv" style="left:' + cx + 'px"></u>';
       if (Math.abs((z.t + z.b) / 2 - cy) < 1.5) o += '<u class="ch" style="top:' + cy + 'px"></u>'; }
     gl.innerHTML = o; gl.classList.toggle('strong', !!(drag && drag.on));
@@ -251,7 +250,7 @@
     sel = m.selected || null;
     if (page) scrollTo(0, 0);
     if (m.scroll) { var t = bySid(m.scroll) || el(m.scroll); if (t) t.scrollIntoView({ block: 'nearest' }); }
-    if (!drag) blk = m.blocks || []; stills(); fit(); offset(); room(); outline(); frame(); requestAnimationFrame(function () { offset(); room(); outline(); frame(); }); fitAll();
+    if (!drag) blk = m.blocks || []; stills(); screenTop(); fit(); offset(); room(); outline(); frame(); requestAnimationFrame(function () { offset(); room(); outline(); frame(); }); fitAll();
   }
   // Plays a block's animation once on the canvas, the way it plays on the published site.
   addEventListener('message', function (e) {

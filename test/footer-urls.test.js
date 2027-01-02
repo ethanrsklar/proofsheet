@@ -143,10 +143,28 @@ test('a cover or background can have its own picture or video on phones, and eac
     { type: 'hero', variant: 'cover', heading: 'Hi', media: 'v1', mmedia: 'v2' },
     { type: 'free', style: { image: 'v1' }, blocks: [{ kind: 'heading', words: 'B', x: 0, y: 0, w: 8, h: 2 }] }] }] });
   const h = renderPage(makeCtx({ doc, page: doc.pages[0], isStatic: true, media }), {});
-  assert.match(h, /<div data-dev="d" class="wv" data-wv="youtube"/); assert.match(h, /<div data-dev="m" class="wv" data-wv="vimeo"/);
-  assert.match(h, /<video data-dev="d" data-src="[^"]*v1[^"]*" autoplay muted loop playsinline>/); assert.match(h, /<video data-dev="m" data-src="[^"]*v2[^"]*" autoplay muted loop playsinline>/);
+  assert.match(h, /<div data-dev="dt" class="wv" data-wv="youtube"/); assert.match(h, /<div data-dev="m" class="wv" data-wv="vimeo"/);
+  assert.match(h, /<video data-dev="dt" data-src="[^"]*v1[^"]*" autoplay muted loop playsinline>/); assert.match(h, /<video data-dev="m" data-src="[^"]*v2[^"]*" autoplay muted loop playsinline>/);
   assert.match(h, /<div class="bgi"><video src="[^"]*v1/, 'without a phone version nothing changes');
   const e = renderPage(makeCtx({ doc, page: doc.pages[0], edit: true, media }), {});
   assert.match(e, /<video data-dev="m" src="/, 'the editor plays both, and shows the one for its width');
   assert.match(e, /<img data-vt="https:\/\/vimeo\.com\/api\/oembed\.json/, 'the editor shows a Vimeo still');
+});
+
+test('a background can have its own tablet version as well as a phone one', () => {
+  const media = { v1: { id: 'v1', kind: 'video', name: 'w.mp4', w: 1920, h: 1080, mime: 'video/mp4', ext: 'mp4' }, v2: { id: 'v2', kind: 'video', name: 't.mp4', w: 1080, h: 1350, mime: 'video/mp4', ext: 'mp4' }, v3: { id: 'v3', kind: 'video', name: 'p.mp4', w: 1080, h: 1920, mime: 'video/mp4', ext: 'mp4' } };
+  const sec = (st) => ({ type: 'free', style: st, blocks: [{ kind: 'heading', words: 'A', x: 0, y: 0, w: 8, h: 2 }] });
+  const doc = cleanDoc({ title: 'B', media, pages: [{ title: 'Home', sections: [sec({ image: 'v1', timage: 'v2', mimage: 'v3' }), sec({ image: 'v1', timage: 'v2' })] }] });
+  const h = renderPage(makeCtx({ doc, page: doc.pages[0], isStatic: true, media }), {});
+  assert.match(h, /<video data-dev="d" data-src="[^"]*v1[^"]*"[^>]*><\/video><video data-dev="t" data-src="[^"]*v2[^"]*"[^>]*><\/video><video data-dev="m" data-src="[^"]*v3/);
+  assert.match(h, /<video data-dev="dm" data-src="[^"]*v1[^"]*"[^>]*><\/video><video data-dev="t" data-src="[^"]*v2/, 'without a phone version, phones show the main one');
+});
+
+test('a section can be as tall as the screen, with its content at the top, middle or bottom', () => {
+  const doc = cleanDoc({ title: 'S', pages: [{ title: 'Home', sections: [{ type: 'free', rows: 30, fill: 80, vpos: 'center', style: { screen: true, spos: 'end' }, blocks: [{ kind: 'heading', words: 'A', x: 0, y: 0, w: 8, h: 2 }] }, { type: 'free', rows: 4, blocks: [{ kind: 'heading', words: 'B', x: 0, y: 0, w: 8, h: 2 }] }] }] });
+  assert.equal(doc.pages[0].sections[1].style.screen, false);
+  const h = renderPage(makeCtx({ doc, page: doc.pages[0], isStatic: true }), {});
+  assert.match(h, /<section class="[^"]*\bscr scr-end\b/);
+  assert.ok(!/class="fg[^"]*\bfill\b/.test(h), 'the screen setting takes over from the section height');
+  assert.equal((h.match(/ scr scr-/g) || []).length, 1);
 });

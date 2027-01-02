@@ -193,11 +193,11 @@ export function renderSection(s, c, i) {
     const fg = readableOn(st.bg, t.fg, t.bg);
     css = ` style="${scheme(st.bg, fg, contrast(t.accent, st.bg) >= 3 ? t.accent : fg, mix(st.bg, fg, 0.08))}"`;
   }
-  const cls = ['s', 's-' + s.type, st.scheme !== 'base' ? 'sc-' + st.scheme : '', 'w-' + st.width, 'al-' + st.align, st.room ? 'pt-' + st.padTop : 'tight', st.room ? 'pb-' + st.padBottom : '', st.line ? 'ln' : '', st.edge !== 'none' ? 'eg eg-' + st.edge : '', pic ? `has-bg ink-${st.ink}${st.still ? ' still' : ''} lk-${st.look}${st.kb && !st.still ? ' bkb' : ''}` : '', st.show !== 'all' ? 'on-' + st.show : '', s.hidden ? 'is-hidden' : ''].filter(Boolean).join(' ');
+  const cls = ['s', 's-' + s.type, st.scheme !== 'base' ? 'sc-' + st.scheme : '', 'w-' + st.width, 'al-' + st.align, st.room ? 'pt-' + st.padTop : 'tight', st.room ? 'pb-' + st.padBottom : '', st.line ? 'ln' : '', st.edge !== 'none' ? 'eg eg-' + st.edge : '', pic ? `has-bg ink-${st.ink}${st.still ? ' still' : ''} lk-${st.look}${st.kb && !st.still ? ' bkb' : ''}` : '', st.show !== 'all' ? 'on-' + st.show : '', st.screen ? 'scr scr-' + st.spos : '', s.hidden ? 'is-hidden' : ''].filter(Boolean).join(' ');
   if (st.edge !== 'none') css = css ? css.replace('style="', `style="z-index:${120 - i};`) : ` style="z-index:${120 - i}"`;
   const fx = st.fx && st.fx !== 'none' ? `<div class="fx fx-${st.fx}" aria-hidden="true"><i></i><b></b></div>` : '';
   // data-section-id and the block ids below are fixed for the life of a section or block, so custom CSS can target them.
-  return `<section class="${cls}" data-section-id="${esc(s.id)}"${st.anchor ? ` id="${esc(st.anchor)}"` : ''}${c.edit ? ` data-s="${s.id}" data-label="${esc(d.label)}"` : ''}${css}>${pic ? `<div class="bgi">${devices(c, pic, c.media(st.mimage), (x) => (x.kind === 'video' ? clip(c, x) : c.img(x, { r: '', eager: i === 0 })))}${st.dim ? `<i style="opacity:${st.dim / 100}"></i>` : ''}</div>` : ''}${fx}<div class="in">${inner || `<div class="ph"><span>${esc(d.label)}</span></div>`}</div></section>`;
+  return `<section class="${cls}" data-section-id="${esc(s.id)}"${st.anchor ? ` id="${esc(st.anchor)}"` : ''}${c.edit ? ` data-s="${s.id}" data-label="${esc(d.label)}"` : ''}${css}>${pic ? `<div class="bgi">${devices(c, pic, c.media(st.mimage), (x) => (x.kind === 'video' ? clip(c, x) : c.img(x, { r: '', eager: i === 0 })), c.media(st.timage))}${st.dim ? `<i style="opacity:${st.dim / 100}"></i>` : ''}</div>` : ''}${fx}<div class="in">${inner || `<div class="ph"><span>${esc(d.label)}</span></div>`}</div></section>`;
 }
 
 const socials = (c) => {

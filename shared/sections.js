@@ -33,14 +33,15 @@ export function clip(c, m, crop) {
   const still = m.still ? c.img(m.still, { sizes: '100vw', r: '' }) : c.edit && m.poster ? `<img src="${m.poster}" alt="" loading="lazy">` : c.edit && m.oembed ? `<img data-vt="${esc(m.oembed)}" alt="">` : '';
   return `<div class="wv${m.tall ? ' tall' : ''}${m.still ? ' own' : ''}" data-wv="${m.web}" data-src="${esc(m.loop)}"${st}>${still}${c.edit ? `<span class="wvt">${m.name}, plays on your published site</span>` : ''}</div>`;
 }
-// A background or cover with a different picture or video on phones. Both are in the page, marked data-dev="d" (wider
-// screens) and data-dev="m" (phones), and CSS shows one. Neither image loads before it is shown. Uploaded videos keep their
-// address in data-src until the site's script gives it to the one on screen, so a phone downloads only the phone video.
+// A background or cover with a different picture or video on tablets (721 to 1024px wide) or phones. Each version is in the
+// page, and data-dev lists the screens it shows on: d for wider screens, t for tablets, m for phones. The main one covers
+// every screen without its own version, and CSS shows one. Neither image loads before it is shown. Uploaded videos keep
+// their address in data-src until the site's script gives it to the one on screen, so each device downloads only its own.
 // YouTube and Vimeo players load only when they come into view, which a hidden one never does.
-export function devices(c, m, mm, draw) {
-  if (!mm || !m) return m ? draw(m, false) : '';
+export function devices(c, m, mm, draw, tm) {
+  if (!m) return ''; if (!mm && !tm) return draw(m, false);
   const mark = (h, k) => h.replace(/^<(\w+)/, `<$1 data-dev="${k}"`).replace(/ fetchpriority="high"/, ' loading="lazy"').replace(/(<video[^>]*?) src="/, c.edit ? '$1 src="' : '$1 data-src="');
-  return mark(draw(m, true), 'd') + mark(draw(mm, true), 'm');
+  return mark(draw(m, true), 'd' + (tm ? '' : 't') + (mm ? '' : 'm')) + (tm ? mark(draw(tm, true), 't') : '') + (mm ? mark(draw(mm, true), 'm') : '');
 }
 // A still with a play button. The player loads after a click.
 export function playBtn(c, m, title, crop, poster) {
@@ -146,7 +147,8 @@ export const SECTIONS = {
     fields: [
       { ...HEAD, max: 200 }, { key: 'text', type: 'rich', label: 'Text' },
       { key: 'media', type: 'media', label: 'Image or video', accept: 'visual', when: (s) => !['statement', 'collage'].includes(s.variant) },
-      { key: 'mmedia', type: 'media', label: 'Image or video on phones', accept: 'visual', hint: 'Leave empty to use the same one on phones', when: (s) => !!s.media && !['statement', 'collage'].includes(s.variant) },
+      { key: 'tmedia', type: 'media', label: 'On tablets, show instead', accept: 'visual', hint: 'A different image or video for tablets. Leave empty to show the same one.', when: (s) => !!s.media && !['statement', 'collage'].includes(s.variant) },
+      { key: 'mmedia', type: 'media', label: 'On phones, show instead', accept: 'visual', hint: 'A different image or video for phones, such as a vertical cut. Leave empty to show the same one.', when: (s) => !!s.media && !['statement', 'collage'].includes(s.variant) },
       { key: 'images', type: 'gallery', label: 'Collage images', max: 5, when: (s) => s.variant === 'collage' },
       { key: 'buttons', type: 'items', label: 'Buttons', max: 3, title: 'btn', fields: BTN },
       { key: 'height', type: 'range', label: 'Height', min: 30, max: 100, step: 5, unit: '% of screen', def: 90 },
@@ -160,7 +162,7 @@ export const SECTIONS = {
     preset: { heading: 'Your name here', text: '<p>Say what you make in one line.</p>' },
     render(c, s) {
       const m = c.media(s.media);
-      const vis = m ? devices(c, m, c.media(s.mmedia), (x) => (x.kind === 'video' ? clip(c, x) : c.img(x, { sizes: s.variant === 'split' ? '(max-width:800px) 100vw, 50vw' : '100vw', r: '', eager: true }))) : empty(c, 'Add an image or video');
+      const vis = m ? devices(c, m, c.media(s.mmedia), (x) => (x.kind === 'video' ? clip(c, x) : c.img(x, { sizes: s.variant === 'split' ? '(max-width:800px) 100vw, 50vw' : '100vw', r: '', eager: true })), c.media(s.tmedia)) : empty(c, 'Add an image or video');
       const len = Math.max(4, Math.max(...(s.heading || 'x').split('\n').map((l) => l.length)));
       const txt = `<div class="ht">${c.text(s, 'heading', c.first ? 'h1' : 'h2', `h1 sz-${s.size}`, 'Heading', s.size === 'fit' ? ` style="--len:${len}"` : '')}${c.rich(s, 'text', 'lead', 'Text')}${buttons(c, s.buttons)}</div>`;
       const st = `style="--h:${s.height}"`;
@@ -401,6 +403,7 @@ export const STYLE_FIELDS = [
   { key: 'scheme', type: 'scheme', label: 'Color', options: opt(['base', 'Base'], ['tint', 'Tint'], ['inverse', 'Inverse'], ['accent', 'Accent']), def: 'base' },
   { key: 'bg', type: 'color', label: 'Custom background', def: '', clear: true },
   { key: 'image', type: 'media', label: 'Background image or video', accept: 'visual' },
+  { key: 'timage', type: 'media', label: 'On tablets, show instead', accept: 'visual', hint: 'A different background image or video for tablets. Leave empty to show the same one.', when: (s) => !!s.image },
   { key: 'mimage', type: 'media', label: 'On phones, show instead', accept: 'visual', hint: 'A different background image or video for phones, such as a vertical cut. Leave empty to show the same one.', when: (s) => !!s.image },
   { key: 'dim', type: 'range', label: 'Darken the image', min: 0, max: 90, step: 5, unit: '%', def: 25, when: (s) => !!s.image },
   { key: 'ink', type: 'select', label: 'Text over the image', options: opt(['light', 'Light'], ['dark', 'Dark'], ['theme', 'Same as the theme']), def: 'light', when: (s) => !!s.image },
@@ -411,7 +414,9 @@ export const STYLE_FIELDS = [
   { key: 'edge', type: 'select', label: 'Bottom edge', options: opt(['none', 'Straight'], ['slant', 'Slant'], ['slant2', 'Slant the other way'], ['curve', 'Curve'], ['dip', 'Dip'], ['wave', 'Wave'], ['zig', 'Zigzag'], ['torn', 'Torn paper']), def: 'none' },
   { key: 'width', type: 'select', label: 'Width', options: opt(['narrow', 'Narrow'], ['content', 'Content'], ['wide', 'Wide'], ['full', 'Edge to edge']), def: 'content' },
   { key: 'align', type: 'select', label: 'Alignment', options: opt(['left', 'Left'], ['center', 'Center'], ['right', 'Right']), def: 'left' },
-  { key: 'room', type: 'toggle', label: 'Fill screen', hint: 'Turn off to remove the space above, below and beside this section', def: true },
+  { key: 'screen', type: 'toggle', label: 'As tall as the screen', hint: 'The section fills the screen on every device: desktops, tablets and phones. Its content stays where you set it below, however tall the screen is.', def: false },
+  { key: 'spos', type: 'select', label: 'Content sits at the', options: opt(['start', 'Top'], ['center', 'Middle'], ['end', 'Bottom']), def: 'center', when: (st) => !!st.screen },
+  { key: 'room', type: 'toggle', label: 'Space around the section', hint: 'Turn off to remove the space above, below and beside this section', def: true },
   { key: 'padTop', type: 'select', label: 'Space above', options: PAD, def: 'm', when: (s) => s.room },
   { key: 'padBottom', type: 'select', label: 'Space below', options: PAD, def: 'm', when: (s) => s.room },
   { key: 'vcol', type: 'color', label: 'Color before the video plays', hint: 'Shown until a YouTube or Vimeo video starts', def: '', clear: true },

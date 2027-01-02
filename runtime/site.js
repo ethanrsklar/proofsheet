@@ -62,19 +62,12 @@ function boot() {
   // a header that hides going down and returns going up
   var bk = d.querySelector('.hd.back');
   if (bk) { var ly = scrollY; addEventListener('scroll', function () { var y = Math.max(0, scrollY); if (Math.abs(y - ly) < 6) return; bk.classList.toggle('away', y > ly && y > 140 && !bk.contains(d.activeElement)); ly = y; }, { passive: true }); }
-  // Blocks in a screen-filling section sit in the middle or at the bottom by whole rows, so every cell stays the same size.
+  // Tablets, 721 to 1024px wide.
   var tab = matchMedia('(min-width:721px) and (max-width:1024px)');
-  function offset() {
-    var phone = matchMedia('(max-width:720px)').matches;
-    document.querySelectorAll('.fg.vp-center,.fg.vp-end').forEach(function (g) {
-      if (phone) { g.style.removeProperty('--off'); return; }
-      var cs = getComputedStyle(g), gap = parseFloat(cs.rowGap) || 0, rh = parseFloat(cs.gridTemplateRows) || 0, min = parseFloat(cs.minHeight) || 0, used = 0;
-      // A section with its own tablet layout counts the tablet places on tablets.
-      var k = tab.matches && g.classList.contains('tb-custom') ? 'k' : ''; Array.prototype.forEach.call(g.children, function (n) { var y = +n.style.getPropertyValue('--' + k + 'y'), h = +n.style.getPropertyValue('--' + k + 'h'); if (y && h) used = Math.max(used, y + h - 1); });
-      var fit = rh ? Math.floor((min + gap) / (rh + gap)) : 0, spare = Math.max(0, fit - used);
-      g.style.setProperty('--off', g.classList.contains('vp-end') ? spare : Math.floor(spare / 2));
-    });
-  }
+  // Blocks set to sit in the middle or at the bottom of a section are placed by the grid itself (see site.css), exactly,
+  // rather than moved down by whole rows, so this only clears a shift left by an older page.
+  function offset() { d.querySelectorAll('.fg').forEach(function (g) { if (g.style.getPropertyValue('--off')) g.style.removeProperty('--off'); }); }
+
   // Phone and tablet block layouts are made at one width in the editor: 390px for phones, 820px for tablets. Rows are a share
   // of the width, but text keeps its size, so on a wider phone the rows get taller while the text takes fewer lines, and a
   // gap opens under it. Text, headings and quotes give back the rows they no longer need, measured against what they needed
@@ -123,7 +116,12 @@ function boot() {
       if (was > 0) { g.dataset.cv = v; g.dataset.cr = was; g.style.setProperty(v, Math.max(m === 'm' ? 0 : 1, was - n0)); }
     });
   }
-  var lay = function () { compact(); offset(); }, lt;
+  // A first section as tall as the screen leaves room for a header above it that is not floating over it.
+  function screenTop() {
+    var m = d.querySelector('main'), f = m && m.firstElementChild; if (!f || !f.classList.contains('scr')) return;
+    f.style.removeProperty('--scr-top'); var top = f.getBoundingClientRect().top + scrollY; if (top > 0 && top < innerHeight / 2) f.style.setProperty('--scr-top', Math.round(top) + 'px');
+  }
+  var lay = function () { screenTop(); compact(); offset(); }, lt;
   lay(); addEventListener('resize', function () { clearTimeout(lt); lt = setTimeout(lay, 120); });
   if (d.fonts && d.fonts.ready) d.fonts.ready.then(lay);
   addEventListener('load', lay);
@@ -224,11 +222,12 @@ function boot() {
     wakes.forEach(function (fn) { fn(); });
   }
   // A cover or background with its own phone video: only the one on screen gets its address, so each device downloads one.
-  var phoneMq = matchMedia('(max-width:720px)');
+  var phoneMq = matchMedia('(max-width:720px)'), tabMq = matchMedia('(min-width:721px) and (max-width:1024px)');
   function pickDev() {
-    $$('video[data-dev][data-src]').forEach(function (v) { if (v.getAttribute('data-dev') === (phoneMq.matches ? 'm' : 'd') && !v.getAttribute('src')) { v.src = v.dataset.src; var p = v.play(); if (p && p.catch) p.catch(function () {}); } });
+    var k = phoneMq.matches ? 'm' : tabMq.matches ? 't' : 'd';
+    $$('video[data-dev][data-src]').forEach(function (v) { if (v.getAttribute('data-dev').indexOf(k) >= 0 && !v.getAttribute('src')) { v.src = v.dataset.src; var p = v.play(); if (p && p.catch) p.catch(function () {}); } });
   }
-  pickDev(); if (phoneMq.addEventListener) phoneMq.addEventListener('change', pickDev); else if (phoneMq.addListener) phoneMq.addListener(pickDev);
+  pickDev(); [phoneMq, tabMq].forEach(function (q) { if (q.addEventListener) q.addEventListener('change', pickDev); else if (q.addListener) q.addListener(pickDev); });
   d.addEventListener('visibilitychange', wake); addEventListener('pageshow', function (e) { if (e.persisted) wake(); }); addEventListener('focus', wake);
   if (!calm && !window.PS_STILL) {
     var films = $$('.wv[data-src]'), fo = 'IntersectionObserver' in window && new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { fo.unobserve(e.target); film(e.target); } }); }, { rootMargin: '200px' });

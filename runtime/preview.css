@@ -70,3 +70,8 @@ body:not(.browse):not(.thumb) [contenteditable=true],body:not(.browse):not(.thum
 /* The phone and tablet views take no scrollbar, as on the devices, so a layout is made at the width visitors will see:
    390px for phones and 820px for tablets. */
 @media(max-width:1024px){html{scrollbar-width:none}html::-webkit-scrollbar{display:none}}
+
+/* A section as tall as the screen, or one whose blocks sit in the middle or at the bottom, keeps only the rows its blocks use
+   here too, as on the site, so what is centered in the layout is centered in the editor. */
+body:not(.thumb):not(.browse) .fg.fill:is(.vp-center,.vp-end){grid-template-rows:none}
+body:not(.thumb):not(.browse) .scr>.in>.fgw>.fg{grid-template-rows:none;min-height:0}

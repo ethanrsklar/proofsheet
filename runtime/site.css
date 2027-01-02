@@ -597,7 +597,10 @@ html:has(.hd.shr){overflow-anchor:none}.hd.shr{transition:padding .25s,translate
 /* A section that fills the screen is filled with rows of the same size. A row only grows when text needs more room than it
    had where the layout was made, so nothing overlaps on a narrower screen. --off moves the blocks down whole rows to sit in
    the middle or at the bottom; the page script works it out from the height of the screen. */
-@media(min-width:721px){.fg.fill{grid-template-rows:repeat(auto-fill,minmax(var(--rh),auto));grid-auto-rows:minmax(var(--rh),auto);align-content:start}}
+@media(min-width:721px){.fg.fill{grid-template-rows:repeat(auto-fill,minmax(var(--rh),auto));grid-auto-rows:minmax(var(--rh),auto);align-content:start}
+ /* Blocks set to sit in the middle or at the bottom: the grid keeps only the rows they use and that band sits exactly in the
+    middle or at the bottom, so the blocks are really centered, not rounded to whole rows. */
+ .fg.fill:is(.vp-center,.vp-end){grid-template-rows:none}.fg.fill.vp-center{align-content:center}.fg.fill.vp-end{align-content:end}}
 /* Tablets, 721 to 1024px wide. A section with its own tablet layout places blocks with --kx, --ky, --kw and --kh. Rows still
    grow when text wraps onto more lines than it did where the layout was made, so nothing overlaps. */
 @media(min-width:721px) and (max-width:1024px){.fg.tb-custom:not(.fill){grid-template-rows:repeat(var(--trows),minmax(var(--rh),auto))}.tb-custom>.fb{grid-area:calc(var(--ky) + var(--off,0))/var(--kx)/span var(--kh)/span var(--kw)}}
@@ -743,5 +746,17 @@ html:not(.js) .ldr,.ps-ld .ldr{display:none}
 .vout{color:inherit;text-decoration:none}
 .vx{position:absolute;top:10px;right:10px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 7h8v8M17 7 7 17'/%3E%3C/svg%3E") center/14px no-repeat}
 
-/* A background or cover with its own picture or video on phones: data-dev="d" shows on wider screens, data-dev="m" on phones. */
-@media(max-width:720px){[data-dev="d"]{display:none!important}}@media(min-width:721px){[data-dev="m"]{display:none!important}}
+/* A background or cover with its own picture or video on tablets or phones. data-dev lists the screens each one shows on:
+   d for wider screens, t for tablets (721 to 1024px wide), m for phones. */
+@media(max-width:720px){[data-dev]:not([data-dev*="m"]){display:none!important}}
+@media(min-width:721px) and (max-width:1024px){[data-dev]:not([data-dev*="t"]){display:none!important}}
+@media(min-width:1025px){[data-dev]:not([data-dev*="d"]){display:none!important}}
+
+/* A section as tall as the screen, on every device. Its content sits at the top, middle or bottom of the screen, whatever the
+   screen's height. --scr-top is how far down the page the first section starts under a header that takes up room, so that
+   section and the header together fill the screen. A block grid inside keeps only the rows its blocks use, so the blocks
+   themselves sit in the middle rather than the grid with its empty rows. */
+.s.scr{min-height:calc(100svh - var(--scr-top,0px));display:grid;grid-template-columns:minmax(0,1fr);align-content:center}
+.s.scr-start{align-content:start}.s.scr-end{align-content:end}
+.s.scr>.in{width:100%;min-width:0}
+.scr>.in>.fgw>.fg{grid-template-rows:none;min-height:0}
