@@ -4,7 +4,7 @@ import { html, useState, useEffect } from '../vendor/preact.js';
 import { BASE, LOCAL } from './env.js';
 import { A, Icon, Menu, Modal, Spinner, ask, del, fail, get, go, here, patch, post, size, toast } from './ui.js';
 import { Thumb } from './preview.js';
-import { saveZip } from './open.js';
+import { saveZip, updateSite } from './open.js';
 import { DEMO } from '../shared/demo.js';
 
 const PER = 10;
@@ -53,6 +53,7 @@ export function Dashboard({ cfg, importSite, logout }) {
     { label: 'Settings', run: () => go(`/site/${s.id}/settings`) },
     { label: 'Duplicate', run: act(() => post(`/sites/${s.id}/duplicate`), 'Site duplicated') },
     boss(s) && { label: 'Export as a zip', run: act(() => saveZip(s.id)) },
+    boss(s) && { label: 'Update from a zip', run: async () => { try { if (await updateSite(s)) { toast(`${s.name} is up to date with the zip`); load(); } } catch (e) { fail(e); } } },
     s.role !== 'editor' && s.role !== 'seller' && { label: 'Delete', danger: true, run: () => remove(s) }]} />`;
   const create = html`<${Menu} text="Create website" cls="b dcreate" align="end" label="Create website" items=${[{ label: 'Start from a design', run: () => go('/templates') }, { label: 'Open a site from a zip', run: importSite }]} />`;
 

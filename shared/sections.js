@@ -394,14 +394,14 @@ export const SECTIONS = {
   }
 };
 
-Object.assign(SECTIONS, more({ opt, HEAD, BTN, RATIOS, heading, button, buttons, empty, videoItem, clip, playBtn, SECTIONS }));
+Object.assign(SECTIONS, more({ opt, HEAD, BTN, RATIOS, heading, button, buttons, empty, videoItem, clip, playBtn, devices, SECTIONS }));
 
 const PAD = opt(['none', 'None'], ['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']);
 export const STYLE_FIELDS = [
   { key: 'scheme', type: 'scheme', label: 'Color', options: opt(['base', 'Base'], ['tint', 'Tint'], ['inverse', 'Inverse'], ['accent', 'Accent']), def: 'base' },
   { key: 'bg', type: 'color', label: 'Custom background', def: '', clear: true },
   { key: 'image', type: 'media', label: 'Background image or video', accept: 'visual' },
-  { key: 'mimage', type: 'media', label: 'Background on phones', accept: 'visual', hint: 'Leave empty to use the same one on phones', when: (s) => !!s.image },
+  { key: 'mimage', type: 'media', label: 'On phones, show instead', accept: 'visual', hint: 'A different background image or video for phones, such as a vertical cut. Leave empty to show the same one.', when: (s) => !!s.image },
   { key: 'dim', type: 'range', label: 'Darken the image', min: 0, max: 90, step: 5, unit: '%', def: 25, when: (s) => !!s.image },
   { key: 'ink', type: 'select', label: 'Text over the image', options: opt(['light', 'Light'], ['dark', 'Dark'], ['theme', 'Same as the theme']), def: 'light', when: (s) => !!s.image },
   { key: 'look', type: 'select', label: 'Image look', options: opt(['none', 'As shot'], ['fade', 'Fade to background'], ['mono', 'Black and white'], ['duo', 'Two colors']), def: 'none', when: (s) => !!s.image },

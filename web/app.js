@@ -1,7 +1,7 @@
 import { html, render, useState, useEffect, useRef, useCallback } from '../vendor/preact.js';
 import { BASE, LOCAL } from './env.js';
 import { Connect, GitHubAddress } from './connect.js';
-import { openSite, saveZip } from './open.js';
+import { openSite, saveZip, updateSite } from './open.js';
 import { About } from './about.js';
 import { Passwords } from './passwords.js';
 import { Dashboard as Board } from './dashboard.js';
@@ -191,7 +191,7 @@ function Site({ id, tab, sub }) {
     ['website', 'search', 'SEO and sharing', 'Search results, the browser tab icon and the picture shown when the site is shared', 'share'],
     ['website', 'redirects', 'Redirects', 'Send old addresses to the right pages', 'redirect'],
     ['website', 'versions', 'Version history', 'See earlier versions of the site and restore one', 'history'],
-    (LOCAL || boss) && ['website', 'export', 'Export and delete', 'Download the whole site as a zip, or delete it', 'box'],
+    (LOCAL || boss) && ['website', 'export', 'Export and update', 'Download the site as a zip, update it from a teammate\'s zip, or delete it', 'box'],
     (LOCAL || boss) && ['domains', 'address', 'Domains', LOCAL ? 'Publish to GitHub and connect a domain you own' : 'Your free address and any domain you own', 'link'],
     !LOCAL && boss && ['people', 'team', 'People who can edit', 'Invite others and choose what each can change', 'people'],
     ['developer', 'code', CFG.allowCode ? 'Custom code' : 'Custom CSS', CFG.allowCode ? 'Your own CSS and code for the page head' : 'Your own CSS, applied after the theme', 'code'],
@@ -241,7 +241,7 @@ function Settings({ S, c, sub, setSite, load, publish }) {
     ${sub === 'locks' && html`<${Passwords} S=${S} c=${c} />`}${sub === 'password' && !LOCAL && html`<${SitePassword} S=${S} />`}${sub === 'redirects' && html`<${Redirects} S=${S} c=${c} />`}${sub === 'team' && !LOCAL && html`<${Team} S=${S} />`}
     ${sub === 'versions' && html`<${Versions} S=${S} load=${load} />`}
     ${sub === 'code' && html`<h1>${CFG.allowCode ? 'Custom code' : 'Custom CSS'}</h1><p class="lede">For people who write code. Changes go live when you publish.</p><${Fields} c=${c} value=${S.doc} onChange=${set} fields=${[{ key: 'css', type: 'code', label: 'CSS', hint: 'Applied after the theme, here and on your site. Theme colors are variables: --bg, --fg, --accent, --tint.' }, ...(CFG.allowCode ? [{ key: 'head', type: 'code', label: 'HTML for the head', hint: 'Analytics or verification tags. Runs on your published site only.' }] : [])]} />`}
-    ${sub === 'export' && html`<${Leave} S=${S} setSite=${setSite} />`}</div></main>`;
+    ${sub === 'export' && html`<${Leave} S=${S} setSite=${setSite} load=${load} />`}</div></main>`;
 }
 function Address({ S, setSite }) {
   const id = S.siteId, s = S.site; const [doms, setD] = useState(null); const [busy, setBusy] = useState(''); const [slug, setSlug] = useState(s.slug); const [note, setNote] = useState({});
@@ -265,17 +265,21 @@ function Versions({ S, load }) {
   return html`<h1>Version history</h1><p class="lede">A copy is kept each time you publish, and before you update the site from a zip. The last 30 stay.</p>${l && (l.length ? html`<ul class="vers">${l.map((v, i) => html`<li><span>${when(v.created)}${v.note ? ' (draft from before a zip was opened)' : i === l.findIndex((x) => !x.note) && S.site.published ? ' (live now)' : ''}</span><button type="button" class="b ghost sm" onClick=${() => back(v)}>Load in editor</button></li>`)}</ul>` : html`<p>Nothing published yet.</p>`)}`;
 }
 const MOVE = 'A zip with your whole site. To keep working on another computer, open Proofsheet there, choose Open a site and pick the zip. It also holds plain web pages that run on any web host.';
-function Leave({ S, setSite }) {
+// Brings the site up to date from a zip, such as one a teammate exported. The draft here goes to Version history first.
+const UpdateZip = ({ S, load }) => html`<section class="block"><h2>Update from a zip</h2><p class="lede">Working with a team? Each of you exports a zip after working on the site and the next person updates their copy from it, so everyone stays current. The zip's pages, styles, settings and files replace the draft here, which is saved in Version history first.</p><button type="button" class="b ghost" onClick=${async () => { try { await S.save(true).catch(() => {}); const done = await updateSite(S.site); if (!done) return; const r = await get('/sites/' + S.siteId); load(r.site, r.locks); toast('Site updated from the zip'); } catch (e) { fail(e); } }}>Choose a zip</button></section>`;
+function Leave({ S, setSite, load }) {
   const s = S.site;
-  if (LOCAL) return html`<${LocalLeave} S=${S} setSite=${setSite} />`;
-  return html`<h1>Export and delete</h1><section class="block"><h2>Export</h2><p class="lede">${MOVE} Orders, messages, members and other records stay on this server, and so do page passwords and full-size originals.</p><button type="button" class="b" onClick=${async () => { try { await S.save(true); await saveZip(s.id); } catch (e) { fail(e); } }}>Download zip</button></section>
+  if (LOCAL) return html`<${LocalLeave} S=${S} setSite=${setSite} load=${load} />`;
+  return html`<h1>Export and update</h1><section class="block"><h2>Export</h2><p class="lede">${MOVE} Orders, messages, members and other records stay on this server, and so do page passwords and full-size originals.</p><button type="button" class="b" onClick=${async () => { try { await S.save(true); await saveZip(s.id); } catch (e) { fail(e); } }}>Download zip</button></section>
+    ${UpdateZip({ S, load })}
     <section class="block"><h2>Take offline</h2><p class="lede">Visitors see a notice that the site is not published. Your draft stays here.</p><button type="button" class="b ghost" disabled=${!s.published} onClick=${async () => { try { const r = await post(`/sites/${s.id}/unpublish`); setSite((x) => ({ ...x, ...r.site })); toast('Site is offline'); } catch (e) { fail(e); } }}>Unpublish site</button></section>
     <section class="block"><h2>Delete site</h2><p class="lede">Deletes the site, its files, messages and domains for good.</p><button type="button" class="b ghost red" onClick=${async () => { if (!(await ask({ title: `Delete ${s.name}?`, text: 'This cannot be undone. Type the site name to confirm.', label: 'Site name', match: s.name, ok: 'Delete site', danger: true }))) return; try { await del('/sites/' + s.id); go('/'); toast('Site deleted'); } catch (e) { fail(e); } }}>Delete site</button></section>`;
 }
 
-function LocalLeave({ S, setSite }) {
+function LocalLeave({ S, setSite, load }) {
   const s = S.site;
-  return html`<h1>Export and delete</h1><section class="block"><h2>Export</h2><p class="lede">${MOVE}</p><button type="button" class="b" onClick=${async () => { try { await S.save(true); await saveZip(s.id); } catch (e) { fail(e); } }}>Download zip</button></section>
+  return html`<h1>Export and update</h1><section class="block"><h2>Export</h2><p class="lede">${MOVE}</p><button type="button" class="b" onClick=${async () => { try { await S.save(true); await saveZip(s.id); } catch (e) { fail(e); } }}>Download zip</button></section>
+    ${UpdateZip({ S, load })}
     <section class="block"><h2>Take offline</h2><p class="lede">Turns off GitHub Pages for this site. The files stay in your repository, which you can delete on GitHub. Your draft stays here.</p><button type="button" class="b ghost" disabled=${!s.published} onClick=${async () => { try { const r = await post(`/sites/${s.id}/unpublish`); setSite((x) => ({ ...x, ...r.site, doc: x.doc })); toast('Site is offline'); } catch (e) { if (e.connect) toast('Publish once in this tab first, so Proofsheet has your access key. You can also turn off Pages in the repository settings on GitHub.', { bad: true }); else fail(e); } }}>Unpublish site</button></section>
     <section class="block"><h2>Delete from this browser</h2><p class="lede">Deletes the draft and its files here. A published copy stays on GitHub.</p><button type="button" class="b ghost red" onClick=${async () => { if (!(await ask({ title: `Delete ${s.name}?`, text: 'This cannot be undone. Type the site name to confirm.', label: 'Site name', match: s.name, ok: 'Delete site', danger: true }))) return; try { await del('/sites/' + s.id); await refresh(); go('/'); toast('Site deleted'); } catch (e) { fail(e); } }}>Delete site</button></section>`;
 }
